@@ -424,17 +424,17 @@ static void ui_leds(void)
     {
         uint32_t active=0;
         if(ui.menu)active|=1u<<B_HOME;
-        else if(cm_ui_open)active|=1u<<B_REC;
+        else if(cm_ui_open)active|=1u<<B_GLO;
         else if(ud_ui_active){
             static const uint8_t page_btn[]={
                 B_SCL,B_ENV,B_ENV,B_FX,B_EDIT,B_SAVE,B_GLO,
-                B_ENV,B_LFO,B_SEQ,B_ARP,B_ARP
+                B_ENV,B_LFO,B_ARP,B_ARP,B_ARP,B_SEQ,B_REC
             };
             if(ud_ui_page<sizeof page_btn)active|=1u<<page_btn[ud_ui_page];
         }
-        if(live_recall_on||(!ui.menu&&(cm_ui_open||cm_wait==2)))active|=1u<<B_REC;
+        if(sq_rec_armed)active|=1u<<B_REC;
+        if(cm_ui_open||cm_wait==2)active|=1u<<B_GLO;
         if(ud_device.bank_on){
-            active|=1u<<B_PLAY;
             /* OCT keys represent the bank only when they actually select it.
              * In menus, SAVE and REC they are momentary controls instead. */
             if(!ui.menu&&!cm_ui_open&&ud_ui_page!=UDUI_SAVE){
@@ -2201,35 +2201,11 @@ static void ui_input(void)
 static int udl_project_recall(uint32_t project,uint32_t section);
 static int ud_cm_input(uint32_t *edges,uint32_t sections){
     uint32_t pressed=*edges;int32_t s;
-    static uint32_t rec_started;static uint8_t rec_long;
-    uint32_t rb=1u<<panel.btn[B_REC],held=fm1_in.buttons&rb;
-    /* SAVE owns its existing REC load/cancel shortcut. */
-    if(ud_ui_page==UDUI_SAVE&&!cm_ui_open&&!rec_started&&!live_recall_on)return 0;
-    if(pressed&rb){rec_started=fm1_ms|1u;rec_long=0;}
-    if(held&&rec_started&&!rec_long&&fm1_ms-(rec_started&~1u)>=700u){
-        rec_long=1;live_recall_on^=1;cm_ui_open=cm_wait=cm_delete=0;
-        ui.force=1;ud_ui_dirty=1;
-    }
-    if(!held&&rec_started){
-        if(!rec_long&&!live_recall_on){
-            if(cm_wait==2)cm_wait=0;
-            cm_ui_open^=1;cm_delete=0;
-            if(!cm_ui_open&&cm_wait==1)cm_wait=0;
-            ui.force=1;ud_ui_dirty=1;
-        }
-        rec_started=0;rec_long=0;
-    }
-    if(live_recall_on){
-        static const uint8_t key[]={B_FX,B_SCL,B_ENV,B_LFO};
-        for(uint32_t i=0;i<4;++i)if(pressed&(1u<<panel.btn[key[i]])){
-            int rc=udl_project_recall(ud_ui_project,i);
-            if(rc==3){uint32_t f=irq_save();ud_panic(&ud_device);ud_live_muted=1;irq_restore(f);}
-            if(!rc){ud_ui_section=i;ud_live_muted=0;}
-            pressed&=~(1u<<panel.btn[key[i]]);ui.force=1;ud_ui_dirty=1;
-        }
-    }
+    uint32_t rb=1u<<panel.btn[B_REC],held=0;
+    if(!cm_ui_open)return 0;
+    if(pressed&(1u<<panel.btn[B_GLO])){cm_ui_open=0;udg_page=UDG_MIX;ud_ui_dirty=1;ui.force=1;return 0;}
     if(pressed&sections){cm_ui_open=0;cm_delete=0;if(cm_wait==1)cm_wait=0;ui.force=1;ud_ui_dirty=1;}
-    *edges=pressed&~rb;
+    *edges=pressed;
     if (cm_ui_open && !ui.menu) {
         uint32_t up = (pressed & (1u << panel.btn[B_OCTUP])) != 0u;
         uint32_t down = (pressed & (1u << panel.btn[B_OCTDN])) != 0u;
@@ -2291,7 +2267,7 @@ static int ud_cm_input(uint32_t *edges,uint32_t sections){
         return 1;
     }
 
-    return held||!!(pressed&rb);
+    return 0;
 }
 #endif
 static void ui_input_frame(void)

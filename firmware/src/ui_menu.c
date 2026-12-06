@@ -282,7 +282,7 @@ static int32_t menu_document(int32_t y, int draw)
             n++;
         }
         ver[n] = 0;                                   /* match the boot-screen release number */
-        cv_text(6, y + 2, &AF_M, FELUCCA_UNIFIED_DRUMS?"MASHINA DRUMS":"MASHINA", T_VALUE);
+        cv_text(6, y + 2, &AF_M, FELUCCA_UNIFIED_DRUMS?"MASHINA SEQUENCER":"MASHINA", T_VALUE);
         cv_text(6, y + 38, &AF_S, FELUCCA_UNIFIED_DRUMS?"FM1 DRUM PERFORMANCE":"FM1 PERFORMANCE FW", T_TEXT);
         cv_text(6, y + 58, &AF_M, ver, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
@@ -297,7 +297,7 @@ static int32_t menu_document(int32_t y, int draw)
     /* Introduce MASHINA as a playable MIDI sound module, not a drum sequencer.
      * Short paragraphs wrap safely in the 240px scrollable ABOUT document. */
 #if FELUCCA_UNIFIED_DRUMS
-    y = menu_text("MASHINA DRUMS", y + 216, T_THEME, draw);
+    y = menu_text("MASHINA SEQUENCER", y + 216, T_THEME, draw);
     y = menu_text("Dedicated fingerdrumming and live percussion firmware for M-VAVE FM1.", y, T_TEXT, draw);
     y = menu_text("Four independent tracks, 16 pads per kit, two editable layers per pad. USB, TRS and two Bluetooth MIDI controllers.", y, T_TEXT, draw);
     y = menu_text("SOUND + PERFORMANCE", y + 12, T_THEME, draw);
