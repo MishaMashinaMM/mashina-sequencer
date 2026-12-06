@@ -22,7 +22,7 @@ static uint32_t sq_refs(uint32_t p){
     return n;
 }
 static void sq_edit_result(int rc){if(rc)sq_msg(rc==SQST_FULL?"SAVE SONG TO CONTINUE":"ARRANGEMENT ERROR");}
-static void sq_open_name(uint32_t mode){sq_modal=mode;sq_pos=0;const char *name=mode==1?sq_pat_cached(sq_p)->name:sq_editor.meta.rowsame;memset(sq_name,' ',16);sq_name[16]=0;memcpy(sq_name,name,str_len(name));ud_speed_reset();ud_ui_dirty=1;}
+static void sq_open_name(uint32_t mode){sq_modal=mode;sq_pos=0;const char *name=mode==1?sq_pat_cached(sq_p)->name:sq_editor.meta.name;memset(sq_name,' ',16);sq_name[16]=0;memcpy(sq_name,name,str_len(name));ud_speed_reset();ud_ui_dirty=1;}
 static void sq_play_toggle(uint32_t restart){
     if(sq_running&&!restart){uint32_t irq=irq_save();sq_stop();irq_restore(irq);sq_msg("STOPPED");return;}
     if(sq_running&&restart){if(!sq_cache_prepare_start(sq_run_mode==1,sq_initial_pat,sq_run_song)){sq_msg("SAVE PATTERNS TO FREE CACHE");return;}uint32_t irq=irq_save();sq_restart();irq_restore(irq);sq_prefetch_poll();sq_msg("RESTARTED");return;}
@@ -124,7 +124,7 @@ static int sq_panel_input(uint32_t pressed){
         int32_t d=panel_enc(EN_SELECT);if(d){sq_pos=clamp((int32_t)sq_pos+d,0,15);ud_ui_dirty=1;}
         d=sq_turn(EN_K1,37,0x400|sq_pos);
         if(d){int32_t a=0;while(alphabet[a]&&alphabet[a]!=sq_name[sq_pos])a++;if(!alphabet[a])a=0;int32_t n=sizeof alphabet-1;a=(a+d%n+n)%n;sq_name[sq_pos]=alphabet[a];}
-        if(SB(B_OCTUP)){uint32_t n=16;while(n&&sq_name[n-1]==' ')n--;if(n){char *dest=sq_modal==1?sq_pat_cached(sq_p)->name:sq_editor.meta.rowsame;memset(dest,0,17);memcpy(dest,sq_name,n);uint32_t op=sq_modal;if(op==1)sq_cache_mark(sq_p);else sq_editor.dirty=1;sq_modal=0;sq_store_request(op,op==1?sq_p:sq_s);}}
+        if(SB(B_OCTUP)){uint32_t n=16;while(n&&sq_name[n-1]==' ')n--;if(n){char *dest=sq_modal==1?sq_pat_cached(sq_p)->name:sq_editor.meta.name;memset(dest,0,17);memcpy(dest,sq_name,n);uint32_t op=sq_modal;if(op==1)sq_cache_mark(sq_p);else sq_editor.dirty=1;sq_modal=0;sq_store_request(op,op==1?sq_p:sq_s);}}
         if(SB(B_OCTDN))sq_modal=0;
         if(d||pressed)ud_ui_dirty=1;return 1;
     }
@@ -339,7 +339,7 @@ static int sq_panel_draw(void){
     cv_rect(48,1,gw,16,RGB(58,58,58));cv_text_in(50,1,gw-4,&AF_S,group,T_TEXT,RGB(58,58,58));
     if(ud_ui_page!=UDUI_REC){
         uint32_t ref=(ud_ui_page==UDUI_LFO?sq_s:sq_p)+1;
-        sq_format_ref(b,ref);uint32_t n=str_len(b);b[n++]=' ';str_cpy(b+n,ud_ui_page==UDUI_LFO?s->rowsame:p->name,17);
+        sq_format_ref(b,ref);uint32_t n=str_len(b);b[n++]=' ';str_cpy(b+n,ud_ui_page==UDUI_LFO?s->name:p->name,17);
         uint32_t x=52+gw;cv_text_fit(x,CAP_IN(X,18),&AF_X,b,T_VALUE,T_BG,207-x);
     }
     if(ud_ui_page==UDUI_LFO){fmt_int(v,sq_page+1);str_cpy(v+str_len(v),"/4",3);}else if(ud_ui_page==UDUI_SEQ&&p->len>16u)str_cpy(v,sq_step>=16u?"2/2":"1/2",4);else str_cpy(v,"1/1",4);
