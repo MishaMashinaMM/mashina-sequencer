@@ -68,7 +68,7 @@ static void ud_random_apply(ud_machine_t *d,uint32_t t,uint32_t cmd)
 {
     if(t>=UDR_TRACKS)return;
     if(d!=ud_random_owner){ud_random_clear_all();ud_random_owner=d;}
-    ud_kit_t *kit=t?&d->extra[t-1]:&d->kit;
+    ud_kit_t *kit=&d->kit;
     ud_random_original(d,t,kit);
     ud_random_mask[t]=0;
     if(cmd==2)return;
