@@ -16,24 +16,11 @@
 <p><small>Complete kit JSON save/load is supported. The integrated build auditions through the FM1 mixer and shared effects; the baseline build auditions dry audio plus distortion only. Physical kit storage is not yet supported. Up to 28 active voices plus four short fade tails, with adaptive CPU protection on the integrated device. <a href="index.html">Legacy baseline emulator</a></small></p>
 <script type="module">
 const $=id=>document.getElementById(id);
-const models=[10,15,20], names=["DRUM-X","DRUM-LAB","DRUM-IND"];
-const kinds=[
-["Kick","Snare","Clap","Closed hat","Open hat","Tom","Rim","Bell"],
-["Kick","Snare","Heavy snare","Clap","Closed hat","Open hat","Tom","Metal","Crash","Noise tom"],
-["Kick","Snare","Crash","Closed hat","Open hat","Floor tom","Low tom","Mid tom","High tom","Clap","Ride bell","Ride splash"],
-["Clang","Anvil","Metal","Scrape","Whistle","Screech","Buzz","Lightning","Engine","Whoosh","Motor","Explosion"]];
-// Enabled by build.sh only for the six-engine emulator.
-if("@CLASSIC@"==="1"){models.push(21,22);names.push("DRUM-808","DRUM-909");kinds.push(["Kick","Snare","Low tom","Mid tom","High tom","Low conga","Mid conga","High conga","Rim","Claves","Maracas","Clap","Cowbell","Closed hat","Open hat","Cymbal"],["Kick","Snare","Low tom","Mid tom","High tom","Rim","Clap","Closed hat","Open hat","Crash","Ride","Boom kick","Bright snare","Pedal hat","Ride bell","Splash"]);}
+const models=[23], names=["DRUM-SMP"];
+const kinds=[Array.from({length:16},(_,i)=>"Sample "+String(i+1).padStart(2,"0"))];
 let ctx,node,ready=false,selected=0;
 let requestToken=0;
-const patchFields={
- 10:[[16,"Morph",127],[17,"Tune",127],[18,"Tone",127],[19,"Decay",127],[20,"Noise",127],[21,"FM ENV",127],[22,"Fold",127],[41,"Oscillator layer",15],[42,"Oscillator feedback",15],[43,"Metal bandpass",15],[44,"Kit feedback",15],[25,"Clap hands",15],
- [26,"Wave",["Sine","FM","Metal","Bell"]],[27,"Noise filter",["LP","BP","HP"]],[28,"Noise snap",["Off","On"]],[29,"Pitch modulation",["Decay","Long","Noise","Sine"]],[30,"Oscillator drive",["Off","On"]],
- ...["Pitch","Pitch mod","Decay","Noise","Color"].map((n,i)=>[31+i,"Patch A · "+n,127]),...["Pitch","Pitch mod","Decay","Noise","Color"].map((n,i)=>[36+i,"Patch B · "+n,127])],
- 15:["Pitch","Sweep","Body","Snap","Noise","Tone","Drive","Wires","Weight","Metal"].map((n,i)=>[16+i,n,127]),
- 19:["Tune","Damp","Body","Hit","Wires","Bright","Metal","Ring"].map((n,i)=>[16+i,n,127]),
- 20:["Grain","Decay","Weight","Strike","Motion","Air","Crunch","Tail"].map((n,i)=>[16+i,n,127])};
-for(const m of [21,22])patchFields[m]=["Tune","Decay","Attack","Tone","Body","Snap","Drive","Grain"].map((n,i)=>[16+i,n,127]);
+const patchFields={23:[]};
 const openPatch=[false,false];
 function requestPatch(j){if(!ready)return;
  const el=document.getElementById("patch-"+j);if(!el)return;
@@ -54,8 +41,8 @@ function paintPatch(m){
   w.style.display="flex";w.style.gap="8px";w.append(e,o);control(el,name,w);
  });
 }
-const defaults=(model=10,kind=0,enabled=true)=>({enabled,model,kind,level:100,pan:0,pitch:0,delay:0,curve:0,vmin:1,vmax:127,chor:0,echo:0,rev:0,dist:0});
-const pads=Array.from({length:16},(_,i)=>({note:36+i,enabled:true,channel:0,choke:0,layers:[defaults(10,[0,1,2,3,4,5,6,7,0,1,4,5][i%12]),defaults(15,0,false)]}));
+const defaults=(model=23,kind=0,enabled=true)=>({enabled,model,kind,level:100,pan:0,pitch:0,delay:0,curve:0,vmin:1,vmax:127,chor:0,echo:0,rev:0,dist:0});
+const pads=Array.from({length:16},(_,i)=>({note:36+i,enabled:true,channel:0,choke:0,layers:[defaults(23,i),defaults(23,i,false)]}));
 function send(...args){if(ready)node.port.postMessage({type:"set",args});}
 function hit(i){if(ready)node.port.postMessage({type:"pad-hit",pad:i,vel:+$("velocity").value});}
 function sync(i,j){const p=pads[i],l=p.layers[j];send(i,j,0,p.note);send(i,j,11,+p.enabled);send(i,j,45,p.channel);send(i,j,46,p.choke);send(i,j,2,l.model);send(i,j,3,l.kind);send(i,j,1,+l.enabled);["level","pan","pitch","delay","curve","vmin","vmax"].forEach((k,f)=>send(i,j,4+f,l[k]));["chor","echo","rev","dist"].forEach((k,f)=>send(i,j,12+f,l[k]));}
@@ -77,11 +64,7 @@ function redraw(){for(let i=0;i<16;i++){$("pads").children[i].classList.toggle("
   e.oninput=()=>{l[key]=+e.value;o.textContent=e.value+"%";send(selected,j,field,l[key]);};
   w.style.display="flex";w.style.gap="8px";e.style.width="110px";w.append(e,o);control(fx,label,w);
  }
- const details=document.createElement("details"),summary=document.createElement("summary"),fields=document.createElement("div");
- summary.textContent="SYNTHESIS PARAMETERS";fields.id="patch-"+j;fields.className="patch-fields";
- fields.textContent=ready?"Loading parameters…":"Start audio to edit synthesis.";
- details.open=openPatch[j];details.ontoggle=()=>{openPatch[j]=details.open;};
- details.append(summary,fields);s.append(details);requestPatch(j);
+ // Sample playback has no synthesis parameter editor.
  });}
 for(let i=0;i<16;i++){const b=document.createElement("button");b.onpointerdown=e=>{e.preventDefault();selected=i;redraw();hit(i);};b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selected=i;redraw();hit(i);}};$("pads").append(b);}
 $("note").onchange=()=>{pads[selected].note=Math.max(0,Math.min(127,+$("note").value||0));send(selected,0,0,pads[selected].note);redraw();};
