@@ -33,8 +33,8 @@ from pathlib import Path
 # DRUMS now shrinks the encrypted region by 0x12000; the full legacy flash.bin size
 # and loader erase range stay unchanged. Back up samples before firmware updates.
 # firmware/app.ld's XIP LENGTH is this value (tools/build.py checks it).
-APP_SLOT = 0x7CA90
-APP_REGION_END = 0x81000  # 72 KiB tail is writable DRUM-SMP storage after installation
+APP_SLOT = 0x54A90
+APP_REGION_END = 0x59000  # 96 KiB reserved song store, then 136 KiB sample tail
 FLASH_SIZE = 0x93000
 KEY = 0x980F
 # flash header: JieLi SDK defaults (burner_size 544, VID "0.01", flash_size 0xFF000,

@@ -10,7 +10,7 @@
 typedef struct {uint32_t offset,len,rate;char name[17];} smp_slot_t;
 typedef struct {const uint8_t *sector[SMP_BANK_SECTORS];smp_slot_t slot[SMP_SLOTS];} smp_play_bank_t;
 typedef struct {uint32_t pos,step,begin,len;} smp_voice_t;
-_Static_assert(SMP_DATA_BYTES<262144u,"Q18.14 sample position range");
+_Static_assert(SMP_DATA_BYTES<524288u,"Q19.13 sample position range");
 static inline void smp_play_bind(smp_play_bank_t *b,const uint8_t *header,const uint8_t *const *sectors)
 {
     memset(b,0,sizeof *b);
@@ -27,7 +27,7 @@ static inline int smp_voice_start(const smp_play_bank_t *b,smp_voice_t *v,unsign
     memset(v,0,sizeof *v);
     if(slot>=SMP_SLOTS||!b->slot[slot].len||!fs)return 0;
     const smp_slot_t *s=&b->slot[slot];v->begin=s->offset;v->len=s->len;
-    uint64_t step=(uint64_t)s->rate*ratio_q12*4u/fs;
+    uint64_t step=(uint64_t)s->rate*ratio_q12*2u/fs;
     v->step=step>(1u<<24)?(1u<<24):step?(uint32_t)step:1u;
     return 1;
 }
@@ -37,12 +37,12 @@ static inline int32_t smp_pcm(const smp_play_bank_t *b,uint32_t off)
 }
 static inline int smp_voice_render(const smp_play_bank_t *b,smp_voice_t *v,int32_t *out,unsigned n)
 {
-    uint32_t end=v->len<<14,pos=v->pos;
+    uint32_t end=v->len<<13,pos=v->pos;
     unsigned i=0;
-    /* Q18.14 position accommodates the full 224 KiB bank; saturation prevents overflow at
+    /* Q19.13 position accommodates the full 384 KiB bank; saturation prevents overflow at
      * extreme pitch. Linear interpolation in Q15 (no wide divide). */
     for(;i<n&&pos<end;i++){
-        uint32_t j=pos>>14,frac=(pos>>6)&255u;
+        uint32_t j=pos>>13,frac=(pos>>5)&255u;
         int32_t a=smp_pcm(b,v->begin+j);
         int32_t next=j+1u<v->len?smp_pcm(b,v->begin+j+1u):0;
         out[i]=a+(next-a)*(int32_t)frac/256;

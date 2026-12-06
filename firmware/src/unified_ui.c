@@ -8,7 +8,7 @@ static void irq_restore(uint32_t f);
 static void ud_store_request(uint32_t op);
 static uint8_t ud_store_status,ud_store_bad_track;
 static uint8_t ud_store_track,ud_store_slot,ud_store_project,ud_store_section,ud_store_allow;
-enum { UDSV_USER, UDSV_PRESETS, UDSV_SECTIONS, UDSV_PROJECTS, UDSV_TOOLS, UDSV_COUNT };
+enum { UDSV_USER, UDSV_PRESETS, UDSV_TOOLS, UDSV_COUNT, UDSV_SECTIONS=3, UDSV_PROJECTS=4 };
 static uint8_t ud_ui_save_mode,ud_ui_slot,ud_ui_browse,ud_ui_project,ud_ui_section,ud_ui_allow,ud_ui_confirm_op,ud_ui_save_action=4;
 static uint8_t ud_ui_kit_used[UD_KIT_COUNT],ud_ui_proj_used[32],ud_ui_meta_scan; /* Scan once, then only after a library mutation. */
 static char ud_ui_kit_names[UD_KIT_COUNT][17],ud_ui_proj_names[32][17];
@@ -713,7 +713,7 @@ static int ud_ui_input(uint32_t pressed)
                 if(ud_ui_save_mode==UDSV_USER)op=act==2?4:act==3?7:act==4?3:0;
                 else if(ud_ui_save_mode==UDSV_PRESETS&&(act==3||UDP(B_PLAY)||UDP(B_REC)))op=4;
                 else if(ud_ui_save_mode==UDSV_SECTIONS||ud_ui_save_mode==UDSV_PROJECTS)op=act==3?6:act==4?5:0;
-                else if(ud_ui_save_mode==UDSV_TOOLS)op=act==1?1:act==2?2:act==3?8:act==4?9:0;
+                else if(ud_ui_save_mode==UDSV_TOOLS)op=act==1?1:act==2?2:0;
                 if(ud_ui_save_mode==UDSV_TOOLS){if(UDP(B_PLAY))op=1;if(UDP(B_REC))op=2;}
             }
             if(op){
@@ -843,8 +843,8 @@ static const char *ud_sv_preview_name(uint32_t track){
     return ref&&ref<=UD_KIT_COUNT&&ud_ui_kit_used[ref-1]?ud_ui_kit_names[ref-1]:ref?"UNAVAILABLE":"--";
 }
 static void ud_ui_save_draw(int force){
-    static const char *const label[]={"USER","PRESETS","SECTIONS","PROJECTS","TOOLS"};
-    static const char *const group[]={"SOUND","SOUND","PROJECT","LIBRARY","LIBRARY"};
+    static const char *const label[]={"USER","PRESETS","TOOLS"};
+    static const char *const group[]={"SOUND","SOUND","SYSTEM"};
     static const char *const states[]={"","PLEASE WAIT","SAVED","LOADED","NO SAVED PERFORMANCE","STORAGE ERROR","FOREIGN DATA - BLOCKED","ERROR","INVALID / READ ONLY","STORAGE I/O ERROR","ASSIGN AT LEAST ONE KIT","REFERENCED - CONFIRM","FOREIGN DATA - BLOCKED","BUSY","ERROR","ERROR","ERROR","SAVE EDITED KIT FIRST"};
     uint32_t p=ud_ui_save_mode,sel=ud_ui_section,pr=ud_ui_project,idx=pr*4+sel;
     char b[40],v[20];
@@ -855,7 +855,7 @@ static void ud_ui_save_draw(int force){
     if(full)lcd_fill(0,0,240,240,T_BG);
     /* An open dialog owns its pixels; restore the page only on exit. */
     if(modal&&!full&&!open)goto name_modal;
-    if(p<=UDSV_PRESETS){
+    if(p<=UDSV_TOOLS){
         b[0]='T';b[1]='1'+udg_track;b[2]=0;str_cpy(b+2," - ",4);
         ud_kit_label(b+5,udg_track,sizeof b-5);
     }else{b[0]='P';b[1]='1'+pr;b[2]=0;str_cpy(b+2," ",2);str_cpy(b+3,ud_ui_proj_used[pr*4]?ud_ui_proj_names[pr*4]:"NO NAME",sizeof b-3);}
@@ -878,9 +878,9 @@ static void ud_ui_save_draw(int force){
         ud_sv_num(b,ud_ui_browse+1);ud_sv_card(0,"No.",b,1,full);
         ud_sv_card(1,"BANK",ud_ui_browse<UD_KIT_USER?"USER":"LIB",1,full);
         ud_sv_card(2,"LOAD",ud_ui_save_action==3?"OCT+":"",ud_ui_save_action==3,full);ud_sv_card(3,"","",0,full);
-        uint32_t first=ud_ui_browse<4?0:ud_ui_browse-4;if(first>UD_KIT_COUNT-10)first=UD_KIT_COUNT-10;
+        uint32_t first=0;
         cv_begin(240,140,T_BG);
-        for(uint32_t i=first;i<first+10;++i){
+        for(uint32_t i=first;i<UD_KIT_COUNT;++i){
             uint32_t y=(i-first)*14;int pick=i==ud_ui_browse;
             uint16_t bg=pick?T_VALUE:(i&1?RGB(23,23,23):RGB(36,36,36)),ink=pick?T_INK:T_TEXT;
             ud_sv_num(b,i+1);cv_rect(0,y,240,14,bg);
@@ -924,8 +924,8 @@ static void ud_ui_save_draw(int force){
                 if(i==pr&&s==sel)cv_frame(sx-1,sy-1,25,17,T_TEXT);}
         }ud_cv_bands(0,70,14,&ud_save_cache[5],full);
     }else {
-        static const char *const tools[]={"SAVE ALL","LOAD ALL","CLEAR SLOT","NEW PROJECT"};
-        static const char *const hint[]={"PERFORMANCE","PERFORMANCE","SAVED SECTION","ALL 4 SECTIONS"};
+        static const char *const tools[]={"SAVE ALL","LOAD ALL","",""};
+        static const char *const hint[]={"PERFORMANCE","PERFORMANCE","",""};
         for(uint32_t k=0;k<4;++k){
             int active=ud_ui_save_action==k+1;
             if(!ud_changed(&ud_save_cache[5+k],active,full))continue;
@@ -937,7 +937,7 @@ static void ud_ui_save_draw(int force){
         if(full)draw_text_line(4,188,232,&AF_X,"K1-K4 SELECT / OCT+ CONFIRM",T_MID,T_BG,1);
     }
     if(!ud_ui_name_on){
-        const char *msg=ud_ui_allow?"CONFIRM: OCT+ / OCT- CANCEL":ud_store_status?states[ud_store_status<18?ud_store_status:7]:ud_ui_meta_scan<UD_KIT_BANKS+4u?"READING LIBRARY":"";
+        const char *msg=ud_ui_allow?"CONFIRM: OCT+ / OCT- CANCEL":ud_store_status?states[ud_store_status<18?ud_store_status:7]:ud_ui_meta_scan<UD_KIT_BANKS?"READING LIBRARY":"";
         if(ud_store_bad_track&&!ud_ui_allow){b[0]='T';b[1]='0'+ud_store_bad_track;b[2]=':';b[3]=' ';str_cpy(b+4,ud_store_status==17?"KIT DIFFERS FROM SLOT":ud_store_status==10?"ASSIGN KIT FIRST":"KIT ERROR",sizeof b-4);msg=b;}
         if(ud_changed(&ud_save_cache[15],ud_text_sig(msg,2166136261u),full))
             draw_text_line(2,210,236,&AF_X,msg,T_VALUE,T_BG,1);

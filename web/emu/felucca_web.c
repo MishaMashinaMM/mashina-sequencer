@@ -482,7 +482,7 @@ EXPORT uint32_t web_ud_layout_ready(void){return ud_layout_ready;}
 EXPORT uint8_t *web_ud_validate_buffer(void){return udw_data;}
 EXPORT uint32_t web_ud_validate_record(uint32_t kind,uint32_t size){
     if(kind==UDW_KIT&&size==UDL_REC)return udl_record_valid(udw_data);
-    if(kind==UDW_PROJECT&&size==UDL_PROJ_REC)return udl_project_valid(udw_data);
+    if(kind==UDW_PROJECT)return 0;
     if(kind==UDW_CURRENT&&size==UDS_BYTES){memcpy(ud_store_wire,udw_data,UDS_BYTES);return uds_validate();}
     return 0;
 }

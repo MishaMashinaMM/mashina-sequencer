@@ -10,14 +10,14 @@
 /* Bump on ANY incompatible persistent kit, project, current-kit or settings
  * ABI change, even if the sector addresses and sizes remain unchanged.
  * Do not bump for code-only or backward-compatible changes. */
-#define UDLM_COMPAT 10u /* single active track; unchanged sample bank */
+#define UDLM_COMPAT 11u /* eight USER kits; retired projects; expanded sample bank */
 typedef struct {uint32_t magic,version,kits,record,banks,project_base,crc;} udlm_t;
 static int udlm_valid(uint32_t copy)
 {
     udlm_t h;
     return !st_read(UDLM_BASE+copy*ST_SECTOR,&h,sizeof h)&&
         h.magic==UDLM_MAGIC&&h.version==UDLM_COMPAT&&h.kits==UDL_SLOTS&&h.record==UDL_REC&&
-        h.banks==UDL_BANKS&&h.project_base==UDL_PROJ_BASE&&h.crc==st_crc32(&h,sizeof h-4u);
+        h.banks==UDL_BANKS&&h.project_base==0u&&h.crc==st_crc32(&h,sizeof h-4u);
 }
 /* 1 blank, 0 occupied, -1 read error. Read all pages even if occupied. */
 static int udlm_blank(uint32_t address)
@@ -39,7 +39,7 @@ static int udlm_clear(uint32_t address)
 static int udlm_commit(uint32_t copy)
 {
     uint32_t address=UDLM_BASE+copy*ST_SECTOR;
-    udlm_t h={UDLM_MAGIC,UDLM_COMPAT,UDL_SLOTS,UDL_REC,UDL_BANKS,UDL_PROJ_BASE,0};
+    udlm_t h={UDLM_MAGIC,UDLM_COMPAT,UDL_SLOTS,UDL_REC,UDL_BANKS,0u,0};
     h.crc=st_crc32(&h,sizeof h-4u);
     return udlm_clear(address)||st_prog(address,&h,sizeof h)||!udlm_valid(copy);
 }

@@ -89,10 +89,10 @@ static uint32_t udw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
     for(uint32_t i=0;i<n;++i)if(a[i]&128u){udw_close();return 2;}
     if(udw.mode&&((int32_t)(now-udw.deadline)>=0||udw.link!=link))udw_close();
     if(op==UDW_CAP&&n==1){
-        out[1]=UDL_OK;out[2]='D';out[3]='R';out[4]=5;
-        out[5]=UDL_USER;out[6]=UDL_LIBRARY;out[7]=8;out[8]=4;
+        out[1]=UDL_OK;out[2]='D';out[3]='R';out[4]=6;
+        out[5]=UDL_USER;out[6]=UDL_LIBRARY;out[7]=0;out[8]=0;
         out[9]=UDW_CHUNK;out[10]=flash_ok&&ud_layout_ready;
-        udw_p14(out+11,UDL_REC);udw_p14(out+13,UDS_BYTES);udw_p14(out+15,UDL_PROJ_REC);
+        udw_p14(out+11,UDL_REC);udw_p14(out+13,UDS_BYTES);udw_p14(out+15,0);
         return 17;
     }
 #if UD_SMP

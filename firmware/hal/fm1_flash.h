@@ -36,8 +36,8 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 
 #define FL_XIP(off)     FM1_XIP(off)              /* fm1_xip.h */
 #if defined(FELUCCA_UNIFIED_DRUMS) && FELUCCA_UNIFIED_DRUMS
-#define FL_PLAIN_LO 0x81000u
-#define FL_SMP_TAIL_OK(off,n) FL_IN(off,n,0x81000u,0x93000u)
+#define FL_PLAIN_LO 0x59000u
+#define FL_SMP_TAIL_OK(off,n) FL_IN(off,n,0x71000u,0x93000u)
 #else
 #define FL_PLAIN_LO 0x93000u
 #define FL_SMP_TAIL_OK(off,n) 0

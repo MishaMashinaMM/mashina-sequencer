@@ -16,7 +16,7 @@
  * 0x01C7FD50.. is reserved: boot_info, boot-state mailbox, vector table. */
 MEMORY
 {
-    XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x7CA90   /* = tools/fm1pkg_make.py APP_SLOT; encrypted region ends below 0x81000 */
+    XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x54A90   /* = tools/fm1pkg_make.py APP_SLOT; encrypted region ends below 0x59000 */
     LOWBUF (rw)  : ORIGIN = 0x01C00000, LENGTH = 0x7000
     RAM    (rwx) : ORIGIN = 0x01C08000, LENGTH = 96K
     POOL   (rw)  : ORIGIN = 0x01C20000, LENGTH = 0x4FC00
