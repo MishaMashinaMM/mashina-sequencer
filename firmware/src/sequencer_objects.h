@@ -8,11 +8,11 @@
 #define SEQUENCER_OBJECTS_H
 #include "sequencer_store.h"
 #include "sequencer_pattern_codec.h"
-#define SQOB_PAT 0x01000000u
-#define SQOB_SONG 0x02000000u
-#define SQOB_CHUNK 0x03000000u
-#define SQOB_LIVE 0x04000000u
-#define SQOB_KIND 0xff000000u
+#define SQOB_PAT (1u<<24)
+#define SQOB_SONG (2u<<24)
+#define SQOB_CHUNK (3u<<24)
+#define SQOB_LIVE (4u<<24)
+#define SQOB_KIND (255u<<24)
 #define SQOB_ROWS_PER_CHUNK 256u
 #define SQOB_MAX_ROWS (128u*SQOB_ROWS_PER_CHUNK)
 #define SQOB_MANIFEST 32u
