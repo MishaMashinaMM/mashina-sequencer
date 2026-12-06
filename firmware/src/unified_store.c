@@ -11,6 +11,7 @@ static int udl_panel_op(uint32_t op);
 static int udl_recall(uint32_t slot);
 static void udl_ui_meta_poll(void);
 static int udw_auto_busy(void);
+static int sq_store_poll(void);
 static void udw_expire(uint32_t now);
 #endif
 enum { UDS_IDLE,UDS_WAIT,UDS_SAVED,UDS_LOADED,UDS_EMPTY,UDS_ERROR,UDS_FOREIGN };
@@ -313,6 +314,7 @@ static void ud_store_poll(void)
     if(ud_smp_flash_busy)return; /* no panel store during sample transaction */
     /* Keep the hardware/queue safety gates after the audio panic. */
     if(panic_all_req||fm1_in.buttons||fm1_in.notes||ud_awake(&ud_device)||mi_r!=mi_w){ud_auto_hold();return;}
+    if(sq_store_poll()){ud_auto_hold();return;}
     if(!ud_store_req){udl_ui_meta_poll();ud_auto_poll();return;}
     ud_auto_hold();
     uint32_t op=ud_store_req;ud_store_req=0;

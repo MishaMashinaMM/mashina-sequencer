@@ -35,3 +35,7 @@ Tombstones may use reserved sectors down to one erased sector so deletion can be
 ## Compact directory
 
 An optional sorted directory stores one 16-bit, four-byte-aligned NOR offset per distinct key (including tombstones), without a separate key or generation array. With production geometry the worst-case allocation is 4,896 offsets, or 9,792 bytes. It is rebuilt from CRC-validated committed records at mount. Lookup is binary search through headers, and key-order enumeration skips deleted entries. GC repoints the directory to each verified relocated record before erasing its old sector. The linear implementation remains a test oracle. Native fault/capacity tests run against both modes; object tests use the indexed mode. Directory calls are foreground-only; this is not authorization to scan flash in audio IRQ.
+
+## First persistent panel integration
+
+Emulator SAVE on SEQ/EDIT commits the selected named pattern; SAVE on LFO commits the selected song; SAVE on idle LIVE commits its map/settings. Existing preview arrays are restored from their stable IDs after boot. SAVE is queued through the existing panic/quiet foreground storage service, never from the audio callback; DELETE also uses the store and checks references. The current eight/four/24 workspace limits are still present and deliberately **not** final capacity limits. This step validates the panel-to-NOR integration and restart semantics before replacing the runtime working set. Physical NOR writes remain denied by the hardware and upper-layer gates. This is not an installer.

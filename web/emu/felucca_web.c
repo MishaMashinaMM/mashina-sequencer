@@ -252,6 +252,7 @@ static int lib_host_prog(uint32_t off,const void *p,uint32_t n)
 #include "../../firmware/src/unified_library.c"
 #include "../../firmware/src/unified_layout.c"
 #include "../../firmware/src/unified_wire.c"
+#include "../../firmware/src/sequencer_persistence.c"
 #endif
 
 /* ------------------------------------------------- main.c and its HAL --- */
@@ -473,6 +474,11 @@ EXPORT int32_t web_ud_hit_state(uint32_t track,uint32_t pad,uint32_t layer,uint3
     const ud_voice_t *best=0;for(uint32_t k=0;k<UD_VOICES;++k){const ud_voice_t *v=&ud_device.voice[k];if(v->active&&v->track==track&&v->pad==pad&&v->layer==layer&&(!best||v->age>best->age))best=v;}
     if(!best)return -9999;switch(field){case 0:return best->hit_gain;case 1:return best->pitch16;case 2:return best->velocity;case 3:return best->wait;case 4:return 0;default:return -9999;}}
 EXPORT void web_sq_test_init(void){sq_init();}
+EXPORT int32_t web_sq_store_result(void){return sq_store_result;}
+EXPORT uint32_t web_sq_store_busy(void){return sq_store_busy();}
+EXPORT uint32_t web_sq_store_count(uint32_t kind){uint32_t cursor=0,n=0;sqst_record_t r;while(!sqst_index_next(&sq_store,&cursor,SQOB_KIND,kind<<24,&r))n++;return n;}
+EXPORT uint32_t web_sq_store_song_rows(uint32_t id){sqob_song_t v;return !sqob_song_load(&sq_store,id,&v)?v.rows:0;}
+EXPORT uint32_t web_sq_store_live_ref(uint32_t k){sqob_live_t v;return k<16&&!sqob_live_load(&sq_store,1,&v)?v.pattern[k]:0;}
 EXPORT uint32_t web_sq_test_hit(uint32_t p,uint32_t pad,uint32_t step,uint32_t vel,int32_t timing,int32_t pitch,uint32_t layer){if(p>=SQ_PN||pad>=SQ_PADS||step>=SQ_STEPS||vel>128||timing< -50||timing>50||pitch< -24||pitch>24||layer>2)return 0;if(!sq_pat[p].used)sq_newpat(p);sq_pat[p].hit[pad][step]=(sq_hit_t){vel,timing,pitch,layer};return 1;}
 EXPORT uint32_t web_sq_test_length(uint32_t p){return p<SQ_PN?sq_pat[p].len:0;}
 EXPORT uint32_t web_sq_test_encoded(uint32_t p){return p<SQ_PN?sq_code_encode(&sq_pat[p],sq_code_buf,sizeof sq_code_buf):0;}

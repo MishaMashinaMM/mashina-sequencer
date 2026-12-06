@@ -208,6 +208,9 @@
 #include "unified_library.c"
 #include "unified_layout.c"
 #include "unified_wire.c"
+#if FELUCCA_FLASH
+#include "sequencer_persistence.c"
+#endif
 #endif
 #if FELUCCA_OTA
 #include "ota.c"
