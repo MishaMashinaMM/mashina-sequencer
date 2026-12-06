@@ -291,7 +291,7 @@ def build_app():
     if os.environ.get("UD_CLASSIC") == "1":
         if os.environ.get("FELUCCA_UNIFIED_DRUMS") != "1":
             raise SystemExit("UD_CLASSIC requires unified drums")
-        for model in ("808","909"):
+        for model in ():  # sampler-only: no classic DSP objects or embedded cymbal PCM
             obj=OUT / f"classic{model}.o"
             tc("cc","-mcpu=r3","-mfprev1","-ffp-contract=off","-Os","-ffunction-sections","-fdata-sections","-fno-builtin","-fno-strict-aliasing","-Ibuild/upstream-x0x/firmware/src/dsp","-Ibuild/classic-gen","-Ifirmware/src/classic","-c",FW/"src"/"classic"/f"classic{model}_hit.c","-o",obj)
             classic_objects.append(obj)

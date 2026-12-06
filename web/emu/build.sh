@@ -32,7 +32,7 @@ CLASSIC_FLAGS=""
 CLASSIC_SOURCES=""
 if [ "${UD_CLASSIC:-0}" = 1 ]; then
     CLASSIC_FLAGS="-DUD_CLASSIC=1 -fno-strict-aliasing -Ibuild/upstream-x0x/firmware/src/dsp -Ibuild/classic-gen -Ifirmware/src/classic"
-    CLASSIC_SOURCES="firmware/src/classic/classic808_hit.c firmware/src/classic/classic909_hit.c"
+    CLASSIC_SOURCES="" # sampler-only
 fi
 # shellcheck disable=SC2086
 emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \

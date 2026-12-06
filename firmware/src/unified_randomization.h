@@ -41,26 +41,7 @@ static uint32_t ud_random_next(void)
  * on kicks and body controls on metallic sounds. */
 static uint32_t ud_random_eligible(uint32_t model,uint32_t kind)
 {
-    if(model==ENGI_DRUM){
-        kind=ud_sound_kind(model,kind);
-        if(kind==DV_HATC||kind==DV_HATO||kind==DV_BELL)return 0x3cu; /* tone, decay, noise, FM */
-        return 0x1du; /* morph, tone, decay, noise */
-    }
-    if(model==ENGI_DRUMLAB){
-        if(kind==DLAB_KICK)return 0x33cu; /* body, snap, noise, tone, weight, metal */
-        if(kind==DLAB_SNARE||kind==DLAB_HEAVY_SNARE||kind==DLAB_CLAP)return 0x1bcu;
-        if(kind==DLAB_HAT_C||kind==DLAB_HAT_O||kind==DLAB_METAL||kind==DLAB_CRASH)return 0x238u;
-        return 0x13cu;
-    }
-    if(model==ENGI_DRUMIND){
-        if(kind==IND_WHISTLE||kind==IND_SCREECH||kind==IND_BUZZ)return 0xbau;
-        return 0xfeu; /* decay, weight, strike, motion, air, crunch, tail */
-    }
-    if(ud_is_classic(model)){
-        if((model==21u&&kind>=12u)||(model==22u&&((kind>=7u&&kind<=10u)||kind>=13u)))return 0x8eu;
-        return 0xbeu; /* decay, attack, tone, body, snap, grain */
-    }
-    return 0;
+    (void)model;(void)kind;return 0;
 }
 static uint8_t *ud_random_byte(ud_layer_t *l,uint32_t i)
 {

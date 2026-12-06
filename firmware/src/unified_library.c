@@ -342,7 +342,7 @@ static int udl_project_recall(uint32_t project,uint32_t section)
         uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
         if(udl_project[1+t]==255u){
             /* Omitted tracks recall silent, rather than keeping a stale kit. */
-            ud_init_kit(&ud_store_stage,ENGI_DRUM);
+            ud_init_kit(&ud_store_stage,UD_SMP_MODEL);
             for(uint32_t j=0;j<UD_PADS;++j)ud_store_stage.pad[j].enabled=0;
             ud_kit_pack(&ud_store_stage,p);ud_kit_finish(p);
         }else{

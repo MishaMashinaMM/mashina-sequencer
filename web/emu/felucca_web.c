@@ -471,7 +471,7 @@ EXPORT uint32_t web_ud_sleep(void){return scr_get();}
 EXPORT void web_ud_sleep_set(uint32_t v){scr_put(v);}
 EXPORT int32_t web_ud_hit_state(uint32_t track,uint32_t pad,uint32_t layer,uint32_t field){
     const ud_voice_t *best=0;for(uint32_t k=0;k<UD_VOICES;++k){const ud_voice_t *v=&ud_device.voice[k];if(v->active&&v->track==track&&v->pad==pad&&v->layer==layer&&(!best||v->age>best->age))best=v;}
-    if(!best)return -9999;switch(field){case 0:return best->hit_gain;case 1:return best->pitch16;case 2:return best->velocity;case 3:return best->wait;case 4:return best->cfg.model==ENGI_DRUM?best->cfg.patch.x.tone:best->cfg.model==ENGI_DRUMLAB?best->cfg.patch.lab.tone:best->cfg.model==ENGI_DRUMIND?best->cfg.patch.noise.patch[3]:best->cfg.patch.classic[3];default:return -9999;}}
+    if(!best)return -9999;switch(field){case 0:return best->hit_gain;case 1:return best->pitch16;case 2:return best->velocity;case 3:return best->wait;case 4:return 0;default:return -9999;}}
 EXPORT uint32_t web_ud_bank_state(void){return ud_device.bank_on|(ud_device.bank_pick<<1);}
 EXPORT uint32_t web_ud_ui_state(uint32_t field){switch(field){case 0:return ud_ui_page;case 1:return ui.menu;case 2:return ui.menu?menu_page():0;case 3:return ud_ui_pad;case 4:return ud_ui_layer;case 5:return ui.menu_sel;case 6:return ud_ui_sub;default:return 0;}}
 EXPORT uint32_t web_ud_model_count(void){return UD_UI_MODELS;}
