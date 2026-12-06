@@ -88,14 +88,22 @@ turn(0,1);assert.equal(e.web_sq_live_state(4),1);shot('12-live-settings');turn(0
 e.web_buttons(1<<1);for(let j=0;j<40;j++)e.web_render(1024);e.web_buttons(0);settle();assert.equal(e.web_sq_live_state(0),1);assert.equal(e.web_sq_test_state(0),0);
 // Both local white keys and MIDI use the same launcher. Black keys do not.
 e.web_keys(1<<1);e.web_render(1024);e.web_keys(0);e.web_render(1024);assert.equal(e.web_sq_test_state(0),0);
-e.web_keys(1<<0);e.web_render(1024);e.web_keys(0);e.web_render(1024);assert.equal(e.web_sq_test_state(0),1);assert.equal(e.web_sq_live_state(2),0);
+e.web_keys(1<<0);e.web_render(1024);e.web_keys(0);e.web_render(1024);assert.equal(e.web_sq_test_state(0),1);assert.equal(e.web_sq_live_state(2),0);assert.equal(e.web_sq_live_state(17),1);
+for(let j=0;j<100&&e.web_sq_live_state(17)<2;j++)e.web_render(128);
+assert.equal(e.web_sq_live_state(17),2);shot('14a-live-repeat2');
 e.web_ud_device_midi(1,0x9f,37,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),1);assert.equal(e.web_sq_live_state(2),0);
 e.web_ud_device_midi(1,0x9f,36,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),255);
 e.web_ud_device_midi(1,0x9f,37,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),1);shot('14-live-active');
-for(let j=0;j<30&&e.web_sq_live_state(2)!==1;j++)e.web_render(512);assert.equal(e.web_sq_live_state(2),1);
+for(let j=0;j<30&&e.web_sq_live_state(2)!==1;j++)e.web_render(512);assert.equal(e.web_sq_live_state(2),1);assert.equal(e.web_sq_live_state(17),1);shot('14b-live-reset');
 // Stop request waits for the current pattern boundary and clears queued changes.
 e.web_ud_device_midi(1,0x9f,36,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),0);
 e.web_buttons(1<<1);e.web_render(256);e.web_buttons(0);e.web_render(256);assert.equal(e.web_sq_live_state(1),1);assert.equal(e.web_sq_test_state(0),1);assert.equal(e.web_sq_live_state(3),255);
 for(let j=0;j<40&&e.web_sq_live_state(0);j++)e.web_render(512);assert.equal(e.web_sq_live_state(0),0);assert.equal(e.web_sq_test_state(0),0);
+// Add enough song entries to exercise all ten visible rows.
+press(3);turn(0,-4);assert.equal(e.web_sq_test_state(4),0);turn(1,-24);
+for(let j=0;j<10;j++)press(13);
+assert.ok(e.web_sq_live_state(12)>=10);turn(1,9);
+assert.equal(pixel(230,41+9*16+1),seqFooter,'tenth arrangement row visible and selected');shot('15-arrangement-ten-rows');
+console.log('PASS: live repetition counter and ten-row arrangement');
 console.log('PASS: four ENV pages, GLO macro return, merged SAVE, step cursor reset, live physical/MIDI launch and boundary stop');
 console.log('PASS: physical panel navigation, velocity wrap and global DJ filter');

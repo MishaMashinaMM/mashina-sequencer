@@ -8,3 +8,6 @@ ENV owns PAD MAP plus the three prior pages. SELECT navigates all four song page
 
 ## Third UI iteration
 SEL 1/3 shows every key in two fixed columns (01–08 and 09–16). SEQ, EDIT and LFO identify the selected pattern or song and page in the standard bottom breadcrumb. The K1 ring is OFF → ON → explicit 1–127 → OFF; clockwise increases velocity and acceleration never skips OFF/ON. The ON encoding is unchanged and still triggers velocity 100. No storage changes.
+
+## Fourth UI iteration
+All SEL page titles share the same centered top position. LIVE PERFORMANCE shows the one-based current repetition counter at the right of the active pattern name, increments at each completed loop and resets when a different pattern starts (same pattern ID on another key continues the count). The displayed counter saturates at x999999+. LFO arrangement displays ten rows and SEQ-style inline knobs. SEQ hint line moved down five pixels. No changes to flash layout.
