@@ -1,21 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Volatile audition engine for the UI development branch. Persistent object
- * store will replace the scratch arrays; the 96 KiB region is still protected.
+ * Audio reads pinned decoded patterns. Foreground resolves the streamed
+ * song editor and prefetches the next pattern before the boundary.
  */
 #define SQ_ID_LIMIT 65535u
 #define SQ_NO_PAT 65535u
 #define SQ_CACHE_MAIN 7u
 #define SQ_CACHE_POOL 9u
 #define SQ_CACHE_N (SQ_CACHE_MAIN+SQ_CACHE_POOL)
-#define SQ_SN 4u
-#define SQ_ROWS 24u
+#define SQ_ROW_NONE 65535u
 #define SQST_FREESTANDING 1
-#include "sequencer_objects.h"
+#include "sequencer_song_edit.h"
 static sqst_t sq_store;
 static uint16_t sq_store_index[SQST_INDEX_CAP];
 static uint8_t sq_code_buf[SQ_CODE_MAX] __attribute__((section(".pool"),aligned(4)));
-typedef struct {uint16_t pat;uint8_t rep;uint16_t bpm;} sq_row_t;
-typedef struct {char name[17];uint8_t used,n,kit,repeat,level,count,random;int8_t trn;uint16_t bpm,countpat;sq_row_t row[SQ_ROWS];} sq_song_t;
+typedef sqob_song_t sq_song_t;
 static sq_pat_t sq_cache_main[SQ_CACHE_MAIN];
 static sq_pat_t sq_cache_pool[SQ_CACHE_POOL] __attribute__((section(".pool"),aligned(4)));
 static volatile uint16_t sq_cache_id[SQ_CACHE_N];
@@ -24,8 +22,9 @@ static uint32_t sq_cache_age[SQ_CACHE_N],sq_cache_clock;
 enum {SQ_CACHE_VALID=1,SQ_CACHE_DIRTY=2};
 static uint8_t sq_cache_live_pin,sq_prefetch_miss;
 static uint16_t sq_p;
-static sq_song_t sq_song[SQ_SN];
-static uint8_t sq_init_done,sq_s,sq_pad,sq_step,sq_row,sq_page,sq_action,sq_confirm,sq_modal,sq_pos,sq_rec_armed;
+static sqse_t sq_editor __attribute__((section(".pool"),aligned(4)));
+static uint16_t sq_s,sq_row;
+static uint8_t sq_init_done,sq_pad,sq_step,sq_page,sq_action,sq_confirm,sq_modal,sq_pos,sq_rec_armed;
 static uint8_t sq_quant,sq_recvel,sq_recmode,sq_reclayer;
 
 static volatile uint8_t sq_running,sq_mode,sq_run_mode,sq_play_step;
@@ -45,12 +44,18 @@ static uint8_t sq_live_page,sq_live_pick;
 static void sq_live_defaults(void){for(uint32_t k=0;k<16;k++){sq_live_ch[k]=16;sq_live_note[k]=36+k;}}
 static int sq_live_assigned(void){for(uint32_t k=0;k<16;k++)if(sq_live_pat[k])return 1;return 0;}
 static sq_song_t sq_active_song;
-static uint8_t sq_run_row,sq_run_rep,sq_run_pass,sq_count_left;
+static uint16_t sq_run_row;
+static uint8_t sq_run_rep,sq_run_pass,sq_count_left,sq_play_repeat;
 static uint16_t sq_initial_pat;
 /* Actual arrangement entry, separate from logical progress during random play. */
-static uint8_t sq_run_song,sq_play_row=255,sq_next_play_row=255;
+static uint16_t sq_run_song,sq_play_row=SQ_ROW_NONE,sq_next_play_row=SQ_ROW_NONE;
 static volatile uint16_t sq_next_pat;
-static uint8_t sq_next_row,sq_next_rep,sq_next_pass,sq_next_count;
+static uint16_t sq_next_row;
+static uint8_t sq_next_rep,sq_next_pass,sq_next_count,sq_next_repeat;
+static volatile uint8_t sq_next_ready,sq_next_need_row,sq_next_random;
+static volatile uint32_t sq_next_epoch,sq_next_seed;
+static sqob_row_t sq_start_first;
+static uint16_t sq_alt_row,sq_alt_pattern;
 static volatile uint8_t sq_next_valid;
 static uint16_t sq_next_bpm;
 static uint32_t sq_rng=0x1234567u,sq_elapsed,sq_step_frames,sq_duration;
@@ -60,29 +65,41 @@ static uint32_t sq_hits_played;
 static uint32_t sq_rand(void){sq_rng^=sq_rng<<13;sq_rng^=sq_rng>>17;sq_rng^=sq_rng<<5;return sq_rng;}
 static uint32_t sq_frames(uint32_t bpm){return (FS*15u+bpm/2u)/bpm;}
 static void sq_stop(void){sq_running=0;sq_cache_live_pin=0;if(sq_run_mode==2){sq_live_on=sq_live_stop=0;sq_live_key=sq_live_queued=255;}}
-static uint32_t sq_row_bpm(uint32_t row){uint32_t b=sq_active_song.row[row].bpm;return b?b:sq_active_song.bpm;}
 static void sq_choose_next(void){
-    sq_next_valid=1;sq_next_play_row=sq_play_row;sq_next_count=sq_count_left;sq_next_row=sq_run_row;sq_next_rep=sq_run_rep;sq_next_pass=sq_run_pass;
-    if(sq_run_mode==2){sq_next_valid=!sq_live_stop;sq_next_pat=sq_live_queued<16?sq_live_pat[sq_live_queued]-1:sq_play_pattern;sq_next_bpm=sq_live_bpm;return;}
+    sq_next_epoch++;sq_next_ready=1;sq_next_need_row=sq_next_random=0;
+    sq_next_valid=1;sq_next_play_row=sq_play_row;sq_next_count=sq_count_left;
+    sq_next_row=sq_run_row;sq_next_rep=sq_run_rep;sq_next_pass=sq_run_pass;sq_next_repeat=sq_play_repeat;
+    if(sq_run_mode==2){sq_next_valid=!sq_live_stop;sq_next_pat=sq_live_queued<16?sq_live_pat[sq_live_queued]-1u:sq_play_pattern;sq_next_bpm=sq_live_bpm;return;}
     if(!sq_run_mode){sq_next_pat=sq_pending_pattern;sq_next_bpm=sq_play_bpm;return;}
     const sq_song_t *s=&sq_active_song;
-    if(sq_count_left){sq_next_count--;if(sq_next_count){sq_next_pat=s->countpat-1;sq_next_bpm=s->bpm;return;}sq_next_row=0;sq_next_rep=0;sq_next_play_row=0;sq_next_pat=s->row[0].pat;sq_next_bpm=sq_row_bpm(0);return;}
-    if(!s->random&&sq_run_rep+1u<s->row[sq_run_row].rep){sq_next_rep++;sq_next_pat=sq_play_pattern;sq_next_bpm=sq_play_bpm;return;}
-    sq_next_rep=0;sq_next_row++;
-    if(sq_next_row>=s->n){sq_next_row=0;sq_next_pass++;if(s->repeat!=128&&sq_next_pass>=s->repeat){sq_next_valid=0;return;}}
-    uint32_t pick=sq_next_row;
-    if(pick&&s->random&&sq_rand()%100u<s->random){
-        uint32_t n=0;for(uint32_t j=0;j<s->n;j++)if(s->row[j].pat!=sq_play_pattern)n++;
-        if(n){uint32_t kth=sq_rand()%n;for(uint32_t j=0;j<s->n;j++)if(s->row[j].pat!=sq_play_pattern){if(!kth--){pick=j;break;}}}
+    if(sq_count_left){
+        sq_next_count--;
+        if(sq_next_count){sq_next_pat=s->countpat-1u;sq_next_bpm=s->bpm;return;}
+        sq_next_row=0;sq_next_rep=0;
+    }else{
+        if(!s->random&&sq_run_rep+1u<sq_play_repeat){sq_next_rep++;sq_next_pat=sq_play_pattern;sq_next_bpm=sq_play_bpm;return;}
+        sq_next_rep=0;sq_next_row++;
+        if(sq_next_row>=s->rows){sq_next_row=0;sq_next_pass++;if(s->repeat!=128&&sq_next_pass>=s->repeat){sq_next_valid=0;return;}}
     }
-    sq_next_play_row=pick;sq_next_pat=s->row[pick].pat;sq_next_bpm=sq_row_bpm(pick);
+    sq_next_play_row=sq_next_row;
+    if(sq_next_row&&s->random&&sq_rand()%100u<s->random){sq_next_random=1;sq_next_seed=sq_rand();}
+    sq_next_ready=0;sq_next_need_row=1;
 }
 static void sq_prepare(void){sq_step_frames=sq_frames(sq_play_bpm);sq_duration=sq_step_frames*sq_pat_cached(sq_play_pattern)->len;memset(sq_fired,0,sizeof sq_fired);sq_next_fired=0;sq_choose_next();}
-static void sq_start(uint32_t mode,uint32_t pat,uint32_t songid){
-    sq_prefetch_miss=0;sq_run_mode=mode;sq_run_song=songid;sq_play_row=255;if(mode)sq_rec_armed=0;sq_active_song=sq_song[songid];sq_run_row=sq_run_rep=sq_run_pass=sq_play_step=0;sq_elapsed=0;sq_count_left=0;sq_hits_played=0;
+static void sq_position_start(uint32_t pat){
+    sq_play_row=SQ_ROW_NONE;sq_run_row=sq_run_rep=sq_run_pass=sq_play_step=0;sq_elapsed=0;sq_count_left=0;sq_play_repeat=1;
     sq_initial_pat=pat;sq_play_pattern=sq_pending_pattern=pat;sq_play_bpm=sq_active_song.bpm;
-    if(mode){if(!sq_active_song.n)return;if(sq_active_song.countpat){sq_count_left=sq_active_song.count;sq_play_pattern=sq_active_song.countpat-1;}else{sq_play_row=0;sq_play_pattern=sq_active_song.row[0].pat;sq_play_bpm=sq_row_bpm(0);}}
-    else if(sq_rec_armed&&sq_recmode){sq_pat_t *p=sq_pat_cached(pat);if(!p)return;memset(p->hit,0,sizeof p->hit);sq_cache_mark(pat);}
+    if(sq_run_mode==1){
+        if(sq_active_song.countpat){sq_count_left=sq_active_song.count;sq_play_pattern=sq_active_song.countpat-1u;}
+        else {sq_play_row=0;sq_play_pattern=sq_start_first.pattern-1u;sq_play_repeat=sq_start_first.repeat;sq_play_bpm=sq_start_first.bpm?sq_start_first.bpm:sq_active_song.bpm;}
+    }
+}
+static void sq_start(uint32_t mode,uint32_t pat,uint32_t songid){
+    sq_prefetch_miss=0;sq_run_mode=mode;sq_run_song=songid;if(mode)sq_rec_armed=0;
+    sq_active_song=sq_editor.meta;sq_hits_played=0;
+    if(mode&&!sq_active_song.rows)return;
+    sq_position_start(pat);
+    if(!mode&&sq_rec_armed&&sq_recmode){sq_pat_t *p=sq_pat_cached(pat);if(!p)return;memset(p->hit,0,sizeof p->hit);sq_cache_mark(pat);}
     if(!sq_pat_cached(sq_play_pattern))return;
     sq_prepare();sq_running=1;
 }
@@ -107,7 +124,10 @@ static int sq_live_midi(uint32_t note,uint32_t channel){
     for(uint32_t k=0;k<16;k++)if(sq_live_pat[k]&&sq_live_ch[k]==channel+1&&sq_live_note[k]==note){sq_live_trigger(k);return 1;}
     return 0;
 }
-static void sq_restart(void){sq_play_row=255;sq_run_row=sq_run_rep=sq_run_pass=sq_play_step=0;sq_elapsed=0;sq_count_left=0;sq_play_pattern=sq_pending_pattern=sq_initial_pat;sq_play_bpm=sq_active_song.bpm;if(sq_run_mode){if(sq_active_song.countpat){sq_count_left=sq_active_song.count;sq_play_pattern=sq_active_song.countpat-1;}else{sq_play_row=0;sq_play_pattern=sq_active_song.row[0].pat;sq_play_bpm=sq_row_bpm(0);}}if(!sq_pat_cached(sq_play_pattern)){sq_stop();return;}sq_prepare();sq_running=1;}
+static void sq_restart(void){
+    sq_position_start(sq_initial_pat);
+    if(!sq_pat_cached(sq_play_pattern)){sq_stop();return;}sq_prepare();sq_running=1;
+}
 static void sq_fire(const sq_hit_t *h,uint32_t pad){
     if(!h->vel)return;uint32_t vel=h->vel==128?100:h->vel;
     uint32_t mask=h->layer?h->layer:3;int32_t trn=h->pitch+(sq_run_mode==2?sq_live_trn:sq_run_mode==1?sq_active_song.trn:0);
@@ -126,13 +146,13 @@ static void sq_advance(void){
     if(ud_smp_flash_busy){sq_stop();return;}
     while(sq_elapsed>=sq_duration){
         if(sq_run_mode==2)sq_choose_next();
-        if(!sq_next_valid){sq_stop();return;}if(!sq_pat_cached(sq_next_pat)){sq_prefetch_miss=1;sq_stop();return;}sq_elapsed-=sq_duration;
+        if(!sq_next_valid){sq_stop();return;}if(!sq_next_ready||!sq_pat_cached(sq_next_pat)){sq_prefetch_miss=1;sq_stop();return;}sq_elapsed-=sq_duration;
         if(sq_run_mode==2){
             if(sq_next_pat!=sq_play_pattern)sq_live_reps=1;
             else if(sq_live_reps<999999u)sq_live_reps++;
             if(sq_live_queued<16){sq_live_key=sq_live_queued;sq_live_queued=255;}
         }
-        sq_play_row=sq_next_play_row;sq_play_pattern=sq_next_pat;sq_play_bpm=sq_next_bpm;sq_run_row=sq_next_row;sq_run_rep=sq_next_rep;sq_run_pass=sq_next_pass;sq_count_left=sq_next_count;
+        sq_play_row=sq_next_play_row;sq_play_repeat=sq_next_repeat;sq_play_pattern=sq_next_pat;sq_play_bpm=sq_next_bpm;sq_run_row=sq_next_row;sq_run_rep=sq_next_rep;sq_run_pass=sq_next_pass;sq_count_left=sq_next_count;
         uint16_t early=sq_next_fired;sq_prepare();sq_fired[0]=early;
     }
 }
@@ -145,7 +165,7 @@ static void sq_block(uint32_t n){
     /* A live launch can change until the boundary, including STOP.
      * Never pre-trigger a different live pattern's first step. Negative
      * step-1 hits are clamped to that boundary; internal offsets remain. */
-    if(sq_next_valid&&sq_run_mode!=2){uint32_t next_frames=sq_frames(sq_next_bpm);int32_t next_phase=(int32_t)sq_elapsed-(int32_t)sq_duration;
+    if(sq_next_valid&&sq_next_ready&&sq_run_mode!=2){uint32_t next_frames=sq_frames(sq_next_bpm);int32_t next_phase=(int32_t)sq_elapsed-(int32_t)sq_duration;
         if(next_phase>=-(int32_t)(next_frames/2u))sq_scan(sq_next_pat,0,next_phase,next_frames,&sq_next_fired,1);}
     sq_elapsed+=n;
 }

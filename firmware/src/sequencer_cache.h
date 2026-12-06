@@ -101,12 +101,83 @@ static int sq_cache_prepare_live(void){
     for(uint32_t k=0;k<16;k++)if(sq_live_pat[k]&&!sq_cache_get(sq_live_pat[k]-1u,0)){sq_cache_live_pin=0;return 0;}
     return 1;
 }
+/* Catalog and working-copy access are foreground only. */
+static uint32_t sq_song_neighbor(uint32_t id,int direction){
+    if(!sq_store.ready)return SQ_NO_PAT;
+    uint32_t pos=0; sqst_record_t r;
+    uint32_t key=SQOB_SONG|(id==SQ_NO_PAT?0u:id+1u);
+    int rc=sqst_index_pos(&sq_store,key,&pos,&r);
+    if(direction>0){
+        if(!rc)pos++;
+        for(;pos<sq_store.index_count;pos++){
+            if(sqst_record(&sq_store,(uint32_t)sq_store.index[pos]*4u,&r)||(r.key&SQOB_KIND)!=SQOB_SONG)break;
+            if(r.len)return (uint16_t)r.key-1u;
+        }
+    }else{
+        if(id==SQ_NO_PAT)(void)sqst_index_pos(&sq_store,SQOB_CHUNK,&pos,&r);
+        while(pos){pos--;if(sqst_record(&sq_store,(uint32_t)sq_store.index[pos]*4u,&r)||(r.key&SQOB_KIND)!=SQOB_SONG)break;
+            if(r.len)return (uint16_t)r.key-1u;}
+    }
+    return SQ_NO_PAT;
+}
+static uint32_t sq_song_new_id(void){
+    uint32_t id=sq_song_neighbor(SQ_NO_PAT,-1);
+    if(id==SQ_NO_PAT)return sq_s==0?1u:0u;
+    if(id<sq_s)id=sq_s;
+    if(id+1u<SQ_ID_LIMIT)return id+1u;
+    for(uint32_t k=0;k<SQ_ID_LIMIT;k++)if(k!=sq_s&&sqob_exists(&sq_store,SQOB_SONG|(k+1u))==0)return k;
+    return SQ_NO_PAT;
+}
+static uint32_t sq_song_turn(uint32_t id,int32_t delta){
+    while(delta){
+        int dir=delta>0?1:-1;uint32_t next=sq_song_neighbor(id,dir);
+        if(next==SQ_NO_PAT){if(dir>0&&id+1u<SQ_ID_LIMIT)return id+1u;break;}
+        id=next;delta-=dir;
+    }return id;
+}
+static int sq_editor_row(uint32_t row,sqob_row_t *v){return sqse_row(&sq_editor,&sq_store,row,v);}
 static int sq_cache_prepare_start(uint32_t mode,uint32_t pat,uint32_t songid){
     uint32_t first=pat;
-    if(mode){const sq_song_t *s=&sq_song[songid];if(!s->n)return 0;first=s->countpat?s->countpat-1u:s->row[0].pat;}
+    if(mode){
+        if(songid!=sq_s||!sq_editor.meta.rows||sq_editor_row(0,&sq_start_first))return 0;
+        first=sq_editor.meta.countpat?sq_editor.meta.countpat-1u:sq_start_first.pattern-1u;
+        /* A bounded random rejection search uses this deterministic fallback
+         * when the arrangement is dominated by just one pattern. */
+        sq_alt_row=SQ_ROW_NONE;sq_alt_pattern=0;
+        if(sq_editor.meta.random)for(uint32_t j=1;j<sq_editor.meta.rows;j++){
+            sqob_row_t r;if(sq_editor_row(j,&r))return 0;
+            if(r.pattern!=sq_start_first.pattern){sq_alt_row=j;sq_alt_pattern=r.pattern;break;}
+        }
+    }
     return sq_cache_get(first,0)!=0;
 }
 static void sq_prefetch_poll(void){
-    uint32_t irq=irq_save(),need=sq_running&&sq_next_valid,id=sq_next_pat;irq_restore(irq);
-    if(need&&!sq_pat_cached(id))(void)sq_cache_get(id,0);
+    uint32_t irq=irq_save();
+    uint32_t need=sq_running&&sq_next_valid,id=sq_next_pat,epoch=sq_next_epoch;
+    uint32_t row=sq_next_row,readrow=sq_next_need_row,random=sq_next_random,seed=sq_next_seed,current=sq_play_pattern;
+    irq_restore(irq);
+    if(!need)return;
+    if(!readrow){if(!sq_pat_cached(id))(void)sq_cache_get(id,0);return;}
+    sqob_row_t r;
+    if(sq_editor_row(row,&r))return;
+    if(random){
+        uint32_t found=0;
+        for(uint32_t j=0;j<16u;j++){
+            seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
+            uint32_t pick=seed%sq_active_song.rows;sqob_row_t alt;
+            if(!sq_editor_row(pick,&alt)&&alt.pattern!=current+1u){row=pick;r=alt;found=1;break;}
+        }
+        if(!found&&r.pattern==current+1u){
+            uint32_t pick=sq_start_first.pattern!=current+1u?0u:sq_alt_row;
+            if(pick!=SQ_ROW_NONE&&!sq_editor_row(pick,&r))row=pick;
+        }
+    }
+    id=r.pattern-1u;
+    if(!sq_cache_get(id,0))return;
+    irq=irq_save();
+    if(sq_running&&sq_next_valid&&sq_next_epoch==epoch&&sq_next_need_row){
+        sq_next_pat=id;sq_next_play_row=row;sq_next_bpm=r.bpm?r.bpm:sq_active_song.bpm;
+        sq_next_repeat=r.repeat;sq_next_need_row=0;sq_next_ready=1;
+    }
+    irq_restore(irq);
 }

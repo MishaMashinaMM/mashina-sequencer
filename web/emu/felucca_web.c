@@ -484,15 +484,26 @@ EXPORT uint32_t web_sq_test_hit(uint32_t p,uint32_t pad,uint32_t step,uint32_t v
 EXPORT uint32_t web_sq_test_length(uint32_t p){sq_pat_t *v=sq_cache_get(p,0);return v?v->len:0;}
 EXPORT uint32_t web_sq_test_encoded(uint32_t p){sq_pat_t *v=sq_cache_get(p,0);return v?sq_code_encode(v,sq_code_buf,sizeof sq_code_buf):0;}
 EXPORT uint32_t web_sq_test_encoding(void){return sq_code_buf[5];}
-EXPORT void web_sq_test_start(uint32_t p){if(sq_cache_get(p,0))sq_start(0,p,0);}
+EXPORT void web_sq_test_start(uint32_t p){if(sq_cache_get(p,0))sq_start(0,p,sq_s);}
 EXPORT void web_sq_test_stop(void){sq_stop();}
-EXPORT uint32_t web_sq_test_play_row(void){return sq_play_row;}
-EXPORT void web_sq_test_follow_setup(uint32_t random,uint32_t countin){sq_init();sq_stop();sq_s=0;sq_page=0;sq_newsong(0);sq_song[0].bpm=120;sq_song[0].n=12;sq_song[0].random=random;sq_song[0].countpat=countin?3:0;sq_song[0].count=1;for(uint32_t j=0;j<12;j++)sq_song[0].row[j]=(sq_row_t){j==1?0:j%2,1,0};for(uint32_t j=0;j<3;j++){sq_newpat(j);sq_pat_cached(j)->len=4;sq_pat_cached(j)->hit[0][0]=(sq_hit_t){100,0,0,1};}sq_row=2;}
+EXPORT uint32_t web_sq_test_play_row(void){return sq_play_row==SQ_ROW_NONE?255u:sq_play_row;}
+EXPORT void web_sq_test_follow_setup(uint32_t random,uint32_t countin){
+    sq_init();sq_stop();sq_page=0;sq_newsong(0);sq_editor.meta.bpm=120;sq_editor.meta.random=random;sq_editor.meta.countpat=countin?3:0;sq_editor.meta.count=1;
+    for(uint32_t j=0;j<12;j++){sqob_row_t row={(uint16_t)((j==1?0:j%2)+1u),0,1};sqse_insert(&sq_editor,j,&row);}
+    for(uint32_t j=0;j<3;j++){sq_newpat(j);sq_pat_cached(j)->len=4;sq_pat_cached(j)->hit[0][0]=(sq_hit_t){100,0,0,1};}sq_row=2;
+}
 EXPORT uint32_t web_sq_test_state(uint32_t f){return f==0?sq_running:f==1?sq_play_step:f==2?sq_hits_played:f==3?sq_play_pattern:f==4?sq_page:f==5?sq_run_pass:sq_run_row;}
 EXPORT uint32_t web_sq_test_get(uint32_t p,uint32_t pad,uint32_t step,uint32_t f){if(p>=SQ_ID_LIMIT||pad>=SQ_PADS||step>=SQ_STEPS)return 0;sq_pat_t *v=sq_cache_get(p,0);if(!v)return 0;sq_hit_t *h=&v->hit[pad][step];return f==0?h->vel:f==1?(uint32_t)(int32_t)h->timing:f==2?(uint32_t)(int32_t)h->pitch:h->layer;}
-EXPORT void web_sq_test_song(uint32_t random){sq_init();sq_newsong(0);sq_newpat(1);sq_newpat(2);sq_pat_cached(0)->len=sq_pat_cached(1)->len=sq_pat_cached(2)->len=1;sq_song[0].bpm=300;sq_song[0].n=2;sq_song[0].row[0]=(sq_row_t){0,2,0};sq_song[0].row[1]=(sq_row_t){1,3,240};sq_song[0].repeat=2;sq_song[0].countpat=3;sq_song[0].count=2;sq_song[0].random=random;sq_pat_cached(0)->hit[0][0]=(sq_hit_t){100,0,0,1};sq_pat_cached(1)->hit[0][0]=(sq_hit_t){100,0,0,1};sq_pat_cached(2)->hit[0][0]=(sq_hit_t){100,0,0,1};sq_start(1,0,0);}
+EXPORT void web_sq_test_song(uint32_t random){
+    sq_init();sq_stop();sq_newsong(0);sq_newpat(1);sq_newpat(2);
+    sq_cache_get(0,1);sq_pat_cached(0)->len=sq_pat_cached(1)->len=sq_pat_cached(2)->len=1;
+    sq_editor.meta.bpm=300;sqob_row_t a={1,0,2},b={2,240,3};sqse_insert(&sq_editor,0,&a);sqse_insert(&sq_editor,1,&b);
+    sq_editor.meta.repeat=2;sq_editor.meta.countpat=3;sq_editor.meta.count=2;sq_editor.meta.random=random;
+    for(uint32_t j=0;j<3;j++)sq_pat_cached(j)->hit[0][0]=(sq_hit_t){100,0,0,1};
+    if(sq_cache_prepare_start(1,0,0)){sq_start(1,0,0);sq_prefetch_poll();}
+}
 EXPORT void web_sq_test_rec(uint32_t on){sq_rec_armed=on!=0;sq_recmode=0;sq_quant=100;sq_recvel=0;sq_reclayer=2;}
-EXPORT uint32_t web_sq_live_state(uint32_t field){return field==0?sq_live_on:field==1?sq_live_stop:field==2?sq_live_key:field==3?sq_live_queued:field==4?sq_live_page:field==5?sq_live_pick:field==6?sq_live_bpm:field==7?sq_live_level:field==8?sq_step:field==9?udg_page:field==10?cm_ui_open:field==11?ud_ui_save_mode:field==12?sq_song[sq_s].n:field==13?sq_p:field==14?sq_live_pat[sq_live_pick]:field==15?sq_live_ch[sq_live_pick]:field==17?sq_live_reps:sq_live_note[sq_live_pick];}
+EXPORT uint32_t web_sq_live_state(uint32_t field){return field==0?sq_live_on:field==1?sq_live_stop:field==2?sq_live_key:field==3?sq_live_queued:field==4?sq_live_page:field==5?sq_live_pick:field==6?sq_live_bpm:field==7?sq_live_level:field==8?sq_step:field==9?udg_page:field==10?cm_ui_open:field==11?ud_ui_save_mode:field==12?sq_editor.meta.rows:field==13?sq_p:field==14?sq_live_pat[sq_live_pick]:field==15?sq_live_ch[sq_live_pick]:field==17?sq_live_reps:sq_live_note[sq_live_pick];}
 EXPORT int32_t web_sq_test_djf(void){return song.g[G_DJF];}
 EXPORT uint32_t web_ud_bank_state(void){return ud_device.bank_on|(ud_device.bank_pick<<1);}
 EXPORT uint32_t web_ud_ui_state(uint32_t field){switch(field){case 0:return ud_ui_page;case 1:return ui.menu;case 2:return ui.menu?menu_page():0;case 3:return ud_ui_pad;case 4:return ud_ui_layer;case 5:return ui.menu_sel;case 6:return ud_ui_sub;default:return 0;}}
