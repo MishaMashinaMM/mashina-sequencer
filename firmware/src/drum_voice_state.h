@@ -8,7 +8,6 @@
 typedef union {
     drum_lane_t dx;
     dlab_voice_t lab;
-    struct { ac_voice_t voice; int32_t plate[3]; } ac;
     ind_voice_t ind;
 } drum_voice_state_t;
 static drum_voice_state_t drum_voice_state[NPART][NVOICE];

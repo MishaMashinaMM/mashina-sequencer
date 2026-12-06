@@ -471,7 +471,7 @@ EXPORT uint32_t web_ud_sleep(void){return scr_get();}
 EXPORT void web_ud_sleep_set(uint32_t v){scr_put(v);}
 EXPORT int32_t web_ud_hit_state(uint32_t track,uint32_t pad,uint32_t layer,uint32_t field){
     const ud_voice_t *best=0;for(uint32_t k=0;k<UD_VOICES;++k){const ud_voice_t *v=&ud_device.voice[k];if(v->active&&v->track==track&&v->pad==pad&&v->layer==layer&&(!best||v->age>best->age))best=v;}
-    if(!best)return -9999;switch(field){case 0:return best->hit_gain;case 1:return best->pitch16;case 2:return best->velocity;case 3:return best->wait;case 4:return best->cfg.model==ENGI_DRUM?best->cfg.patch.x.tone:best->cfg.model==ENGI_DRUMLAB?best->cfg.patch.lab.tone:best->cfg.model==ENGI_DRUMAC?best->cfg.patch.noise.patch[5]:best->cfg.model==ENGI_DRUMIND?best->cfg.patch.noise.patch[3]:best->cfg.patch.classic[3];default:return -9999;}}
+    if(!best)return -9999;switch(field){case 0:return best->hit_gain;case 1:return best->pitch16;case 2:return best->velocity;case 3:return best->wait;case 4:return best->cfg.model==ENGI_DRUM?best->cfg.patch.x.tone:best->cfg.model==ENGI_DRUMLAB?best->cfg.patch.lab.tone:best->cfg.model==ENGI_DRUMIND?best->cfg.patch.noise.patch[3]:best->cfg.patch.classic[3];default:return -9999;}}
 EXPORT uint32_t web_ud_bank_state(void){return ud_device.bank_on|(ud_device.bank_pick<<1);}
 EXPORT uint32_t web_ud_ui_state(uint32_t field){switch(field){case 0:return ud_ui_page;case 1:return ui.menu;case 2:return ui.menu?menu_page():0;case 3:return ud_ui_pad;case 4:return ud_ui_layer;case 5:return ui.menu_sel;case 6:return ud_ui_sub;default:return 0;}}
 EXPORT uint32_t web_ud_model_count(void){return UD_UI_MODELS;}
@@ -847,7 +847,7 @@ EXPORT const char *web_gen_name(uint32_t i) { (void)i; return ""; }
 /* Live-only stress fixture: all six tracks use percussion engines. */
 EXPORT void web_test_heavy(void)
 {
-    static const uint8_t ENG[NTRK] = {ENGI_DRUM, ENGI_DRUMLAB, ENGI_DRUMAC, ENGI_DRUMIND, ENGI_DRUMLAB, ENGI_DRUMAC};
+    static const uint8_t ENG[NTRK] = {ENGI_DRUM, ENGI_DRUMLAB, ENGI_DRUMLAB, ENGI_DRUMIND, ENGI_DRUMLAB, ENGI_DRUMLAB};
     uint32_t p;
     for (p = 0; p < NTRK; p++) {
         track_t *t = &trk[p];
@@ -876,9 +876,9 @@ EXPORT uint32_t web_drum_pad_note(uint32_t lane)
     if (ti >= NPART || lane >= 12u) return 255u;
     if (trk[ti].eng_req == ENGI_DRUM)
         return drum_midi_custom[ti] ? drum_midi_note[ti][lane] : DRUM_NOTE12[lane];
-    if (trk[ti].eng_req == ENGI_DRUMLAB || trk[ti].eng_req == ENGI_DRUMIND || trk[ti].eng_req == ENGI_DRUMAC)
+    if (trk[ti].eng_req == ENGI_DRUMLAB || trk[ti].eng_req == ENGI_DRUMIND)
         return drumlab_midi_custom[ti] ? drumlab_midi_note[ti][lane] :
-               (trk[ti].eng_req == ENGI_DRUMAC ? AC_NOTES[lane] : 36u + lane);
+               (36u + lane);
     return 255u;
 }
 EXPORT uint32_t web_drum_selected_track(void) { return song.sel; }

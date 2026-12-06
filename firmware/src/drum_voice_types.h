@@ -45,12 +45,6 @@ typedef struct {
 } drum_lane_t;
 
 typedef struct {
-    uint32_t phase[3], inc, seed, age;
-    int32_t body, transient, noise_lp, noise_fast, wires_lp;
-    uint8_t kind, active;
-} ac_voice_t;
-
-typedef struct {
     uint32_t rng, age;
     int32_t lp, mid, slow, rough, band, band_low, bright_lp, amp, hit;
     uint8_t kind, active;

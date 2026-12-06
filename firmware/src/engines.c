@@ -19,7 +19,6 @@ static void retired_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 #include "eng_wheel.c"
 #include "eng_drum.c"           /* DRUM: the 8-lane DRUM-X kit (drumx_voice.c) */
 #include "eng_drumlab.c"        /* Stage 20A: independent electronic percussion */
-#include "eng_drumac.c"         /* DRUM-AC: independent synthesized acoustic kit */
 #include "eng_drumind.c"        /* DRUM-IND: non-tonal noise-driven factory kit */
 #include "eng_noise.c"
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0) */

@@ -1246,7 +1246,6 @@ static void edit_param(uint32_t slot, int32_t steps)
 #endif
     if (pg->graph == GR_DXSND) {                          /* EDIT > SOUND: the DRUM-X kit (ui_dx.c) */
         if (trk_eng(TSEL) == ENGI_DRUMLAB) lab_knob(pg, slot, steps);
-        else if (trk_eng(TSEL) == ENGI_DRUMAC) ac_knob(pg, slot, steps);
         else if (trk_eng(TSEL) == ENGI_DRUMIND) ind_knob(pg, slot, steps);
         else dx_knob(pg, slot, steps);
         return;
@@ -1407,12 +1406,12 @@ static void edit_param(uint32_t slot, int32_t steps)
         fop_knob(slot, steps);
         return;
     }
-    if (pg->scope == SC_ENGINE && (trk_eng(TSEL) == ENGI_DRUMLAB || trk_eng(TSEL) == ENGI_DRUMAC || trk_eng(TSEL) == ENGI_DRUMIND) &&
+    if (pg->scope == SC_ENGINE && (trk_eng(TSEL) == ENGI_DRUMLAB || trk_eng(TSEL) == ENGI_DRUMIND) &&
         pg->id[slot] >= P_E0 && pg->id[slot] < P_E0 + 8u) {
         uint32_t field = pg->id[slot] - P_E0, ti = song.sel;
         drumlab_global_ensure(ti);
         fm1_irq_off();
-        uint32_t is_ac = trk_eng(TSEL) == ENGI_DRUMAC || trk_eng(TSEL) == ENGI_DRUMIND;
+        uint32_t is_ac = trk_eng(TSEL) == ENGI_DRUMIND;
         uint32_t limit = is_ac ? 200u : 100u;
         drumlab_global[ti][field] = (uint8_t)clamp(
             (int32_t)drumlab_global[ti][field] +
@@ -2621,8 +2620,7 @@ static void ui_input_frame(void)
                 uint32_t ti = song.sel;
                 uint32_t e = trk[ti].eng_req;
                 map_sel_fired = 1u;
-                if (e == ENGI_DRUM || e == ENGI_DRUMLAB ||
-                    e == ENGI_DRUMAC || e == ENGI_DRUMIND) {
+                if (e == ENGI_DRUM || e == ENGI_DRUMLAB || e == ENGI_DRUMIND) {
                     ui.drum_map_reset_trk = (uint8_t)ti;
                     ui.drum_map_reset_confirm = 1u;
                     ui.force = 1u;
@@ -2644,7 +2642,7 @@ static void ui_input_frame(void)
                     fm1_irq_off();
                     if (e == ENGI_DRUM)
                         drum_midi_custom[ti] = 0u;
-                    else if (e == ENGI_DRUMLAB || e == ENGI_DRUMAC ||
+                    else if (e == ENGI_DRUMLAB ||
                              e == ENGI_DRUMIND)
                         drumlab_midi_custom[ti] = 0u;
                     fm1_irq_on();
@@ -2680,10 +2678,10 @@ static void ui_input_frame(void)
             int32_t old = -1;
             if (t->eng_req == ENGI_DRUM)
                 old = drum_midi_custom[ti] ? drum_midi_note[ti][lane] : DRUM_NOTE12[lane];
-            else if (t->eng_req == ENGI_DRUMLAB || t->eng_req == ENGI_DRUMAC ||
+            else if (t->eng_req == ENGI_DRUMLAB ||
                      t->eng_req == ENGI_DRUMIND)
                 old = drumlab_midi_custom[ti] ? drumlab_midi_note[ti][lane] :
-                      (t->eng_req == ENGI_DRUMAC ? (int32_t)AC_NOTES[lane] : 36 + (int32_t)lane);
+                      (36 + (int32_t)lane);
             if (old >= 0) {
                 uint32_t note = (uint32_t)clamp(old + (s > 0 ? 1 : -1), 0, 127);
                 fm1_irq_off();
@@ -2695,8 +2693,7 @@ static void ui_input_frame(void)
         }
         if ((s = panel_enc(EN_K2)) != 0) {
             uint32_t ti = song.sel;
-            if (trk[ti].eng_req == ENGI_DRUM || trk[ti].eng_req == ENGI_DRUMLAB ||
-                trk[ti].eng_req == ENGI_DRUMAC || trk[ti].eng_req == ENGI_DRUMIND) {
+            if (trk[ti].eng_req == ENGI_DRUM || trk[ti].eng_req == ENGI_DRUMLAB || trk[ti].eng_req == ENGI_DRUMIND) {
                 int32_t p = drum_pad_pan[ti][ui.drum_map_pad];
                 fm1_irq_off();
                 drum_pad_pan[ti][ui.drum_map_pad] = (int8_t)clamp(p + (s > 0 ? 1 : -1), -64, 64);
@@ -2706,8 +2703,7 @@ static void ui_input_frame(void)
         }
         if ((s = panel_enc(EN_K3)) != 0) {
             uint32_t ti = song.sel;
-            if (trk[ti].eng_req == ENGI_DRUM || trk[ti].eng_req == ENGI_DRUMLAB ||
-                trk[ti].eng_req == ENGI_DRUMAC || trk[ti].eng_req == ENGI_DRUMIND) {
+            if (trk[ti].eng_req == ENGI_DRUM || trk[ti].eng_req == ENGI_DRUMLAB || trk[ti].eng_req == ENGI_DRUMIND) {
                 int32_t pitch = drum_pad_pitch[ti][ui.drum_map_pad];
                 fm1_irq_off();
                 drum_pad_pitch[ti][ui.drum_map_pad] = (int8_t)clamp(pitch + (s > 0 ? 1 : -1), -24, 24);
@@ -2718,8 +2714,7 @@ static void ui_input_frame(void)
         panel_enc(EN_PRESET);
         if ((s = panel_enc(EN_K4)) != 0) {
             uint32_t ti = song.sel;
-            if (trk[ti].eng_req == ENGI_DRUM || trk[ti].eng_req == ENGI_DRUMLAB ||
-                trk[ti].eng_req == ENGI_DRUMAC || trk[ti].eng_req == ENGI_DRUMIND) {
+            if (trk[ti].eng_req == ENGI_DRUM || trk[ti].eng_req == ENGI_DRUMLAB || trk[ti].eng_req == ENGI_DRUMIND) {
                 uint32_t lane = ui.drum_map_pad;
                 fm1_irq_off();
                 drum_pad_delay[ti][lane] = (uint8_t)clamp((int32_t)drum_pad_delay[ti][lane] +
@@ -3329,5 +3324,4 @@ timeout:
 
 #include "ui_dx.c"                                  /* EDIT > SOUND / SOUND 2: the DRUM-X kit */
 #include "ui_lab.c"                                 /* DRUM-LAB: independent electronic drum patches */
-#include "ui_ac.c"                                  /* DRUM-AC: kick/snare/crash individual editing */
 #include "ui_ind.c"                                 /* DRUM-IND: twelve industrial texture pads */

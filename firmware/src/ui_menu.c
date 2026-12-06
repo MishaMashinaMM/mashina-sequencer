@@ -302,7 +302,7 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("Four independent tracks, 16 pads per kit, two editable layers per pad. USB, TRS and two Bluetooth MIDI controllers.", y, T_TEXT, draw);
     y = menu_text("SOUND + PERFORMANCE", y + 12, T_THEME, draw);
 #if UD_CLASSIC
-    y = menu_text("Six drum engines: DRUM-X, DRUM-LAB, DRUM-AC, DRUM-IND, DRUM-808 and DRUM-909.", y, T_TEXT, draw);
+    y = menu_text("Six engines: DRUM-X, DRUM-LAB, DRUM-IND, DRUM-808, DRUM-909 and DRUM-SMP.", y, T_TEXT, draw);
 #endif
     y = menu_text("Per-layer synthesis, velocity, pan, pitch, timing, effects and LFO. HUMANIZE, ALTERNATE and live BANK MODE. 32 CC macros. 32 USER and 32 LIBRARY kits; eight projects with sections A-D.", y, T_TEXT, draw);
     y = menu_text("PROJECT + SOURCE", y + 12, T_THEME, draw);
