@@ -1,0 +1,15 @@
+name: Audit DRUM-AC removal
+on:
+  push:
+    branches: [remove-drum-ac]
+    paths: ['.github/workflows/remove-drum-ac-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate engine references
+        run: |
+          git grep -nEi 'ENGI_DRUMAC|ENG_DRUMAC|AC_PRESETS|AC_NOTES|AC_(KICK|SNARE|HAT|CRASH|RIDE|CLAP)|ac_(kind|render|voice|is_metal)|drum.ac|drumac' -- firmware/src tools web tests ':!web/landing' ':!web/factory-presets-from-code.json' | cut -c1-230 || true
