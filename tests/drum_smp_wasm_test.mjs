@@ -46,7 +46,7 @@ assert.equal(e.web_ud_smp_reload(),raw.length);
 function play(pitch){
  e.web_ud_init();assert.equal(e.web_ud_set(0,0,2,23),0);e.web_ud_set(0,0,6,pitch);e.web_ud_hit_pad(0,127);
  let sum=0,last=0;
- for(let i=0;i<10000;i++){
+ for(let i=0;i<16000;i++){
   e.web_ud_render(128);const pcm=new Float32Array(e.memory.buffer,e.web_out_l(),128);
   for(let j=0;j<128;j++)if(Math.abs(pcm[j])>.0001){sum+=Math.abs(pcm[j]);last=i*128+j;}
  }
