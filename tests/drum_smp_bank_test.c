@@ -50,7 +50,7 @@ int main(void){
     unsigned total=0;
     for(unsigned bank=0;bank<1;bank++)for(unsigned s=0;s<SMP_BANK_SECTORS;s++){
         uint32_t p=smp_sectors[bank][s];assert(p%4096==0);
-        assert((p>=0x97000&&p<0xA0000)||(p>=0xDC000&&p<0xE0000)||(p>=0xE5000&&p<0xE8000)||(SMP_BANK_SECTORS>=19u&&p>=0xB6000&&p<0xCC000)||(SMP_BANK_SECTORS==56u&&p>=0x81000&&p<0x93000));
+        assert((p>=0x97000&&p<0xA0000)||(p>=0xDC000&&p<0xE0000)||(p>=0xE5000&&p<0xE8000)||(SMP_BANK_SECTORS==96u&&p>=0xA6000&&p<0xCC000)||(SMP_BANK_SECTORS==96u&&((p>=0x71000&&p<0x93000)||(p>=0xD0000&&p<0xD6000)||(p>=0xD8000&&p<0xDA000))));
         for(unsigned i=0;i<bank*SMP_BANK_SECTORS+s;i++)assert(p!=smp_sectors[i/SMP_BANK_SECTORS][i%SMP_BANK_SECTORS]);
         assert(smp_address(bank,s*4096)==p);total+=4096;
     }assert(total==SMP_BANK_BYTES);

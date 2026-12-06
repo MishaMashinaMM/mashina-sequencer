@@ -10,7 +10,7 @@ static uint8_t raw[SMP_BANK_BYTES];
 int main(void){
     uint8_t *h=raw;const uint8_t *p[SMP_BANK_SECTORS];
     const uint32_t n=SMP_DATA_BYTES;
-    _Static_assert(SMP_BANK_SECTORS==56u,"expanded host map");
+    _Static_assert(SMP_BANK_SECTORS==96u,"expanded host map");
     smp_put32(h+12,n);uint8_t *d=h+SMP_DESC+15u*SMP_DESC_BYTES;
     smp_put32(d+4,n);smp_put32(d+8,16000);memcpy(d+12,"LONG SLOT 16",12);
     memset(raw+SMP_HEADER,100,n);
@@ -30,7 +30,7 @@ int main(void){
         smp_put32(d+8,rates[r]);assert(smp_metadata_valid(h));
         smp_play_bind(&bank,h,p);assert(bank.slot[15].rate==rates[r]);
         assert(smp_voice_start(&bank,&v,15,4096,44100));
-        const uint32_t expected=(uint32_t)((((uint64_t)n<<14)+v.step-1u)/v.step);
+        const uint32_t expected=(uint32_t)((((uint64_t)n<<13)+v.step-1u)/v.step);
         uint32_t rendered=0;
         do {
             int32_t out;

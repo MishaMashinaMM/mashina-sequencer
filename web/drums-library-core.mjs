@@ -4,8 +4,8 @@
  */
 import {KIND,crc32} from './drums-library-protocol.mjs';
 export {KIND,crc32};
-export const SIZE=[5020,1184,380],COUNT=[1,32,32],FORMAT='MASHINA-DRUMS',VERSION=1;
-export const USER_COUNT=16,LIBRARY_COUNT=16,KIT_COUNT=32,SNAPSHOT_COUNT=65;
+export const SIZE=[5020,1184,0],COUNT=[1,8,0],FORMAT='MASHINA-SEQUENCER',VERSION=1;
+export const USER_COUNT=8,LIBRARY_COUNT=0,KIT_COUNT=8,SNAPSHOT_COUNT=9;
 export const zero=k=>new Uint8Array(SIZE[k]);
 export const equal=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const invariant=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -18,7 +18,7 @@ export function renamed(k,data,name){
 }
 export const refs=d=>d[0]?Array.from(d.slice(1,5)).filter(x=>x!==255):[];
 export const references=(snap,id)=>snap.projects.flatMap((p,i)=>refs(p).includes(id)?[i]:[]);
-export const currentRefs=d=>Array.from({length:4},(_,i)=>d[i*1196+1190]).filter(Boolean).map(x=>x-1);
+export const currentRefs=d=>Array.from({length:1},(_,i)=>d[i*1196+1190]).filter(Boolean).map(x=>x-1);
 export function record(k,d,validate){
  invariant(d instanceof Uint8Array&&d.length===SIZE[k],'Wrong DRUMS record size');
  invariant(validate(k,d),'Invalid DRUMS record');
@@ -56,7 +56,7 @@ export function projectsJSON(items){return document('project-collection',{sectio
 export function importCollection(j,validate,origin='Imported'){
  checkDoc(j);
  if(j.type==='backup'){
-  invariant(Array.isArray(j.kits)&&(j.kits.length===KIT_COUNT||j.kits.length===64)&&Array.isArray(j.projects)&&j.projects.length===32,'Incomplete backup');
+  invariant(Array.isArray(j.kits)&&(j.kits.length===KIT_COUNT||j.kits.length===64)&&Array.isArray(j.projects)&&j.projects.length===0,'Incomplete backup');
   if(j.kits.length===KIT_COUNT){const s=importBackup(j,validate);return {kits:s.kits.flatMap((d,i)=>d[0]?[kitItem(d,label(KIND.KIT,i),i)]:[]),projects:s.projects.flatMap((d,i)=>d[0]?[projectItem(d,s.kits,label(KIND.PROJECT,i),i)]:[])};}
   // Never restore the older physical geometry. Extract checked portable records.
   const kits=j.kits.map(x=>unpack(KIND.KIT,x,validate));
@@ -84,14 +84,14 @@ export function importCollection(j,validate,origin='Imported'){
 }
 export function cloneSnapshot(s){return {kits:s.kits.map(d=>d.slice()),projects:s.projects.map(d=>d.slice()),current:s.current.slice()};}
 export function validateSnapshot(s,validate){
- invariant(s&&s.kits.length===KIT_COUNT&&s.projects.length===32,'Incomplete backup');
+ invariant(s&&s.kits.length===KIT_COUNT&&s.projects.length===0,'Incomplete backup');
  s.kits.forEach((d,i)=>{record(KIND.KIT,d,validate);invariant(i<USER_COUNT||d[0]===1,'LIBRARY slots must be populated');});
  s.projects.forEach((d,i)=>{record(KIND.PROJECT,d,validate);for(const id of refs(d))invariant(s.kits[id]?.[0]===1,label(KIND.PROJECT,i)+' references an empty kit');});
  record(KIND.CURRENT,s.current,validate);return s;
 }
 export function backupJSON(s){return document('backup',{kits:s.kits.map(d=>envelope(KIND.KIT,d)),projects:s.projects.map(d=>envelope(KIND.PROJECT,d)),current:envelope(KIND.CURRENT,s.current)});}
 export function importBackup(j,validate){
- checkDoc(j,'backup');invariant(Array.isArray(j.kits)&&j.kits.length===KIT_COUNT&&Array.isArray(j.projects)&&j.projects.length===32,'Backup geometry differs: use Import JSON to extract portable kits/projects from older 32+32 backups.');
+ checkDoc(j,'backup');invariant(Array.isArray(j.kits)&&j.kits.length===KIT_COUNT&&Array.isArray(j.projects)&&j.projects.length===0,'Backup geometry differs: use Import JSON to extract portable kits/projects from older 32+32 backups.');
  return validateSnapshot({kits:j.kits.map(d=>unpack(KIND.KIT,d,validate)),projects:j.projects.map(d=>unpack(KIND.PROJECT,d,validate)),current:unpack(KIND.CURRENT,j.current,validate)},validate);
 }
 export function getRecord(s,k,id){return k===KIND.KIT?s.kits[id]:k===KIND.PROJECT?s.projects[id]:s.current;}
@@ -120,7 +120,7 @@ export function planChanges(before,after,validate,{restoreCurrent=false}={}){
  // Create/replace kits before project writes. Remove USER kits only after
  // their old references have been removed by the requested project edits.
  for(let i=0;i<KIT_COUNT;i++)if(after.kits[i][0])add(KIND.KIT,i);
- for(let i=0;i<32;i++)add(KIND.PROJECT,i);
+ 
  // Move the live associations before clearing their old USER slots.
  if(restoreCurrent)add(KIND.CURRENT,0);
  for(let i=0;i<USER_COUNT;i++)if(!after.kits[i][0])add(KIND.KIT,i);
@@ -153,6 +153,6 @@ export async function applyChanges(protocol,before,after,validate,{restoreCurren
  }catch(error){const e=Error(error.message+'; '+done.length+' of '+steps.length+' writes verified'+(active?'; last attempted '+label(active.kind,active.id)+' — state may be uncertain. Refresh before retrying.':' — no further writes attempted.'));e.done=done;e.active=active;e.cause=error;throw e;}
 }
 export function factoryExport(s){
- invariant(s.kits.slice(0,USER_COUNT).every(d=>d[0]),'All 16 USER slots must contain the refined factory kits');
+ invariant(s.kits.slice(0,USER_COUNT).every(d=>d[0]),'All 8 USER slots must contain the refined factory kits');
  return collectionJSON(s.kits.slice(0,USER_COUNT).map((d,i)=>kitItem(d,label(KIND.KIT,i),i)));
 }

@@ -54,7 +54,7 @@ async function connect(){
    const sampleCap=await link.protocol.sampleCapability();
    const s=await capture(link.protocol,validator.validate,progress);
    if(lost||!link.connected)throw Error('FM1 disconnected during inspection');
-   device=link;sampleWorkspace.setCapability(sampleCap);setWorkspace(s,false);status('Connected: all 32 kit positions, 32 sections and current performance verified.');
+   device=link;sampleWorkspace.setCapability(sampleCap);setWorkspace(s,false);status('Connected: eight USER kits and current performance verified.');
   }catch(e){link.close();throw e;}
  });
 }
@@ -79,7 +79,7 @@ async function importList(kind,replace){
  }catch(e){err(e);}
 }
 function addKits(items){kits.push(...items.map(x=>kitItem(x.data,x.origin,x.sourceSlot)));status(items.length+' kits added to collection');render();}
-function changeTab(t){tab=t;if(t==='user'&&kitSlot>=USER_COUNT)kitSlot=0;if(t==='library'&&kitSlot<USER_COUNT)kitSlot=USER_COUNT;render();}
+function changeTab(t){if(t==='library'||t==='projects')return;tab=t;if(t==='user'&&kitSlot>=USER_COUNT)kitSlot=0;if(t==='library'&&kitSlot<USER_COUNT)kitSlot=USER_COUNT;render();}
 function inline(k,d,onchange,onselect){
  if(!d||!d[0])return el('span',d?'EMPTY':'—');
  const wrap=el('span');wrap.className='inline-name';wrap.tabIndex=0;
@@ -95,7 +95,7 @@ function fillSelect(s,options,value){s.replaceChildren(...options.map(([v,t])=>{
 function selectKitSlot(i){kitSlot=i;for(const r of document.querySelectorAll('#kit-rows tr,#kit-rows-second tr'))r.dataset.selected=String(+r.dataset.slot===i);$('kit-target').value=i;buttons();}
 function selectProjectSlot(i){projectSlot=i;for(const r of document.querySelectorAll('#project-rows tr,#project-rows-second tr'))r.dataset.selected=String(+r.dataset.slot===i);$('project-target').value=i;buttons();}
 function renderSlots(){
- const start=tab==='library'?USER_COUNT:0;$('bank-title').replaceChildren(document.createTextNode(tab==='library'?'LIBRARY ':'USER '),Object.assign(el('span',tab==='library'?'017–032':'001–016'),{className:'muted'}));
+ const start=tab==='library'?USER_COUNT:0;$('bank-title').replaceChildren(document.createTextNode(tab==='library'?'LIBRARY ':'USER '),Object.assign(el('span',tab==='library'?'017–032':'001–008'),{className:'muted'}));
  $('bank-heading').textContent='FM1 '+(tab==='library'?'LIBRARY':'USER')+' slots';const body=$('kit-rows'),second=$('kit-rows-second');body.replaceChildren();second.replaceChildren();
  for(let i=start;i<start+USER_COUNT;i++){
   const tr=el('tr'),d=snapshot?.kits[i],b=base?.kits[i];tr.dataset.slot=i;tr.dataset.selected=String(i===kitSlot);tr.tabIndex=0;
@@ -134,7 +134,7 @@ function queueItems(items,start){
 }
 function renderProjects(){
  const body=$('project-rows'),second=$('project-rows-second');body.replaceChildren();second.replaceChildren();
- for(let i=0;i<32;i++){const d=snapshot?.projects[i],b=base?.projects[i],tr=el('tr');tr.dataset.slot=i;tr.dataset.selected=String(i===projectSlot);tr.dataset.pending=String(!!d&&!equal(d,b));tr.tabIndex=0;const edit=el('td');edit.append(inline(KIND.PROJECT,d,v=>{snapshot.projects[i]=v;render();},()=>selectProjectSlot(i)));tr.append(el('td',label(KIND.PROJECT,i)),el('td',name(KIND.PROJECT,b)),edit,el('td',d?.[0]?String(Array.from(d.slice(1,5)).filter(x=>x!==255).length):'—'));tr.onclick=()=>selectProjectSlot(i);tr.onkeydown=e=>{if(e.key==='Enter')selectProjectSlot(i);};(i<16?body:second).append(tr);}
+ for(let i=0;i<0;i++){const d=snapshot?.projects[i],b=base?.projects[i],tr=el('tr');tr.dataset.slot=i;tr.dataset.selected=String(i===projectSlot);tr.dataset.pending=String(!!d&&!equal(d,b));tr.tabIndex=0;const edit=el('td');edit.append(inline(KIND.PROJECT,d,v=>{snapshot.projects[i]=v;render();},()=>selectProjectSlot(i)));tr.append(el('td',label(KIND.PROJECT,i)),el('td',name(KIND.PROJECT,b)),edit,el('td',d?.[0]?String(Array.from(d.slice(1,5)).filter(x=>x!==255).length):'—'));tr.onclick=()=>selectProjectSlot(i);tr.onkeydown=e=>{if(e.key==='Enter')selectProjectSlot(i);};(i<16?body:second).append(tr);}
  fillSelect($('project-target'),Array.from({length:32},(_,i)=>[i,label(KIND.PROJECT,i)]),projectSlot);
  const list=$('project-list'),scroll=list.scrollTop;list.replaceChildren();$('project-count').textContent=projects.length;
  for(let i=0;i<projects.length;i++){const x=projects[i];if(!nameOf(KIND.PROJECT,x.data).toLowerCase().includes($('project-search').value.toLowerCase()))continue;
@@ -153,7 +153,7 @@ function buttons(){
  disable('disconnect',busy||!connected);disable('refresh',blocked||!connected);
  for(const id of ['kit-save','remove-kits','queue-kits'])disable(id,blocked||(id==='kit-save'?!kits.length:id==='remove-kits'?!selected.size:!work||!selected.size));
  for(const id of ['add-slot','add-bank','clear-slot','reset-slot','undo-slot'])disable(id,blocked||!work||(id==='add-slot'||id==='clear-slot'? !snapshot?.kits[kitSlot]?.[0]:id==='undo-slot'?equal(snapshot.kits[kitSlot],base.kits[kitSlot]):false));
- for(const id of ['project-add','project-add-all','project-clear','project-undo','project-queue','project-save','project-remove','project-deps'])disable(id,blocked||(id==='project-save'?!projects.length:id==='project-remove'||id==='project-deps'?projectSelected<0:id==='project-queue'? !work||projectSelected<0:!work||(id==='project-add'||id==='project-clear'?!snapshot.projects[projectSlot][0]:id==='project-undo'?equal(snapshot.projects[projectSlot],base.projects[projectSlot]):false)));
+ for(const id of ['project-add','project-add-all','project-clear','project-undo','project-queue','project-save','project-remove','project-deps'])disable(id,true);
  disable('save-backup',blocked||!work);disable('save-workspace',blocked||!work);disable('factory-export',blocked||!work||!base.kits.slice(0,USER_COUNT).every(d=>d[0]));disable('stage-restore',blocked||!work||!restoreFile);disable('clear-queue',blocked||!change);disable('apply',blocked||!connected||!change);
  $('kit-selected').textContent=selected.size+' selected';$('queue-count').textContent=queueCount()+' changes queued';
  const refChanges=work?snapshot.kits.flatMap((d,i)=>!equal(d,base.kits[i])?references(base,i).map(p=>label(KIND.KIT,i)+' → '+label(KIND.PROJECT,p)):[]):[];
@@ -166,7 +166,7 @@ function render(){
  show('tab-backup',tab==='backup');show('tab-kits',tab==='user'||tab==='library');show('tab-projects',tab==='projects');show('tab-samples',tab==='samples');
  $(tab==='backup'?'backup-queue':tab==='projects'?'project-queue-host':'kit-queue-host').append($('queue-panel'));$('queue-title').textContent=tab==='backup'?'Write queue':tab.toUpperCase()+' write queue';$('write-state').textContent=device?.connected&&!offline?'Verified device data':offline?'Offline workspace':'No verified device data';$('write-state').dataset.ready=String(!!device?.connected&&!offline);
  if(tab==='user'||tab==='library'){renderSlots();renderCollection();}if(tab==='projects')renderProjects();
- $('summary').textContent=base?base.kits.slice(0,USER_COUNT).filter(d=>d[0]).length+' USER kits · '+base.kits.slice(USER_COUNT).filter(d=>d[0]).length+' LIBRARY kits · '+base.projects.filter(d=>d[0]).length+' project sections': 'No device or offline snapshot.';
+ $('summary').textContent=base?base.kits.slice(0,USER_COUNT).filter(d=>d[0]).length+' / 8 USER kits': 'No device or offline snapshot.';
  buttons();
 }
 const action=(id,fn)=>$(id).onclick=async()=>{if(busy)return;try{await fn();}catch(e){err(e);}};
