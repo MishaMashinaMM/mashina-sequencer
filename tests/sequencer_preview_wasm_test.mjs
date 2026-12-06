@@ -60,9 +60,15 @@ turn(3,1);assert.equal(velocity(),1);
 console.log('PASS: OFF -> ON -> 1..127 velocity ring, both directions and fast turn');
 const footerPixel=()=>new Uint16Array(e.memory.buffer,e.web_screen(),240*240)[224*240+4];
 const seqFooter=footerPixel();assert.notEqual(seqFooter,0);
-shot('01-seq');press(4);assert.equal(e.web_ud_ui_state(0),4);assert.equal(footerPixel(),seqFooter);shot('02-edit');
-press(3);assert.equal(e.web_ud_ui_state(0),8);shot('03-arrangement');
-for(let page=1;page<4;page++){turn(0,1);assert.equal(e.web_sq_test_state(4),page);assert.equal(footerPixel(),seqFooter);shot('0'+(3+page)+'-song');}
+function headerHintY(){
+ const pix=new Uint16Array(e.memory.buffer,e.web_screen(),240*240);
+ for(let y=14;y<27;y++)for(let x=3;x<237;x++)if(pix[y*240+x]!==pix[y*240])return y;
+ return -1;
+}
+const seqHintY=headerHintY();assert.ok(seqHintY>=18);
+shot('01-seq');press(4);assert.equal(e.web_ud_ui_state(0),4);assert.equal(footerPixel(),seqFooter);assert.equal(headerHintY(),seqHintY);shot('02-edit');
+press(3);assert.equal(e.web_ud_ui_state(0),8);assert.equal(headerHintY(),seqHintY);shot('03-arrangement');
+for(let page=1;page<4;page++){turn(0,1);assert.equal(e.web_sq_test_state(4),page);assert.equal(footerPixel(),seqFooter);assert.equal(headerHintY(),seqHintY);shot('0'+(3+page)+'-song');}
 press(5);assert.equal(e.web_ud_ui_state(0),6);turn(6,-20);assert.ok(e.web_sq_test_djf()<0);shot('07-mixer');
 press(2);assert.equal(e.web_ud_ui_state(0),0);shot('08-env-map');
 for(const page of [1,2,7]){turn(0,1);assert.equal(e.web_ud_ui_state(0),page);}
@@ -76,6 +82,7 @@ tap(10);assert.equal(e.web_sq_test_state(0),1);tap(10);assert.equal(e.web_sq_tes
 press(1);assert.equal(e.web_ud_ui_state(0),14);turn(3,1);assert.equal(e.web_sq_live_state(14),1);turn(1,1);turn(3,2);assert.equal(e.web_sq_live_state(14),2);shot('11-live-patterns');
 // Pixel-level layout regression: row 8 and row 16 are visible without scrolling.
 const pixel=(x,y)=>new Uint16Array(e.memory.buffer,e.web_screen(),240*240)[y*240+x];
+for(let y=16;y<26;y++)for(let x=3;x<237;x++)assert.equal(pixel(x,y),pixel(0,y),'SEL redundant selected name removed');
 turn(1,6);assert.equal(e.web_sq_live_state(5),7);
 const selectedLeft=pixel(114,26+10+7*17+1);
 turn(1,8);assert.equal(e.web_sq_live_state(5),15);

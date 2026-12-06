@@ -194,7 +194,6 @@ static int sq_live_draw(void){
     }else if(sq_live_page==1){draw_text_line(3,1,234,&AF_M,"LIVE SETTINGS",T_VALUE,T_BG,1);sq_live_settings_draw(0);}
     else if(!sq_live_page){
         draw_text_line(3,1,234,&AF_M,"LIVE PATTERNS",T_VALUE,T_BG,1);
-        sq_live_label(b,sq_live_pat[sq_live_pick]);draw_text_line(3,15,234,&AF_X,b,T_TEXT,T_BG,1);
         /* All 16 keys remain visible: 01..08 left, 09..16 right.
          * Separate canvases preserve the existing LCD scratch size. */
         for(uint32_t col=0;col<2;col++){
@@ -239,7 +238,7 @@ static int sq_panel_draw(void){
     else if(ud_ui_page==UDUI_SEQ||ud_ui_page==UDUI_EDIT){fmt_int(b,p->len);str_cpy(b+str_len(b)," STEPS",7);cv_text(3,1,&AF_S,b,T_TEXT);}
     else{fmt_int(b,s->n);str_cpy(b+str_len(b)," ENTRIES",9);cv_text(3,1,&AF_S,b,T_TEXT);}
     const char *hint=sq_notice[0]?sq_notice:ud_ui_page==UDUI_SEQ?"PRESET: PAT / ALGO: PAD / SEL: STEP":ud_ui_page==UDUI_LFO?sq_page==0?"SEL: PAGE / ALGO: ROW / OCT+ ADD":"SELECT: PAGE / PRESET: SONG":"RAM PREVIEW / OCT+: CONFIRM";
-    cv_text_fit(3,ud_ui_page==UDUI_SEQ?18:13,&AF_X,hint,T_MID,T_BG,234);
+    cv_text_fit(3,ud_ui_page==UDUI_REC?13:18,&AF_X,hint,T_MID,T_BG,234);
     cv_blit(0,0);
     if(ud_ui_page==UDUI_SEQ){
         cv_begin(240,12,T_BG);

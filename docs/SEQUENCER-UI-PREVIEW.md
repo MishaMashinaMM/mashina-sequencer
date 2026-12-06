@@ -11,3 +11,6 @@ SEL 1/3 shows every key in two fixed columns (01–08 and 09–16). SEQ, EDIT an
 
 ## Fourth UI iteration
 All SEL page titles share the same centered top position. LIVE PERFORMANCE shows the one-based current repetition counter at the right of the active pattern name, increments at each completed loop and resets when a different pattern starts (same pattern ID on another key continues the count). The displayed counter saturates at x999999+. LFO arrangement displays ten rows and SEQ-style inline knobs. SEQ hint line moved down five pixels. No changes to flash layout.
+
+## Fifth UI iteration
+Removed the duplicate selected-pattern name under the SEL 1/3 title, retaining every other element at its existing position. LFO (all four pages) and EDIT now use the same five-pixel-lowered instruction line as SEQ. REC is unchanged. No functional or storage changes.
