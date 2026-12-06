@@ -56,9 +56,14 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
  * the 1 MiB part ignores the high address bits, so a wrapped range lands low. */
 #define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (lo) && (uint32_t)(off) <= (hi) && \
                                (uint32_t)(n) <= (hi) - (uint32_t)(off))
+#if defined(FELUCCA_SQ_WRITE) && FELUCCA_SQ_WRITE
+#define FL_SQ_OK(off,n) FL_IN(off,n,0x59000u,0x71000u)
+#else
+#define FL_SQ_OK(off,n) 0
+#endif
 /* Felucca's own store (projects, songs; settings; the autosave) */
 #define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
-                             FL_IN(off, n, FL_AUTO_LO, FL_VBANK_HI) || FL_SMP_TAIL_OK(off,n))   /* (the autosave and the FM6 voice bank) */
+                             FL_IN(off, n, FL_AUTO_LO, FL_VBANK_HI) || FL_SMP_TAIL_OK(off,n) || FL_SQ_OK(off,n))   /* (the autosave and the FM6 voice bank) */
 /* LIBRARY is proposed in retired FUN project sectors 0xC0000..0xC7FFF,
  * already inside the normal application's FL_STORE_OK window. This is safe
  * from the *new* MPR1 project's address range but NOT authorization to format.

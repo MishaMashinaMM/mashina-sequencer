@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {crc32} from '../web/emu/drums-library-protocol.mjs';
 const {instance}=await WebAssembly.instantiate(readFileSync('build/emu/felucca.wasm'),{}),e=instance.exports;
-e._initialize();e.web_nor_erase();e.web_boot();e.web_sq_test_init();
+e._initialize();e.web_nor_erase();e.web_boot();for(let i=0;i<200;i++)e.web_render(1024);e.web_sq_test_init();
 const nor=new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size());
 const pcm=Uint8Array.from({length:10000},(_,i)=>Math.round(Math.sin(i*.14)*90)&255);
 const h=new Uint8Array(512),d=new DataView(h.buffer);

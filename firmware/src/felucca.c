@@ -77,6 +77,13 @@
 #if FELUCCA_PUBLIC_LAYOUT && (!FELUCCA_CLEAN_INSTALL_LAYOUT || FELUCCA_FLASH_DIAG)
 #error "Public layout requires the guarded first-install implementation"
 #endif
+/* Only dedicated sequencer device-test packages enable this partition. */
+#ifndef FELUCCA_SQ_WRITE
+#define FELUCCA_SQ_WRITE 0
+#endif
+#if FELUCCA_SQ_WRITE && (!FELUCCA_UNIFIED_DRUMS || !FELUCCA_FLASH || !FELUCCA_PUBLIC_LAYOUT || FELUCCA_FLASH_DIAG)
+#error "Sequencer write gate requires the guarded sampler layout"
+#endif
 /* Update-only images require an existing committed MPS1 boot marker. */
 #ifndef FELUCCA_INITIALIZED_UPDATE
 #define FELUCCA_INITIALIZED_UPDATE 0

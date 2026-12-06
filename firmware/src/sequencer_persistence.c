@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * First persistent panel integration. The preview arrays are still the
- * working set; the indexed store itself is not limited to those slots.
- * Target writes remain disabled until the loader/layout and cache work.
- * The emulator uses exactly the same object serialization and NOR API.
+ * Foreground persistent panel operations. The emulator and explicitly
+ * gated device-test build use the same serialization and NOR API.
  */
 #define SQ_FLASH_BASE 0x59000u
 #define SQ_FLASH_END  0x71000u
@@ -63,9 +61,7 @@ static void sq_store_request(uint32_t op,uint32_t slot){
     if(sq_running||sq_live_on){sq_msg("STOP TRANSPORT TO SAVE");return;}
     if(sq_store_req||ud_store_req||ud_smp_flash_busy||udw_auto_busy()){sq_msg("STORAGE BUSY");return;}
     if(!sq_store.ready&&sq_store_mount()){sq_msg("STORAGE UNAVAILABLE");return;}
-#if !defined(__EMSCRIPTEN__)
-    /* Compile the exact storage path into the application memory audit,
-     * but do not arm its writer before installer ownership is verified. */
+#if !defined(__EMSCRIPTEN__) && !FELUCCA_SQ_WRITE
     sq_msg("DEVICE STORAGE READ ONLY");
     return;
 #endif

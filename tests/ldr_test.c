@@ -258,6 +258,16 @@ int main(int argc, char **argv)
     bad += check("no write outside the allowed windows", bad_range == 0);
     bad += check("[0x93000, 1 MiB) byte-identical but the record sectors", !memcmp(nor + 0x93000, store, sizeof store));
     bad += app_area(argc > 3 ? (uint32_t)strtoul(argv[3], NULL, 0) : 0u);
+    if(argc>4 && !strcmp(argv[4],"sequencer")){
+        for(i=0x59000u;i<0x93000u;i++)nor[i]=(uint8_t)(i*17u+11u);
+        erases=0;rc=ldr_session();
+        bad+=check("sequencer install replaces pattern store and factory sample tail",rc==0 && erases==58);
+        for(i=0x59000u;i<0x71000u&&nor[i]==255u;i++){}
+        bad+=check("sequencer object partition initialized blank",i==0x71000u);
+        bad+=check("factory sample tail exactly matches package",!memcmp(nor+0x71000u,logical+nfo+0x71000u,0x22000u));
+        bad+=check("application and configuration unchanged",!memcmp(nor+0x4000u,logical+nfo+0x4000u,0x55000u));
+        bad+=check("higher persistent storage unchanged by loader",!memcmp(nor+0x93000u,store,sizeof store));
+    }
     if(argc>4 && !strcmp(argv[4],"tail")){
         /* Both incoming and installed packages use the smaller encrypted
          * region. The unchanged loader is intentionally allowed to erase

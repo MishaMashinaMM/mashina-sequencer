@@ -241,7 +241,7 @@ def build_app():
                  "FELUCCA_FLASH_DIAG", "FELUCCA_LIB32", "FELUCCA_LIB32_WRITE", "FELUCCA_LIB96",
                  "FELUCCA_PROJECT_REFS", "FELUCCA_PROJECT_REFS_WRITE",
                  "FELUCCA_PROJECT_REFS_FORMAT", "FELUCCA_CLEAN_INSTALL_LAYOUT",
-                 "FELUCCA_INITIALIZED_UPDATE", "FELUCCA_PUBLIC_LAYOUT", "MASHINA_BLE_EXPERIMENT"):
+                 "FELUCCA_INITIALIZED_UPDATE", "FELUCCA_PUBLIC_LAYOUT", "FELUCCA_SQ_WRITE", "MASHINA_BLE_EXPERIMENT"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -460,10 +460,10 @@ def mmio_check():
     return errors
 
 
-def drums_device_test(sdk=None):
-    """Explicit DRUMS-only hardware validation package. Never a public synth release."""
+def sequencer_device_test(sdk=None):
+    """Explicit SEQUENCER-only hardware validation package. Never a public synth release."""
     global PRODUCT, VERSION
-    PRODUCT, VERSION = "FM-1_918", "v1.1-drums"
+    PRODUCT, VERSION = "FM-1_919", "v0.1-sequencer-test"
     flags = {
         "FELUCCA_UNIFIED_DRUMS": "1", "UD_CLASSIC": "1",
         "MASHINA_BLE_EXPERIMENT": "1", "FELUCCA_LIB96": "1",
@@ -472,18 +472,18 @@ def drums_device_test(sdk=None):
         "FELUCCA_PROJECT_REFS_FORMAT": "1", "FELUCCA_CLEAN_INSTALL_LAYOUT": "1",
         "FELUCCA_PUBLIC_LAYOUT": "1", "FELUCCA_INITIALIZED_UPDATE": "0",
         "FELUCCA_FLASH_DIAG": "0", "FELUCCA_FLASH": "1", "FELUCCA_OTA": "1",
-        "FELUCCA_NO_SEQUENCER": "1",
+        "FELUCCA_NO_SEQUENCER": "1", "FELUCCA_SQ_WRITE": "1",
     }
     for k, v in flags.items():
         if os.environ.get(k, v) != v:
-            raise SystemExit(f"DRUMS device test requires {k}={v}")
+            raise SystemExit(f"SEQUENCER device test requires {k}={v}")
         os.environ[k] = v
     fm1pkg_make.SDK = sdk
     for rel, sha in SDK_SHA256.items():
         if hashlib.sha256(fm1pkg_make.sdk_file(rel)).hexdigest() != sha:
-            raise SystemExit(f"DRUMS: pinned SDK checksum mismatch: {rel}")
+            raise SystemExit(f"SEQUENCER: pinned SDK checksum mismatch: {rel}")
     OUT.mkdir(parents=True, exist_ok=True)
-    dest = OUT / "mashina-drums-1.1-device-test.fwsc"
+    dest = OUT / "mashina-sequencer-0.1-device-test.fwsc"
     dest.unlink(missing_ok=True)
     subprocess.run(["sh", str(SRC / "tools" / "fetch_ble_experiment.sh")], check=True)
     with ThreadPoolExecutor(2) as ex:
@@ -495,27 +495,27 @@ def drums_device_test(sdk=None):
     errors += mmio_check()
     for n in notes: print("OK", n)
     for e in errors: print("FAIL", e)
-    if errors: raise SystemExit("DRUMS: build checks failed")
+    if errors: raise SystemExit("SEQUENCER: build checks failed")
     # Do NOT attach the legacy LIB96 layout tag: its loader-side erase
-    # would destroy DRUMS kit sectors on some updates. UDM1 is authoritative.
+    # would destroy SEQUENCER kit sectors on some updates. UDM1 is authoritative.
     pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY), ota, PRODUCT)
     if b"FELUCCA-LOADER-1" not in pkg: raise SystemExit("missing loader marker")
     dest.write_bytes(pkg)
     print("APP_FLASH_BYTES", len(img), "FREE_BYTES", APP_SLOT-len(img))
-    print("DRUMS device test:", dest, len(pkg), PRODUCT, hashlib.sha256(pkg).hexdigest())
+    print("SEQUENCER device test:", dest, len(pkg), PRODUCT, hashlib.sha256(pkg).hexdigest())
     return 0
 
 
 def main():
-    # Keep inherited synth packaging blocked. Only the explicit DRUMS
+    # Keep inherited synth packaging blocked. Only the explicit SEQUENCER
     # hardware-validation command is enabled in this repository.
-    if "--drums-device-test" in sys.argv:
+    if "--sequencer-device-test" in sys.argv:
         p = argparse.ArgumentParser()
-        p.add_argument("--drums-device-test", action="store_true", required=True)
+        p.add_argument("--sequencer-device-test", action="store_true", required=True)
         p.add_argument("--sdk", type=Path)
         args = p.parse_args()
-        return drums_device_test(args.sdk)
-    raise SystemExit("MASHINA DRUMS: use --drums-device-test; inherited release paths disabled")
+        return sequencer_device_test(args.sdk)
+    raise SystemExit("MASHINA SEQUENCER: use --sequencer-device-test; inherited release paths disabled")
     global PRODUCT, VERSION
     ap = argparse.ArgumentParser()
     ap.add_argument("--release", metavar="X.Y", help="release build: vX.Y, including v0.13 (FM-1_913)")
