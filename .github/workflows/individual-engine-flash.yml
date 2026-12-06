@@ -1,0 +1,115 @@
+name: Individual synthesis-engine flash audit
+on:
+  push:
+    branches: [audit-engine-flash]
+permissions:
+  contents: read
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [X, LAB, IND, '808', '909']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: charlesvestal/fm1-x0x
+          ref: 37dbb026c7445a04f01b1c77e23fbdf8d362450e
+          path: build/upstream-x0x
+          persist-credentials: false
+      - run: python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python3 -m pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+      - uses: actions/cache@v4
+        with:
+          path: ~/.jieli
+          key: jieli-ac79-v1.2.1-toolchain
+      - name: Install compiler and pinned BLE sources
+        run: |
+          test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
+          sh tools/fetch_ble_experiment.sh
+      - name: Disable one synthesis engine for measurement only
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          from pathlib import Path
+          engine=os.environ['ENGINE']
+          token={'X':'ENGI_DRUM','LAB':'ENGI_DRUMLAB','IND':'ENGI_DRUMIND','808':'UD_CLASSIC_808','909':'UD_CLASSIC_909'}[engine]
+          p=Path('firmware/src/unified_drums.c')
+          s=p.read_text()
+          for name in ['ud_start','ud_render_range']:
+              pos=s.index('static '+('void ' if name=='ud_start' else 'uint32_t ')+name+'(')
+              pre=s[:pos]; rest=s[pos:]
+              pattern=r'(?m)^([ ]*)case '+token+r':[^\n]*(?:\n(?![ ]*(?:case |#|default:|//))[^\n]*)*?\bbreak;[ \t]*(?:\n[ ]*\})?'
+              # Match from this case to its final break; some cases have a local scope.
+              start=re.search(r'(?m)^[ ]*case '+token+r':',rest)
+              assert start, (engine,name)
+              end=rest.index('break;',start.start())+len('break;')
+              if rest[start.end():].lstrip().startswith('{'):
+                  end=rest.index('}',end)+1
+              s=pre+rest[:start.start()]+rest[end:]
+          p.write_text(s)
+          if engine in ('X','LAB','IND'):
+              p=Path('firmware/src')/{'X':'eng_drum.c','LAB':'eng_drumlab.c','IND':'eng_drumind.c'}[engine]
+              s=p.read_text()
+              s,n=re.subn(r'\.note_on\s*=\s*\w+', '.note_on = retired_note_on', s)
+              assert n==1
+              s,n=re.subn(r'\.render\s*=\s*\w+', '.render = retired_render', s)
+              assert n==1
+              p.write_text(s)
+          # No physical layout changes; no new executable may be installed.
+          PY
+      - name: Build application only using v1.1 production options
+        env:
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+          MASHINA_BLE_EXPERIMENT: "1"
+          FELUCCA_LIB96: "1"
+          FELUCCA_LIB32: "1"
+          FELUCCA_LIB32_WRITE: "1"
+          FELUCCA_PROJECT_REFS: "1"
+          FELUCCA_PROJECT_REFS_WRITE: "1"
+          FELUCCA_PROJECT_REFS_FORMAT: "1"
+          FELUCCA_CLEAN_INSTALL_LAYOUT: "1"
+          FELUCCA_PUBLIC_LAYOUT: "1"
+          FELUCCA_INITIALIZED_UPDATE: "0"
+          FELUCCA_FLASH_DIAG: "0"
+          FELUCCA_FLASH: "1"
+          FELUCCA_OTA: "1"
+          FELUCCA_NO_SEQUENCER: "1"
+          FELUCCA_UNIFIED_DRUMS: '1'
+          UD_CLASSIC: '1'
+        run: |
+          set -o pipefail
+          mkdir -p measurements
+          python3 - <<'PY' 2>&1 | tee measurements/build.log
+          import sys
+          sys.path.insert(0,"tools")
+          import build as b
+          b.PRODUCT="FM-1_917"
+          b.VERSION="v1.1"
+          b.generate()
+          img,syms,dis,rt=b.build_app()
+          errors,notes=b.check(img,syms,dis,rt)
+          errors+=b.mmio_check()
+          for n in notes: print("OK",n)
+          for e in errors: print("FAIL",e)
+          print("APP_FLASH_BYTES",len(img),"FREE_BYTES",b.APP_SLOT-len(img))
+          sections=b.tc("common/bin/objdump","-h",b.OUT/"felucca.elf")
+          print(sections)
+          (b.SRC/"measurements"/"sections.txt").write_text(sections)
+          (b.SRC/"measurements"/"symbols.txt").write_text(syms)
+          if errors: print('NOTE: compile-only measurement; production check may expect retired symbols')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: removal-${{ matrix.engine }}
+          path: measurements/
+          if-no-files-found: warn
