@@ -39,3 +39,7 @@ An optional sorted directory stores one 16-bit, four-byte-aligned NOR offset per
 ## First persistent panel integration
 
 Emulator SAVE on SEQ/EDIT commits the selected named pattern; SAVE on LFO commits the selected song; SAVE on idle LIVE commits its map/settings. Existing preview arrays are restored from their stable IDs after boot. SAVE is queued through the existing panic/quiet foreground storage service, never from the audio callback; DELETE also uses the store and checks references. The current eight/four/24 workspace limits are still present and deliberately **not** final capacity limits. This step validates the panel-to-NOR integration and restart semantics before replacing the runtime working set. Physical NOR writes remain denied by the hardware and upper-layer gates. This is not an installer.
+
+## Streamed song working copy
+
+The song editor abstraction uses a flash manifest plus a 128-operation RAM journal. Insert, delete, replace, move, clear and duplicate work by mapping row positions back to the immutable base; SAVE streams the result through the existing atomic chunk writer. Adjacent knob edits coalesce. The 128-operation limit applies only to unsaved edits, not song length; when full the caller must SAVE before continuing. It is covered by randomized native tests against an independent row model and will replace the preview's fixed 24-row array.
