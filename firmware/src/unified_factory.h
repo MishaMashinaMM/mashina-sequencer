@@ -3,6 +3,7 @@
  * Retain the existing record geometry and editable kit parameters.
  */
 #if UD_CLASSIC
+static const char udf_names[16][17]={"SAMPLE KIT 01","SAMPLE KIT 02","SAMPLE KIT 03","SAMPLE KIT 04","SAMPLE KIT 05","SAMPLE KIT 06","SAMPLE KIT 07","SAMPLE KIT 08","SAMPLE KIT 09","SAMPLE KIT 10","SAMPLE KIT 11","SAMPLE KIT 12","SAMPLE KIT 13","SAMPLE KIT 14","SAMPLE KIT 15","SAMPLE KIT 16"};
 static void udf_record(uint32_t slot,uint8_t *out)
 {
     uint32_t i=slot-UDL_USER;
@@ -14,8 +15,7 @@ static void udf_record(uint32_t slot,uint8_t *out)
         d->layer[0].kind=(p+i)%16u;
     }
     memset(out,0,UDL_REC);out[0]=1;
-    memcpy(out+4,"SAMPLE KIT 00",13);
-    out[15]='0'+(i+1)/10;out[16]='0'+(i+1)%10;
+    memcpy(out+4,udf_names[i],16);
     ud_kit_pack(&ud_store_stage,out+20);ud_kit_finish(out+20);
 }
 #endif
