@@ -43,3 +43,7 @@ Emulator SAVE on SEQ/EDIT commits the selected named pattern; SAVE on LFO commit
 ## Streamed song working copy
 
 The song editor abstraction uses a flash manifest plus a 128-operation RAM journal. Insert, delete, replace, move, clear and duplicate work by mapping row positions back to the immutable base; SAVE streams the result through the existing atomic chunk writer. Adjacent knob edits coalesce. The 128-operation limit applies only to unsaved edits, not song length; when full the caller must SAVE before continuing. It is covered by randomized native tests against an independent row model and will replace the preview's fixed 24-row array.
+
+## Dynamic pattern working set
+
+Stable 16-bit IDs replace pattern array indices in the panel, arrangements and LIVE map. Sixteen decoded cache entries (seven in main RAM, nine in the pool) retain dirty drafts and pin selected/playing/upcoming patterns. The persistent index moves to main RAM. Pattern browsing merges stored IDs with cached drafts and creates one new draft beyond the last ID. Song and pattern playback use only published decoded cache entries; the foreground prefetches the next ID. Missing prefetch stops transport rather than decoding in the audio callback. LIVE arms only after all assigned patterns have been decoded. This removes the eight-pattern total limit; the temporary four-song/24-row UI remains until the streamed editor integration. Physical writes remain disabled pending the full audit.

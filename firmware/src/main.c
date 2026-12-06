@@ -451,6 +451,7 @@ static void fm1_main(void)
 #endif
         settings_poll();                              /* queued settings save: only while stopped */
         #if FELUCCA_UNIFIED_DRUMS
+        sq_prefetch_poll();
         ud_store_poll();
         #else
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
