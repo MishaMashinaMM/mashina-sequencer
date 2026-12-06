@@ -86,7 +86,7 @@ static int sq_panel_input(uint32_t pressed){
         if(!sq_running)sq_mode=SB(B_LFO)?1:0;
         if(SB(B_LFO)&&ud_ui_page==UDUI_LFO)sq_page=(sq_page+1)%4;
         ud_ui_page=SB(B_SEQ)?UDUI_SEQ:SB(B_EDIT)?UDUI_EDIT:UDUI_LFO;
-        sq_modal=sq_confirm=sq_action=0;sq_notice[0]=0;ud_ui_dirty=ui.force=1;
+        sq_modal=sq_confirm=sq_action=0;ud_ui_hot=255;sq_notice[0]=0;ud_ui_dirty=ui.force=1;
     }else if(SB(B_ENV)||SB(B_FX)||SB(B_ARP)){sq_modal=sq_confirm=0;return 0;}
     if(SB(B_REC)&&ud_ui_page!=UDUI_SAVE)sq_rec_press=fm1_ms|1u;
     if(sq_rec_press&&!(fm1_in.buttons&(1u<<panel.btn[B_REC]))){
@@ -142,7 +142,7 @@ static int sq_panel_input(uint32_t pressed){
         if(ud_ui_page==UDUI_SEQ&&k==3)range=0;
         if(ud_ui_page==UDUI_EDIT)range=k==0?15:0;
         d=sq_turn(EN_K1+k,range,(ud_ui_page<<10)|(sq_page<<8)|(sq_pad<<4)|sq_step);
-        if(!d)continue;ud_ui_dirty=1;sq_notice[0]=0;
+        if(!d)continue;ud_ui_hot=k;ud_ui_dirty=1;sq_notice[0]=0;
         if(ud_ui_page==UDUI_SEQ){uint32_t irq=irq_save();sq_hit_t *h=&p->hit[sq_pad][sq_step];
             if(k==0){int32_t v=h->vel==128?0:h->vel==0?1:h->vel+1;int32_t next=(v+d%129+129)%129;
                 if(d>0){if(v==0)next=1;else if(v==1)next=2;else if(v+d>=129)next=0;}else if(d<0){if(v==0)next=128;else if(v==1)next=0;else if(v+d<=1)next=1;}
@@ -191,7 +191,7 @@ static int sq_live_draw(void){
         for(uint32_t row=0;row<10;row++){uint32_t k=first+row;if(k>=16)break;uint32_t y=10+row*14;uint16_t bg=k==sq_live_pick?T_VALUE:k&1?RGB(23,23,23):RGB(36,36,36),ink=k==sq_live_pick?T_INK:T_TEXT;cv_rect(0,y,240,14,bg);fmt_int(b,k+1);cv_text(5,y+CAP_IN(X,14),&AF_X,b,ink);
             if(sq_live_page==2){fmt_int(b,sq_live_ch[k]);cv_text(48,y+CAP_IN(X,14),&AF_X,b,ink);fmt_int(b,sq_live_note[k]);cv_text(163,y+CAP_IN(X,14),&AF_X,b,ink);}else{sq_live_label(b,sq_live_pat[k]);cv_text_fit(48,y+CAP_IN(X,14),&AF_X,b,ink,bg,185);}
         }cv_blit(0,26);
-        if(sq_live_page==2){fmt_int(b,sq_live_ch[sq_live_pick]);sq_inline(0,"CH",b,181);fmt_int(b,sq_live_note[sq_live_pick]);sq_inline(1,"NOTE",b,181);}else{sq_live_label(b,sq_live_pat[sq_live_pick]);sq_inline(0,"PAT",b,181);fmt_int(b,sq_live_pick+1);sq_inline(1,"MOVE",b,181);}
+        if(sq_live_page==2){fmt_int(b,sq_live_ch[sq_live_pick]);sq_inline(0,"CH",b,181);fmt_int(b,sq_live_note[sq_live_pick]);sq_inline(1,"NOTE",b,181);}else{if(sq_live_pat[sq_live_pick])fmt_int(b,sq_live_pat[sq_live_pick]);else str_cpy(b,"EMPTY",6);sq_inline(0,"PAT",b,181);fmt_int(b,sq_live_pick+1);sq_inline(1,"MOVE",b,181);}
         draw_text_line(3,198,234,&AF_X,sq_notice[0]?sq_notice:sq_live_page==2?"ALGO: KEY / K1 CH / K2 NOTE":"ALGO: KEY / OCT- CLEAR / HOLD SEL",T_TEXT,T_BG,0);
     }
     if(!sq_live_on){cv_begin(240,18,T_BG);cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"SEL",T_INK,T_VALUE);cv_text(51,1,&AF_S,sq_live_page==0?"LIVE PATTERNS":sq_live_page==1?"LIVE SETTINGS":"MIDI MAP",T_TEXT);fmt_int(b,sq_live_page+1);str_cpy(b+str_len(b),"/3",3);cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);cv_blit(0,222);}
@@ -202,10 +202,10 @@ static int sq_panel_draw(void){
     if(!sq_is_page())return 0;static uint32_t last_draw_step=~0u;uint32_t now=(sq_running?(1u<<16):0u)|(sq_play_pattern<<8)|sq_play_step;if(now!=last_draw_step){last_draw_step=now;ud_ui_dirty=1;}if(!ud_ui_dirty&&!ui.force)return 1;
     sq_init();ud_ui_dirty=ui.force=0;ud_ui_edit_signature=~0u;ud_glo_drawn=255;
     lcd_fill(0,0,240,240,T_BG);ui.force=1;sq_pat_t *p=&sq_pat[sq_p];sq_song_t *s=&sq_song[sq_s];char b[40],v[24];
-    const char *title=ud_ui_page==UDUI_SEQ?"SEQ":ud_ui_page==UDUI_EDIT?"EDIT":ud_ui_page==UDUI_REC?"REC":"LFO";
-    cv_begin(240,27,T_BG);cv_text(3,1,&AF_M,title,T_VALUE);if(sq_running)cv_text(55,1,&AF_X,sq_run_mode?"SONG PLAY":"PAT PLAY",T_VALUE);
+    const char *title=ud_ui_page==UDUI_SEQ?"SEQ":ud_ui_page==UDUI_EDIT?"EDIT":ud_ui_page==UDUI_REC?"REC":sq_page==0?"LFO ARRANGE":sq_page==1?"LFO SETTINGS":sq_page==2?"LFO TOOLS":"LFO PERF";
+    cv_begin(240,27,T_BG);cv_text(3,1,&AF_M,title,T_VALUE);if(sq_running&&ud_ui_page!=UDUI_LFO)cv_text(55,1,&AF_X,sq_run_mode?"SONG PLAY":"PAT PLAY",T_VALUE);
     fmt_int(b,sq_running?sq_play_bpm:s->bpm);str_cpy(b+str_len(b)," BPM",5);cv_text_r(237,1,&AF_S,b,T_TEXT,T_BG);
-    if(ud_ui_page!=UDUI_REC){fmt_int(b,(ud_ui_page==UDUI_LFO?sq_s:sq_p)+1);str_cpy(b+str_len(b)," ",2);str_cpy(b+str_len(b),ud_ui_page==UDUI_LFO?s->name:p->name,17);cv_text_fit(3,13,&AF_S,b,T_TEXT,T_BG,ud_ui_page==UDUI_SEQ?170:216);}
+    if(ud_ui_page!=UDUI_REC){uint32_t ref=(ud_ui_page==UDUI_LFO?sq_s:sq_p)+1;b[0]='0'+ref/100;b[1]='0'+ref/10%10;b[2]='0'+ref%10;b[3]=0;str_cpy(b+str_len(b)," ",2);str_cpy(b+str_len(b),ud_ui_page==UDUI_LFO?s->name:p->name,17);cv_text_fit(3,13,&AF_S,b,T_TEXT,T_BG,ud_ui_page==UDUI_SEQ?170:216);}
     if(ud_ui_page==UDUI_LFO){fmt_int(v,sq_page+1);str_cpy(v+str_len(v),"/4",3);cv_text_r(237,13,&AF_X,v,T_VALUE,T_BG);}
     if(ud_ui_page==UDUI_SEQ){fmt_int(v,p->len);str_cpy(v+str_len(v)," STEPS",7);cv_text_r(237,13,&AF_X,v,T_TEXT,T_BG);}
     cv_blit(0,0);
@@ -226,12 +226,12 @@ static int sq_panel_draw(void){
     else if(ud_ui_page==UDUI_REC){sq_pct(0,"QUANTIZE",sq_quant,45,78);fmt_int(b,sq_recvel);sq_card(1,"VELOCITY",sq_recvel?b:"INPUT",45,78);sq_card(2,"REC MODE",sq_recmode?"REPLACE":"OVERDUB",45,78);sq_card(3,"LAYER",sq_reclayer==1?"A":sq_reclayer==2?"B":"BOTH",45,78);}
     else if(sq_page==0){
         uint32_t first=sq_row>=5?sq_row-4:0;cv_begin(240,108,T_BG);cv_text(4,0,&AF_X,"POS   PATTERN",T_MID);cv_text(170,0,&AF_X,"REP   BPM",T_MID);
-        for(uint32_t k=0;k<5;k++){uint32_t j=first+k;if(j>s->n)break;uint32_t y=12+k*19;uint16_t bg=j==sq_row?T_VALUE:k&1?RGB(23,23,23):RGB(36,36,36);uint16_t ink=j==sq_row?T_INK:T_TEXT;cv_rect(0,y,240,18,bg);fmt_int(b,j+1);cv_text(3,y+2,&AF_S,b,ink);if(j==s->n){cv_text(35,y+2,&AF_S,"+ ADD PATTERN",ink);continue;}sq_row_t *r=&s->row[j];fmt_int(b,r->pat+1);str_cpy(b+str_len(b)," ",2);str_cpy(b+str_len(b),sq_pat[r->pat].name,17);cv_text_fit(35,y+2,&AF_S,b,ink,bg,130);fmt_int(b,r->rep);cv_text(172,y+2,&AF_S,b,ink);fmt_int(b,r->bpm);cv_text(209,y+2,&AF_S,r->bpm?b:"DEF",ink);}
+        for(uint32_t k=0;k<5;k++){uint32_t j=first+k;if(j>s->n)break;uint32_t y=12+k*19;uint16_t bg=j==sq_row?T_VALUE:k&1?RGB(23,23,23):RGB(36,36,36);uint16_t ink=j==sq_row?T_INK:T_TEXT;cv_rect(0,y,240,18,bg);fmt_int(b,j+1);cv_text(3,y+2,&AF_S,b,ink);if(j==s->n){cv_text(35,y+2,&AF_S,"+ ADD PATTERN",ink);continue;}sq_row_t *r=&s->row[j];sq_live_label(b,r->pat+1);cv_text_fit(35,y+2,&AF_S,b,ink,bg,130);fmt_int(b,r->rep);cv_text(172,y+2,&AF_S,b,ink);fmt_int(b,r->bpm);cv_text(209,y+2,&AF_S,r->bpm?b:"DEF",ink);}
         cv_blit(0,32);sq_row_t *r=&s->row[sq_row<s->n?sq_row:0];sq_value(0,"PATTERN",r->pat+1,156,30);sq_value(1,"REPEAT",r->rep,156,30);fmt_int(b,r->bpm);sq_card(2,"BPM",r->bpm?b:"DEFAULT",156,30);sq_value(3,"MOVE",sq_row+1,156,30);
     }else if(sq_page==1){sq_value(0,"DEFAULT BPM",s->bpm,45,78);fmt_int(b,s->kit);if(ud_ui_kit_used[s->kit-1]){str_cpy(b+str_len(b)," ",2);str_cpy(b+str_len(b),ud_ui_kit_names[s->kit-1],17);}sq_card(1,"USER KIT",b,45,78);fmt_int(b,s->repeat);sq_card(2,"SONG REPEAT",s->repeat==128?"LOOP":b,45,78);sq_pct(3,"SONG LEVEL",s->level,45,78);}
     else if(sq_page==2){sq_card(0,"DUPLICATE",sq_action==1?"SELECTED":"COPY SONG",45,78);sq_card(1,"CLEAR",sq_action==2?"SELECTED":"ARRANGEMENT",45,78);sq_card(2,"DELETE",sq_action==3?"SELECTED":"SONG",45,78);}
-    else {sq_value(0,"TRANSPOSE",s->trn,45,78);sq_value(1,"COUNT-IN REPS",s->count,45,78);if(s->countpat){fmt_int(v,s->countpat);str_cpy(v+str_len(v)," ",2);str_cpy(v+str_len(v),sq_pat[s->countpat-1].name,17);}else str_cpy(v,"OFF",4);sq_card(2,"COUNT-IN PATTERN",v,45,78);sq_pct(3,"RANDOM",s->random,45,78);}
-    draw_text_line(3,222,234,&AF_X,sq_notice[0]?sq_notice:ud_ui_page==UDUI_SEQ?"PRESET: PAT / ALGO: PAD / SEL: STEP":ud_ui_page==UDUI_LFO?"SELECT: PAGE / ALGO: ROW":"RAM PREVIEW / OCT+: CONFIRM",T_TEXT,T_BG,0);
+    else {sq_value(0,"TRANSPOSE",s->trn,45,78);sq_value(1,"COUNT-IN REPS",s->count,45,78);if(s->countpat)sq_live_label(v,s->countpat);else str_cpy(v,"OFF",4);sq_card(2,"COUNT-IN PATTERN",v,45,78);sq_pct(3,"RANDOM",s->random,45,78);}
+    draw_text_line(3,222,234,&AF_X,sq_notice[0]?sq_notice:ud_ui_page==UDUI_SEQ?"PRESET: PAT / ALGO: PAD / SEL: STEP":ud_ui_page==UDUI_LFO?sq_page==0?"SEL: PAGE / ALGO: ROW / OCT+ ADD":"SELECT: PAGE / PRESET: SONG":"RAM PREVIEW / OCT+: CONFIRM",T_TEXT,T_BG,0);
     if(sq_modal){cv_begin(232,84,RGB(25,25,25));cv_rect(0,0,232,2,T_VALUE);cv_text_in(0,8,232,&AF_M,"SAVE NAME (RAM)",T_VALUE,RGB(25,25,25));for(uint32_t j=0;j<16;j++){char c[2]={sq_name[j],0};uint16_t bg=j==sq_pos?T_VALUE:RGB(45,45,45);cv_rect(4+j*14,33,13,22,bg);cv_text_in(4+j*14,36,13,&AF_S,c,j==sq_pos?T_INK:T_TEXT,bg);}cv_text_in(0,65,232,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));cv_blit(4,77);}
     if(sq_confirm){cv_begin(220,74,RGB(25,25,25));cv_rect(0,0,220,2,T_VALUE);cv_text_in(0,10,220,&AF_M,sq_confirm==6?"CLEAR FOR RECORD?":sq_confirm==1?"CLEAR HITS?":sq_confirm==2?"DELETE PATTERN?":sq_confirm==3?"CLEAR SONG?":sq_confirm==4?"DELETE SONG?":"REMOVE ENTRY?",T_VALUE,RGB(25,25,25));if(sq_confirm<=2){fmt_int(b,sq_refs(sq_p));str_cpy(b+str_len(b)," REFERENCES",12);cv_text_in(0,31,220,&AF_S,b,T_TEXT,RGB(25,25,25));}cv_text_in(0,53,220,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));cv_blit(10,81);}
     ui.force=0;return 1;

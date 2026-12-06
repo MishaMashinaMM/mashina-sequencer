@@ -55,14 +55,20 @@ press(2);assert.equal(e.web_ud_ui_state(0),0);shot('08-env-map');
 for(const page of [1,2,7]){turn(0,1);assert.equal(e.web_ud_ui_state(0),page);}
 press(5);turn(0,7);assert.equal(e.web_sq_live_state(9),7);assert.equal(e.web_sq_live_state(10),1);shot('09-macros');turn(0,-1);assert.equal(e.web_sq_live_state(9),6);assert.equal(e.web_sq_live_state(10),0);turn(0,-6);
 press(9);turn(0,3);assert.equal(e.web_sq_live_state(8),3);turn(2,1);assert.equal(e.web_sq_live_state(8),0);
-press(7);assert.equal(e.web_sq_live_state(11),0);shot('10-save');turn(0,1);assert.equal(e.web_sq_live_state(11),1);turn(0,1);assert.equal(e.web_sq_live_state(11),1);
+press(2);press(7);assert.equal(e.web_ud_ui_state(0),5);assert.equal(e.web_sq_live_state(11),0);shot('10-save');turn(0,1);assert.equal(e.web_sq_live_state(11),1);turn(0,1);assert.equal(e.web_sq_live_state(11),1);
+// Real song transport uses the assigned saved kit, not the direct runtime probe.
+assert.equal(e.web_ud_capture_track(0,0,1),0);press(3);assert.equal(e.web_ud_ui_state(0),8);
+function tap(b){e.web_buttons(1<<b);e.web_render(512);e.web_buttons(0);e.web_render(512);}
+tap(10);assert.equal(e.web_sq_test_state(0),1);tap(10);assert.equal(e.web_sq_test_state(0),0);
 press(1);assert.equal(e.web_ud_ui_state(0),14);turn(3,1);assert.equal(e.web_sq_live_state(14),1);turn(1,1);turn(3,2);assert.equal(e.web_sq_live_state(14),2);shot('11-live-patterns');
 turn(0,1);assert.equal(e.web_sq_live_state(4),1);shot('12-live-settings');turn(0,1);assert.equal(e.web_sq_live_state(4),2);shot('13-live-midi-map');
 e.web_buttons(1<<1);for(let j=0;j<40;j++)e.web_render(1024);e.web_buttons(0);settle();assert.equal(e.web_sq_live_state(0),1);assert.equal(e.web_sq_test_state(0),0);
 // Both local white keys and MIDI use the same launcher. Black keys do not.
 e.web_keys(1<<1);e.web_render(1024);e.web_keys(0);e.web_render(1024);assert.equal(e.web_sq_test_state(0),0);
 e.web_keys(1<<0);e.web_render(1024);e.web_keys(0);e.web_render(1024);assert.equal(e.web_sq_test_state(0),1);assert.equal(e.web_sq_live_state(2),0);
-e.web_ud_device_midi(1,0x9f,37,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),1);assert.equal(e.web_sq_live_state(2),0);shot('14-live-active');
+e.web_ud_device_midi(1,0x9f,37,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),1);assert.equal(e.web_sq_live_state(2),0);
+e.web_ud_device_midi(1,0x9f,36,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),255);
+e.web_ud_device_midi(1,0x9f,37,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),1);shot('14-live-active');
 for(let j=0;j<30&&e.web_sq_live_state(2)!==1;j++)e.web_render(512);assert.equal(e.web_sq_live_state(2),1);
 // Stop request waits for the current pattern boundary and clears queued changes.
 e.web_ud_device_midi(1,0x9f,36,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),0);
