@@ -402,9 +402,10 @@ static uint32_t ud_alt_row(const ud_machine_t *d,const ud_pad_t *p,uint32_t trac
 {
     return (p->layer[0].alt[0]!=p->layer[0].alt[1]||p->layer[1].alt[0]!=p->layer[1].alt[1])?((d->alt_phase[track]>>pad)&1u):0;
 }
-static int ud_alt_audible(const ud_machine_t *d,const ud_pad_t *p,uint32_t velocity,uint32_t row)
-{return (p->layer[0].alt[row]&&ud_layer_accepts(d,&p->layer[0],velocity))||(p->layer[1].alt[row]&&ud_layer_accepts(d,&p->layer[1],velocity));}
-static uint32_t ud_trigger_pad(ud_machine_t *d,uint32_t track,uint32_t p,uint32_t velocity,uint32_t source,uint32_t channel)
+static int ud_alt_audible_mask(const ud_machine_t *d,const ud_pad_t *p,uint32_t velocity,uint32_t row,uint32_t mask)
+{return ((mask&1u)&&p->layer[0].alt[row]&&ud_layer_accepts(d,&p->layer[0],velocity))||((mask&2u)&&p->layer[1].alt[row]&&ud_layer_accepts(d,&p->layer[1],velocity));}
+static int ud_alt_audible(const ud_machine_t *d,const ud_pad_t *p,uint32_t velocity,uint32_t row){return ud_alt_audible_mask(d,p,velocity,row,3);}
+static uint32_t ud_trigger_pad_ex(ud_machine_t *d,uint32_t track,uint32_t p,uint32_t velocity,uint32_t source,uint32_t channel,uint32_t mask,int32_t pitch,uint32_t level)
 {
     uint32_t n=0;
     const ud_pad_t *pad=&ud_track_kit(d,track)->pad[p];
@@ -412,7 +413,7 @@ static uint32_t ud_trigger_pad(ud_machine_t *d,uint32_t track,uint32_t p,uint32_
     /* Even a silent alternate row consumes the strike. No choke or restart
      * if neither layer will actually sound. */
     d->alt_phase[track]^=(uint16_t)(1u<<p);
-    if(!ud_alt_audible(d,pad,velocity,row))return 0;
+    if(!ud_alt_audible_mask(d,pad,velocity,row,mask))return 0;
     if(d->multi)ud_reso_note[track]=pad->note+1u;
     if(pad->retrigger)for(uint32_t k=0;k<UD_VOICES;++k){
         ud_voice_t *old=&d->voice[k];
@@ -420,11 +421,11 @@ static uint32_t ud_trigger_pad(ud_machine_t *d,uint32_t track,uint32_t p,uint32_
     }
         for(uint32_t j=0;j<UD_LAYERS;++j){
             const ud_layer_t *l=&pad->layer[j];
-            if(!l->alt[row]||!ud_layer_accepts(d,l,velocity))continue;
+            if(!(mask&(1u<<j))||!l->alt[row]||!ud_layer_accepts(d,l,velocity))continue;
             uint32_t slot=ud_allocate(d,l,track);
             if(slot==UD_VOICES)continue;
             ud_voice_t *v=&d->voice[slot];memset(v,0,sizeof *v);
-            v->cfg=*l;v->hit_gain=l->alt[row];ud_velocity_sound(&v->cfg,velocity);v->track=(uint8_t)track;v->pitch16=l->pitch*16;v->choke=pad->choke;v->age=++d->sequence;v->pad=(uint8_t)p;v->layer=(uint8_t)j;
+            v->cfg=*l;v->hit_gain=(uint8_t)(l->alt[row]*level/100u);ud_velocity_sound(&v->cfg,velocity);v->track=(uint8_t)track;v->pitch16=(l->pitch+pitch)*16;v->choke=pad->choke;v->age=++d->sequence;v->pad=(uint8_t)p;v->layer=(uint8_t)j;
             uint32_t vel=velocity;
             if(l->curve==DPERF_SOFT)vel=127-(127-vel)*(127-vel)/127;
             else if(l->curve==DPERF_HARD)vel=(vel*vel+63)/127;
@@ -446,6 +447,13 @@ static uint32_t ud_trigger_pad(ud_machine_t *d,uint32_t track,uint32_t p,uint32_
             n++;
         }
     return n;
+}
+static uint32_t ud_trigger_pad(ud_machine_t *d,uint32_t track,uint32_t p,uint32_t velocity,uint32_t source,uint32_t channel){return ud_trigger_pad_ex(d,track,p,velocity,source,channel,3,0,100);}
+static uint32_t ud_seq_hit(ud_machine_t *d,uint32_t p,uint32_t velocity,uint32_t mask,int32_t pitch,uint32_t level){
+    if(ud_smp_flash_busy||ud_live_muted||p>=UD_PADS||!velocity||velocity>127)return 0;
+    const ud_pad_t *pad=&ud_track_kit(d,0)->pad[p];if(!pad->enabled)return 0;
+    if(pad->choke&&ud_alt_audible_mask(d,pad,velocity,ud_alt_row(d,pad,0,p),mask))ud_choke(d,0,1u<<pad->choke);
+    return ud_trigger_pad_ex(d,0,p,velocity,0,0,mask,pitch,level);
 }
 static uint32_t ud_hit_track_pad(ud_machine_t *d,uint32_t track,uint32_t p,uint32_t velocity)
 {

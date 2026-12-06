@@ -667,8 +667,9 @@ static int ud_ui_input(uint32_t pressed)
     if(!ud_ui_active)return 0;
     kb_mask=perf_mask=fx_lock_on=0;song.grid=0;
     if(ud_ui_page==UDUI_BANK){
-        if(0&&UDP(B_PLAY)){uint32_t lock=irq_save();ud_device.bank_on^=1u;ud_device.bank_pick=0;irq_restore(lock);ud_ui_dirty=1;}
-        if(ud_device.bank_on&&(UDP(B_OCTDN)!=0)!=(UDP(B_OCTUP)!=0)){
+        if(UDP(B_OCTDN)&&UDP(B_OCTUP)){uint32_t lock=irq_save();ud_device.bank_on^=1u;ud_device.bank_pick=0;irq_restore(lock);ud_ui_dirty=1;}
+        if((UDP(B_OCTDN)!=0)!=(UDP(B_OCTUP)!=0)){
+            ud_device.bank_on=1;
             uint32_t lock=irq_save();ud_device.bank_pick=UDP(B_OCTDN)?1:2;ud_bank_refresh(&ud_device);irq_restore(lock);ud_ui_dirty=1;
         }
     }
@@ -1002,8 +1003,7 @@ name_modal:
  * but the selected cell always receives the red-orange cursor background. */
 static void ud_ui_pad_header(int full){
     char b[24],n[4];
-    b[0]='T';b[1]='1'+udg_track;b[2]=0;
-    str_cpy(b+2,": PAD ",7);fmt_int(b+str_len(b),ud_ui_pad+1);
+    str_cpy(b,"PAD ",5);fmt_int(b+str_len(b),ud_ui_pad+1);
     str_cpy(b+str_len(b),ud_ui_layer?" / B":" / A",5);
     cv_begin(240,64,T_BG);
     cv_text_in(0,2-AF_M_CAP_Y,240,&AF_M,b,T_TEXT,T_BG);

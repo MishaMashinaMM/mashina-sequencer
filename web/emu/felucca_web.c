@@ -472,6 +472,11 @@ EXPORT void web_ud_sleep_set(uint32_t v){scr_put(v);}
 EXPORT int32_t web_ud_hit_state(uint32_t track,uint32_t pad,uint32_t layer,uint32_t field){
     const ud_voice_t *best=0;for(uint32_t k=0;k<UD_VOICES;++k){const ud_voice_t *v=&ud_device.voice[k];if(v->active&&v->track==track&&v->pad==pad&&v->layer==layer&&(!best||v->age>best->age))best=v;}
     if(!best)return -9999;switch(field){case 0:return best->hit_gain;case 1:return best->pitch16;case 2:return best->velocity;case 3:return best->wait;case 4:return 0;default:return -9999;}}
+EXPORT void web_sq_test_init(void){sq_init();}
+EXPORT uint32_t web_sq_test_hit(uint32_t p,uint32_t pad,uint32_t step,uint32_t vel,int32_t timing,int32_t pitch,uint32_t layer){if(p>=SQ_PN||pad>=16||step>=16||vel>128||timing< -50||timing>50||pitch< -24||pitch>24||layer>2)return 0;if(!sq_pat[p].used)sq_newpat(p);sq_pat[p].hit[pad][step]=(sq_hit_t){vel,timing,pitch,layer};return 1;}
+EXPORT void web_sq_test_start(uint32_t p){if(p<SQ_PN&&sq_pat[p].used)sq_start(0,p,0);}
+EXPORT void web_sq_test_stop(void){sq_stop();}
+EXPORT uint32_t web_sq_test_state(uint32_t f){return f==0?sq_running:f==1?sq_play_step:f==2?sq_hits_played:sq_play_pattern;}
 EXPORT uint32_t web_ud_bank_state(void){return ud_device.bank_on|(ud_device.bank_pick<<1);}
 EXPORT uint32_t web_ud_ui_state(uint32_t field){switch(field){case 0:return ud_ui_page;case 1:return ui.menu;case 2:return ui.menu?menu_page():0;case 3:return ud_ui_pad;case 4:return ud_ui_layer;case 5:return ui.menu_sel;case 6:return ud_ui_sub;default:return 0;}}
 EXPORT uint32_t web_ud_model_count(void){return 1u;}

@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Volatile audition engine for the UI development branch. Persistent object
+ * store will replace the scratch arrays; the 96 KiB region is still protected.
+ */
+#define SQ_PN 8u
+#define SQ_SN 4u
+#define SQ_ROWS 24u
+typedef struct {uint8_t vel;int8_t timing,pitch;uint8_t layer;} sq_hit_t;
+typedef struct {char name[17];uint8_t used,len;sq_hit_t hit[16][16];} sq_pat_t;
+typedef struct {uint8_t pat,rep;uint16_t bpm;} sq_row_t;
+typedef struct {char name[17];uint8_t used,n,kit,repeat,level,count,countpat,random;int8_t trn;uint16_t bpm;sq_row_t row[SQ_ROWS];} sq_song_t;
+static sq_pat_t sq_pat[SQ_PN];
+static sq_song_t sq_song[SQ_SN];
+static uint8_t sq_init_done,sq_p,sq_s,sq_pad,sq_step,sq_row,sq_page,sq_action,sq_confirm,sq_modal,sq_pos,sq_rec_armed;
+static uint8_t sq_quant,sq_recvel,sq_recmode,sq_reclayer;
+
+static volatile uint8_t sq_running,sq_mode,sq_run_mode,sq_play_pattern,sq_pending_pattern,sq_play_step;
+static uint16_t sq_play_bpm=120;
+static sq_song_t sq_active_song;
+static uint8_t sq_run_row,sq_run_rep,sq_run_pass,sq_count_left;
+static uint8_t sq_next_pat,sq_next_row,sq_next_rep,sq_next_pass,sq_next_count,sq_next_valid;
+static uint16_t sq_next_bpm;
+static uint32_t sq_rng=0x1234567u,sq_elapsed,sq_step_frames,sq_duration;
+static uint16_t sq_fired[16],sq_next_fired;
+static uint32_t sq_hits_played;
+static uint32_t sq_rand(void){sq_rng^=sq_rng<<13;sq_rng^=sq_rng>>17;sq_rng^=sq_rng<<5;return sq_rng;}
+static uint32_t sq_frames(uint32_t bpm){return (FS*15u+bpm/2u)/bpm;}
+static void sq_stop(void){sq_running=0;}
+static uint32_t sq_row_bpm(uint32_t row){uint32_t b=sq_active_song.row[row].bpm;return b?b:sq_active_song.bpm;}
+static void sq_choose_next(void){
+    sq_next_valid=1;sq_next_count=sq_count_left;sq_next_row=sq_run_row;sq_next_rep=sq_run_rep;sq_next_pass=sq_run_pass;
+    if(!sq_run_mode){sq_next_pat=sq_pending_pattern;sq_next_bpm=sq_play_bpm;return;}
+    const sq_song_t *s=&sq_active_song;
+    if(sq_count_left){sq_next_count--;if(sq_next_count){sq_next_pat=s->countpat-1;sq_next_bpm=s->bpm;return;}sq_next_row=0;sq_next_rep=0;sq_next_pat=s->row[0].pat;sq_next_bpm=sq_row_bpm(0);return;}
+    if(!s->random&&sq_run_rep+1u<s->row[sq_run_row].rep){sq_next_rep++;sq_next_pat=sq_play_pattern;sq_next_bpm=sq_play_bpm;return;}
+    sq_next_rep=0;sq_next_row++;
+    if(sq_next_row>=s->n){sq_next_row=0;sq_next_pass++;if(s->repeat!=128&&sq_next_pass>=s->repeat){sq_next_valid=0;return;}}
+    uint32_t pick=sq_next_row;
+    if(pick&&s->random&&sq_rand()%100u<s->random){
+        uint32_t n=0;for(uint32_t j=0;j<s->n;j++)if(s->row[j].pat!=sq_play_pattern)n++;
+        if(n){uint32_t kth=sq_rand()%n;for(uint32_t j=0;j<s->n;j++)if(s->row[j].pat!=sq_play_pattern){if(!kth--){pick=j;break;}}}
+    }
+    sq_next_pat=s->row[pick].pat;sq_next_bpm=sq_row_bpm(pick);
+}
+static void sq_prepare(void){sq_step_frames=sq_frames(sq_play_bpm);sq_duration=sq_step_frames*sq_pat[sq_play_pattern].len;memset(sq_fired,0,sizeof sq_fired);sq_next_fired=0;sq_choose_next();}
+static void sq_start(uint32_t mode,uint32_t pat,uint32_t songid){
+    sq_run_mode=mode;sq_active_song=sq_song[songid];sq_run_row=sq_run_rep=sq_run_pass=sq_play_step=0;sq_elapsed=0;sq_count_left=0;sq_hits_played=0;
+    sq_play_pattern=sq_pending_pattern=pat;sq_play_bpm=sq_active_song.bpm;
+    if(mode){if(!sq_active_song.n)return;if(sq_active_song.countpat){sq_count_left=sq_active_song.count;sq_play_pattern=sq_active_song.countpat-1;}else{sq_play_pattern=sq_active_song.row[0].pat;sq_play_bpm=sq_row_bpm(0);}}
+    else if(sq_rec_armed&&sq_recmode)memset(sq_pat[pat].hit,0,sizeof sq_pat[pat].hit);
+    sq_prepare();sq_running=1;
+}
+static void sq_fire(const sq_hit_t *h,uint32_t pad){
+    if(!h->vel)return;uint32_t vel=h->vel==128?100:h->vel;
+    uint32_t mask=h->layer?h->layer:3;int32_t trn=h->pitch+(sq_run_mode?sq_active_song.trn:0);
+    sq_hits_played+=ud_seq_hit(&ud_device,pad,vel,mask,trn,sq_run_mode?sq_active_song.level:100);
+}
+static void sq_scan(uint32_t pat,uint32_t step,int32_t phase,uint32_t frames,uint16_t *fired,int early){
+    const sq_pat_t *p=&sq_pat[pat];for(uint32_t pad=0;pad<16;pad++){
+        uint16_t bit=1u<<pad;if(*fired&bit)continue;const sq_hit_t *h=&p->hit[pad][step];if(!h->vel)continue;
+        if(early&&h->timing>=0)continue;
+        int32_t due=(int32_t)frames*h->timing/100;
+        if(phase>=due){*fired|=bit;sq_fire(h,pad);}
+    }
+}
+static void sq_block(uint32_t n){
+    if(!sq_running)return;
+    if(ud_smp_flash_busy){sq_stop();return;}
+    while(sq_elapsed>=sq_duration){if(!sq_next_valid){sq_stop();return;}sq_elapsed-=sq_duration;
+        sq_play_pattern=sq_next_pat;sq_play_bpm=sq_next_bpm;sq_run_row=sq_next_row;sq_run_rep=sq_next_rep;sq_run_pass=sq_next_pass;sq_count_left=sq_next_count;
+        uint16_t early=sq_next_fired;sq_prepare();sq_fired[0]=early;
+    }
+    if(!sq_run_mode&&sq_pending_pattern!=sq_next_pat&&!sq_next_fired)sq_choose_next();
+    uint32_t step=sq_elapsed/sq_step_frames;sq_play_step=step;int32_t phase=(int32_t)(sq_elapsed-step*sq_step_frames);
+    sq_scan(sq_play_pattern,step,phase,sq_step_frames,&sq_fired[step],0);
+    if(step+1<sq_pat[sq_play_pattern].len)sq_scan(sq_play_pattern,step+1,phase-(int32_t)sq_step_frames,sq_step_frames,&sq_fired[step+1],1);
+    if(sq_next_valid){uint32_t next_frames=sq_frames(sq_next_bpm);int32_t next_phase=(int32_t)sq_elapsed-(int32_t)sq_duration;
+        if(next_phase>=-(int32_t)(next_frames/2u))sq_scan(sq_next_pat,0,next_phase,next_frames,&sq_next_fired,1);}
+    sq_elapsed+=n;
+}
+static void sq_record_note(uint32_t note,uint32_t vel,uint32_t channel){
+    if(!sq_running||sq_run_mode||!sq_rec_armed)return;
+    uint32_t rx=ud_effective_rx(&ud_device,0);if(rx&&rx!=channel+1u)return;
+    sq_pat_t *p=&sq_pat[sq_play_pattern];uint32_t nearest=(sq_elapsed+sq_step_frames/2u)/sq_step_frames;
+    int32_t delta=(int32_t)sq_elapsed-(int32_t)(nearest*sq_step_frames);
+    int32_t timing=clamp(delta*100/(int32_t)sq_step_frames,-50,50)*(100-(int32_t)sq_quant)/100;
+    uint32_t step=nearest%p->len;const ud_kit_t *kit=ud_track_kit(&ud_device,0);
+    for(uint32_t pad=0;pad<16;pad++)if(kit->pad[pad].enabled&&kit->pad[pad].note==note&&(!kit->pad[pad].channel||kit->pad[pad].channel==channel+1)){
+        p->hit[pad][step]=(sq_hit_t){sq_recvel?sq_recvel:vel,timing,0,sq_reclayer};
+        if(nearest<p->len)sq_fired[step]|=1u<<pad;else sq_next_fired|=1u<<pad;
+    }
+}

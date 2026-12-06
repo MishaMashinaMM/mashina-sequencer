@@ -2403,7 +2403,7 @@ static void events_block(uint32_t n)
     midi_route_update();                         /* receive setup only; no flash or UI work */
     if (panic_all_req) {
 #if FELUCCA_UNIFIED_DRUMS
-        ud_panic(&ud_device);
+        ud_panic(&ud_device);sq_stop();
 #endif
         panic_all_req = 0;
         mo_flush_of((1u << NTRK) - 1u);
@@ -2493,7 +2493,7 @@ static void events_block(uint32_t n)
             ud_release_source(&ud_device,source,16);continue;
         }
         if(status>=0x80u&&status<0xf0u)ud_preview_rx[ch]++;
-        if(st==0x90u){if(d2&&!ud_save_quiet&&!ud_smp_flash_busy)ud_hit_from(&ud_device,d1,d2,source,ch);continue;}
+        if(st==0x90u){if(d2&&!ud_save_quiet&&!ud_smp_flash_busy){sq_record_note(d1,d2,ch);ud_hit_from(&ud_device,d1,d2,source,ch);}continue;}
         if(st==0x80u)continue;
         if(st==0xB0u&&(d1==120u||d1==123u)){
             ud_release_source(&ud_device,source,ch);continue;

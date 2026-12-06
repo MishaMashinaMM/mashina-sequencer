@@ -56,8 +56,8 @@ PRODUCT_TAGLINE="FM1 PERFORMANCE FW"
 if [ "${FELUCCA_UNIFIED_DRUMS:-0}" = 1 ]; then
     SEL_LABEL=SEL
     PRODUCT_NAME="MASHINA SEQUENCER"
-    PRODUCT_REPO=mashina-drums-fw
-    PRODUCT_TAGLINE="FM1 DRUM PERFORMANCE"
+    PRODUCT_REPO=mashina-sequencer
+    PRODUCT_TAGLINE="FM1 SAMPLE SEQUENCER"
 fi
 sed -e "s/@SEL_LABEL@/$SEL_LABEL/g" -e "s/@VERSION@/$VERSION/g" -e "s/@PREVIEW@/$PREVIEW/g" -e "s/@LIBRARY_SLOTS@/$LIBRARY_SLOTS/g" \
     -e 's#../mashina-nav.css#./mashina-nav.css#g' \

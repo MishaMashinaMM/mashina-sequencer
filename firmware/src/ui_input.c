@@ -432,7 +432,7 @@ static void ui_leds(void)
             };
             if(ud_ui_page<sizeof page_btn)active|=1u<<page_btn[ud_ui_page];
         }
-        if(sq_rec_armed)active|=1u<<B_REC;
+        if(sq_rec_armed)active|=1u<<B_REC;if(sq_running)active|=1u<<B_PLAY;
         if(cm_ui_open||cm_wait==2)active|=1u<<B_GLO;
         if(ud_device.bank_on){
             /* OCT keys represent the bank only when they actually select it.
@@ -2201,7 +2201,6 @@ static void ui_input(void)
 static int udl_project_recall(uint32_t project,uint32_t section);
 static int ud_cm_input(uint32_t *edges,uint32_t sections){
     uint32_t pressed=*edges;int32_t s;
-    uint32_t rb=1u<<panel.btn[B_REC],held=0;
     if(!cm_ui_open)return 0;
     if(pressed&(1u<<panel.btn[B_GLO])){cm_ui_open=0;udg_page=UDG_MIX;ud_ui_dirty=1;ui.force=1;return 0;}
     if(pressed&sections){cm_ui_open=0;cm_delete=0;if(cm_wait==1)cm_wait=0;ui.force=1;ud_ui_dirty=1;}
