@@ -12,4 +12,4 @@ jobs:
       - uses: actions/checkout@v4
       - name: Locate engine references
         run: |
-          git grep -nEi 'ENGI_DRUMAC|ENG_DRUMAC|AC_PRESETS|AC_NOTES|AC_(KICK|SNARE|HAT|CRASH|RIDE|CLAP)|ac_(kind|render|voice|is_metal)|drum.ac|drumac' -- firmware/src tools web tests ':!web/landing' ':!web/factory-presets-from-code.json' | cut -c1-230 || true
+          git grep -nEi '\b(ac_[a-zA-Z0-9_]+|AC_[A-Z0-9_]+|ENG_DRUMAC)\b' -- firmware/src web/emu/felucca_web.c ':!firmware/src/eng_drumac.c' ':!firmware/src/drumac_tone.c' ':!firmware/src/ui_ac.c' | cut -c1-230 || true
