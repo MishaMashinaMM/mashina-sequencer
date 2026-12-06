@@ -8,7 +8,7 @@ const nor=new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size());
 const pcm=Uint8Array.from({length:10000},(_,i)=>Math.round(Math.sin(i*.14)*90)&255);
 const h=new Uint8Array(512),d=new DataView(h.buffer);
 h.set(new TextEncoder().encode('SMP3'));d.setUint32(4,3,true);d.setUint32(8,1,true);d.setUint32(12,pcm.length,true);d.setUint32(16,crc32(pcm),true);d.setUint32(24,pcm.length,true);d.setUint32(28,22050,true);h.set(new TextEncoder().encode('TEST PCM'),32);d.setUint32(508,crc32(h.subarray(0,508)),true);
-nor.set(h,0x97000);nor.set(pcm,0x97200);assert.equal(e.web_ud_smp_reload(),pcm.length);
+nor.set(h,0x71000);nor.set(pcm,0x71200);assert.equal(e.web_ud_smp_reload(),pcm.length);
 assert.equal(e.web_ud_saved_rx(0),0);
 for(let t=1;t<4;t++){
  assert.notEqual(e.web_ud_track_set(t,0,0,4,100),0);

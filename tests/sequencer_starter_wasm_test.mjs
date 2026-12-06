@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {decodeSampleBank} from '../web/drums-sample-core.mjs';
+import {decodeSampleBank,encodeSampleBank,emptySamples,stageSample} from '../web/drums-sample-core.mjs';
+import {DrumLibraryProtocol} from '../web/emu/drums-library-protocol.mjs';
 const wasm=readFileSync('build/emu/felucca.wasm');
 const data=readFileSync('build/emu/starter-samples.bin');
 const slots=decodeSampleBank(new Uint8Array(data),392704);
@@ -34,3 +35,18 @@ for(let p=0;p<16;p++){
 const image=nor.slice();
 ({e,nor}=await boot(image));assert.equal(e.web_ud_library_read(0),0);assert.deepEqual(nor,image);
 console.log('PASS: 16 original samples, exactly one editable starter kit, all pads audible and cold reboot preserves bank');
+
+// User replacements survive power-off and the factory collection is not
+// reintroduced when users explicitly clear their sample bank.
+let now=0;
+const exchange=a=>{new Uint8Array(e.memory.buffer,e.web_ud_wire_in(),a.length).set(a);const n=e.web_ud_wire_call(a.length,++now,1);return new Uint8Array(e.memory.buffer,e.web_ud_wire_out(),n).slice();};
+const protocol=new DrumLibraryProtocol(exchange);await protocol.connect();await protocol.sampleCapability();
+const before=await protocol.readSampleBank();
+let custom=stageSample(slots,0,{name:'USER KICK',rate:8000,pcm:Int8Array.from([0,100,0,-100,0])});
+const replacement=await protocol.writeSampleBank(encodeSampleBank(custom,392704),before.fingerprint);
+assert.equal(decodeSampleBank(replacement.data,392704)[0].name,'USER KICK');
+const empty=await protocol.writeSampleBank(encodeSampleBank(emptySamples(),392704),replacement.fingerprint);
+assert.equal(decodeSampleBank(empty.data,392704).filter(Boolean).length,0);
+const erased=nor.slice();
+({e,nor}=await boot(erased));assert.equal(e.web_ud_smp_length(0),0);assert.equal(e.web_ud_library_read(0),0);assert.deepEqual(nor,erased);
+console.log('PASS: starter samples replaceable and intentional empty bank stays empty after reboot');
