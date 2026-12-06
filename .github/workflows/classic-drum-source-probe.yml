@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Classic drum source probe (host only)
+on:
+  push:
+    branches: [classic-808-909]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: charlesvestal/fm1-x0x
+          ref: 37dbb026c7445a04f01b1c77e23fbdf8d362450e
+          path: build/upstream-x0x
+          persist-credentials: false
+      - name: Generate exact upstream 909 samples and tables
+        run: python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+      - name: Compile original engines and all-sounds host probe
+        run: |
+          set -eu
+          dsp=build/upstream-x0x/firmware/src/dsp
+          cc -std=c99 -O2 -ffp-contract=off -I"$dsp" -Ibuild/classic-gen -c "$dsp/drum808.c" -o build/drum808.o
+          cc -std=c99 -O2 -ffp-contract=off -I"$dsp" -Ibuild/classic-gen -c "$dsp/drum909.c" -o build/drum909.o
+          size build/drum808.o build/drum909.o
+          cc -std=c99 -O2 -ffp-contract=off -I"$dsp" -Ibuild/classic-gen -Ifirmware/src tests/classic_drum_source_probe.c build/drum808.o build/drum909.o -lm -o build/classic-probe
+          build/classic-probe
+      - name: Compile compact per-hit adapters and test all 32 voicings
+        run: |
+          set -eu
+          dsp=build/upstream-x0x/firmware/src/dsp
+          cc -std=c99 -O2 -ffp-contract=off -I"$dsp" -Ibuild/classic-gen -Ifirmware/src/classic tests/classic_hit_test.c firmware/src/classic/classic808_hit.c firmware/src/classic/classic909_hit.c -lm -o build/classic-hit-test
+          build/classic-hit-test | tee build/classic-fast.txt
+          cc -std=c99 -O2 -ffp-contract=off -DCLASSIC_FULL_SETUP -I"$dsp" -Ibuild/classic-gen -Ifirmware/src/classic tests/classic_hit_test.c firmware/src/classic/classic808_hit.c firmware/src/classic/classic909_hit.c -lm -o build/classic-full-test
+          build/classic-full-test > build/classic-full.txt
+          diff -u build/classic-full.txt build/classic-fast.txt
+  target-objects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: charlesvestal/fm1-x0x
+          ref: 37dbb026c7445a04f01b1c77e23fbdf8d362450e
+          path: build/upstream-x0x
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.jieli
+          key: jieli-ac79-v1.2.1-toolchain
+      - name: Install pinned target compiler
+        run: test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
+      - name: Generate source assets and compile per-hit target objects
+        env:
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+        run: |
+          python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "tools")
+          import build as b
+          flags=["-mcpu=r3","-mfprev1","-ffp-contract=off","-Os","-ffunction-sections","-fdata-sections","-fno-builtin","-Ibuild/upstream-x0x/firmware/src/dsp","-Ibuild/classic-gen","-Ifirmware/src/classic"]
+          for n in ("808","909"):
+              obj=f"build/classic{n}.o"
+              b.tc("cc", *flags, "-c", f"firmware/src/classic/classic{n}_hit.c", "-o", obj)
+              print(b.tc("common/bin/objdump","-h",obj))
+              symbols=b.tc("common/bin/objdump","-t",obj)
+              print("\n".join(l for l in symbols.splitlines() if "*UND*" in l))
+          PY

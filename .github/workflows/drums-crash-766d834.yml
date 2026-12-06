@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Decode reported DRUMS Bluetooth crash
+on:
+  workflow_dispatch:
+  push:
+    branches: [classic-808-909]
+    paths: ['.github/workflows/drums-crash-766d834.yml']
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 766d834ab2cca9df0464813962983115408fd168
+      - uses: actions/checkout@v4
+        with:
+          repository: charlesvestal/fm1-x0x
+          ref: 37dbb026c7445a04f01b1c77e23fbdf8d362450e
+          path: build/upstream-x0x
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          key: jieli-ac79-v1.2.1
+      - name: Install pinned toolchain and SDK
+        run: |
+          set -e
+          retry() { for d in 0 5 15 30; do sleep "$d"; "$@" && return 0; done; return 1; }
+          T="$HOME/fw-AC79_AIoT_SDK/cpu/wl82/tools"
+          test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || retry sh tools/get_toolchain.sh "$HOME/.jieli"
+          if [ ! -s "$T/uboot.boot" ] || [ ! -s "$T/cfg_tool.bin" ] || [ ! -s "$T/cfg/eq_cfg_hw.bin" ]; then
+            rm -rf "$HOME/fw-AC79_AIoT_SDK"
+            retry git clone --filter=blob:none --no-checkout https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+            cd "$HOME/fw-AC79_AIoT_SDK"
+            git sparse-checkout set --no-cone /cpu/wl82/tools/uboot.boot /cpu/wl82/tools/cfg_tool.bin /cpu/wl82/tools/cfg/eq_cfg_hw.bin
+            retry git checkout d179b4484759423312073f5fbb232501aa491047
+          fi
+      - run: python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+      - name: Build validated app, loader and firmware package
+        env:
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+          AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+        run: |
+          set -o pipefail
+          python3 tools/build.py --drums-device-test 2>&1 | tee build/drums-device-build.log
+          test -s build/mashina-drums-1.0-device-test.fwsc
+      - name: Decode original device addresses
+        run: |
+          python3 tools/crash_decode.py 00000001 0201B26C 00000000 00100000 0201B29E --elf build/felucca.elf --dis build/felucca.dis
+          sha256sum build/mashina-drums-1.0-device-test.fwsc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-device-crash-symbols
+          path: |
+            build/felucca.elf
+            build/felucca.dis
+            build/felucca.symbols.txt
+            build/drums-device-build.log
+          if-no-files-found: error

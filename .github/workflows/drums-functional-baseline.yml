@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: MASHINA DRUMS unified prototype (compile and emulator only)
+on:
+  push:
+    branches: [unified-drum-engine]
+    paths: ['firmware/**', 'tools/**', 'web/emu/**', 'tests/**', '.github/workflows/drums-functional-baseline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        unified: ['0', '1']
+    if: github.ref == 'refs/heads/unified-drum-engine'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python3 -m pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+      - uses: actions/cache@v4
+        with:
+          path: ~/.jieli
+          key: jieli-ac79-v1.2.1-toolchain
+      - name: Install compiler and pinned BLE sources
+        run: |
+          test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
+          sh tools/fetch_ble_experiment.sh
+      - name: Build application only using v1.0 production options
+        env:
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+          MASHINA_BLE_EXPERIMENT: "1"
+          FELUCCA_LIB96: "1"
+          FELUCCA_LIB32: "1"
+          FELUCCA_LIB32_WRITE: "1"
+          FELUCCA_PROJECT_REFS: "1"
+          FELUCCA_PROJECT_REFS_WRITE: "1"
+          FELUCCA_PROJECT_REFS_FORMAT: "1"
+          FELUCCA_CLEAN_INSTALL_LAYOUT: "1"
+          FELUCCA_PUBLIC_LAYOUT: "1"
+          FELUCCA_INITIALIZED_UPDATE: "0"
+          FELUCCA_FLASH_DIAG: "0"
+          FELUCCA_FLASH: "1"
+          FELUCCA_OTA: "1"
+          FELUCCA_NO_SEQUENCER: "1"
+          FELUCCA_UNIFIED_DRUMS: ${{ matrix.unified }}
+        run: |
+          set -o pipefail
+          mkdir -p measurements
+          python3 - <<'PY' 2>&1 | tee measurements/build.log
+          import sys
+          sys.path.insert(0,"tools")
+          import build as b
+          b.PRODUCT="FM-1_917"
+          b.VERSION="v1.0"
+          b.generate()
+          img,syms,dis,rt=b.build_app()
+          errors,notes=b.check(img,syms,dis,rt)
+          errors+=b.mmio_check()
+          for n in notes: print("OK",n)
+          for e in errors: print("FAIL",e)
+          print("APP_FLASH_BYTES",len(img),"FREE_BYTES",b.APP_SLOT-len(img))
+          sections=b.tc("common/bin/objdump","-h",b.OUT/"felucca.elf")
+          print(sections)
+          (b.SRC/"measurements"/"sections.txt").write_text(sections)
+          (b.SRC/"measurements"/"symbols.txt").write_text(syms)
+          if errors: raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drums-measurements-unified-${{ matrix.unified }}
+          path: measurements/
+          if-no-files-found: warn
+
+  emulator:
+    if: github.ref == 'refs/heads/unified-drum-engine'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: emscripten-core/setup-emsdk@v15
+      - name: Generate original tables and UI assets
+        run: |
+          python3 -m pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+          python3 -c "import sys; sys.path.insert(0,'tools'); import build; build.generate()"
+      - name: Fetch pinned BLE sources for emulator
+        run: sh tools/fetch_ble_experiment.sh
+      - name: Build isolated drum baseline emulator
+        env:
+          MASHINA_EMU_REFS: '1'
+          MASHINA_EMU_LIB96: '1'
+          MASHINA_EMU_BLE: '1'
+          EMU_VERSION: 'drums-baseline-preview'
+          EMU_STORE_SUFFIX: '-mashina-drums-baseline-v1'
+        run: sh web/emu/build.sh
+      - name: Test all factory records and engine selection
+        run: node tests/drums_baseline_test.mjs
+      - name: Existing live-only and percussion tests
+        run: |
+          node web/emu/live-drums-wasm-test.mjs
+          mkdir -p build/host/drums
+          for test in drum_all_midi_test drum_all_pan_pitch_test drum_additive_timing_test drumlab_engine_test drumind_engine_test drumx_test drumac_eq_test drum_midi_map_test user_preset_isolation_test; do
+            cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/drums/$test tests/$test.c -lm
+            build/host/drums/$test
+          done
+      - name: Compare rendered percussion audio against previous verified revision
+        run: |
+          git fetch --depth=1 origin df5df57b78ca7d907a84c2688e0663132988d2f1
+          mkdir -p build/parity-reference
+          git archive FETCH_HEAD | tar -x -C build/parity-reference
+          cp tests/drum_voice_parity_test.c build/parity-reference/tests/
+          cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/drums/parity-current tests/drum_voice_parity_test.c -lm
+          cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ibuild/parity-reference/firmware/src -o build/host/drums/parity-reference build/parity-reference/tests/drum_voice_parity_test.c -lm
+          build/host/drums/parity-reference > build/parity-reference.txt
+          build/host/drums/parity-current > build/parity-current.txt
+          cat build/parity-current.txt
+          diff -u build/parity-reference.txt build/parity-current.txt
+          # Isolated hits must match regardless of immediate Note Off. Mixed
+          # bursts can differ in voice-stealing order because gates differ.
+          build/host/drums/parity-current short > build/parity-short.txt
+          grep '^Engine ' build/parity-current.txt > build/parity-held-engines.txt
+          grep '^Engine ' build/parity-short.txt > build/parity-short-engines.txt
+          diff -u build/parity-held-engines.txt build/parity-short-engines.txt
+      - name: Verify shared voice storage isolation and engine switch
+        run: |
+          cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/drums/voice-state tests/drum_voice_state_test.c -lm
+          build/host/drums/voice-state
+      - name: Unified WASM audition API and packaged page
+        run: node tests/unified_wasm_test.mjs
+      - name: Test independent A/B layers across all 16 engine combinations
+        run: |
+          cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/drums/unified tests/unified_drums_test.c -lm
+          build/host/drums/unified
+      - name: Unified 28-voice mixed and individual model stress
+        run: |
+          set -o pipefail
+          mkdir -p build/drums-bench
+          cc -O2 -w -DUD_VOICES=28 -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/drums/unified-probe tests/unified_polyphony_probe.c -lm
+          for scenario in 0 1 2 3 4; do
+            for fx in 0 1; do
+              build/host/drums/unified-probe "$scenario" "$fx" | tee -a build/drums-bench/unified-results.txt
+            done
+          done
+      - name: Six-track polyphony and render cost (host only)
+        run: |
+          cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o build/host/drums/polyphony tests/drum_polyphony_test.c -lm
+          mkdir -p build/drums-bench
+          set -o pipefail
+          for mode in 0 1; do
+            for scenario in 0 1 2 3 4 5; do
+              build/host/drums/polyphony "$mode" "$scenario" | tee -a build/drums-bench/results.txt
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drums-host-polyphony
+          path: build/drums-bench/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mashina-drums-baseline-emulator
+          path: build/emu/
+          if-no-files-found: error
+      - name: Build FM1-integrated unified-engine emulator
+        env:
+          MASHINA_EMU_REFS: '1'
+          MASHINA_EMU_LIB96: '1'
+          MASHINA_EMU_BLE: '1'
+          FELUCCA_UNIFIED_DRUMS: '1'
+          EMU_VERSION: 'drums-glo-ui-preview'
+          EMU_STORE_SUFFIX: '-mashina-drums-device-preview-v1'
+        run: sh web/emu/build.sh
+      - name: Integrated audio ISR, input transport and FX routing test
+        run: node tests/unified_device_wasm_test.mjs
+      - name: Complete-kit library and 32 project-section flash transactions
+        run: node tests/unified_library_wasm_test.mjs
+      - name: Unified layout boot, preservation, legacy write isolation and power-cut recovery
+        run: node tests/unified_layout_wasm_test.mjs
+      - name: Dedicated MIDI library protocol, stale-write and readback protection
+        run: node tests/unified_wire_wasm_test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mashina-drums-device-integration
+          path: build/emu/
+          if-no-files-found: error

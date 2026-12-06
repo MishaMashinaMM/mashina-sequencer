@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: MASHINA DRUMS v1.1 hardware-test installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [drum-smp-experiment] # isolated hardware-test artifact, not a public release
+    paths:
+      - '.github/workflows/drums-device-test.yml'
+      - 'tools/package_drums_device_test.py'
+      - 'tools/gen_drum_smp_test.py'
+      - 'tools/build.py'
+      - 'tools/fm1pkg_make.py'
+      - 'firmware/app.ld'
+      - 'tests/ldr_test.c'
+      - 'tools/gen_aa_font.py'
+      - 'firmware/src/**'
+      - 'firmware/hal/**'
+      - 'web/drums-installer.html'
+      - 'web/drums-installer.mjs'
+      - 'web/drums-installer-progress.mjs'
+      - 'web/fm1ota.js'
+      - 'tests/drums_installer_progress_test.mjs'
+      - 'web/drums-library-samples.mjs'
+      - 'web/emu/drums-library-protocol.mjs'
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: charlesvestal/fm1-x0x
+          ref: 37dbb026c7445a04f01b1c77e23fbdf8d362450e
+          path: build/upstream-x0x
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          key: jieli-ac79-v1.2.1
+      - name: Install pinned toolchain and SDK
+        run: |
+          set -e
+          retry() { for d in 0 5 15 30; do sleep "$d"; "$@" && return 0; done; return 1; }
+          T="$HOME/fw-AC79_AIoT_SDK/cpu/wl82/tools"
+          test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || retry sh tools/get_toolchain.sh "$HOME/.jieli"
+          if [ ! -s "$T/uboot.boot" ] || [ ! -s "$T/cfg_tool.bin" ] || [ ! -s "$T/cfg/eq_cfg_hw.bin" ]; then
+            rm -rf "$HOME/fw-AC79_AIoT_SDK"
+            retry git clone --filter=blob:none --no-checkout https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+            cd "$HOME/fw-AC79_AIoT_SDK"
+            git sparse-checkout set --no-cone /cpu/wl82/tools/uboot.boot /cpu/wl82/tools/cfg_tool.bin /cpu/wl82/tools/cfg/eq_cfg_hw.bin
+            retry git checkout d179b4484759423312073f5fbb232501aa491047
+          fi
+      - run: python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+      - name: Build validated app, loader and firmware package
+        env:
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+          AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+        run: |
+          set -o pipefail
+          python3 tools/build.py --drums-device-test 2>&1 | tee build/drums-device-build.log
+          test -s build/mashina-drums-1.1-device-test.fwsc
+      - name: Assemble and validate standalone WebMIDI installer
+        run: |
+          python3 tools/package_drums_device_test.py
+          node --check web/drums-installer.mjs
+          node tests/drums_installer_progress_test.mjs
+          python3 tests/install_test.py
+          cc -O2 tests/ldr_test.c -o /tmp/drums-loader-test
+          /tmp/drums-loader-test build/mashina-drums-1.1-device-test.fwsc build/mashina-drums-1.1-device-test.fwsc 0x7CA90 tail
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.ref_name == 'drum-smp-experiment' && 'mashina-drums-smp-test-web-installer' || 'mashina-drums-v1.1-web-installer' }}
+          path: build/drums-device-installer/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mashina-drums-v1.1-firmware
+          path: |
+            build/mashina-drums-1.1-device-test.fwsc
+            build/drums-device-build.log
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mashina-drums-device-symbols
+          path: |
+            build/felucca.elf
+            build/felucca.dis
+            build/felucca.symbols.txt
+          if-no-files-found: error

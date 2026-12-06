@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Drum-only flash and RAM probe (not installable)
+on:
+  push:
+    branches: [drums-only-baseline]
+    paths: ['.github/workflows/drums-size-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.ref == 'refs/heads/drums-only-baseline'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [original, stripped, deeper]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 627d42e7e868e09b6c82adcacb38d436ee204bdf
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python3 -m pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+      - uses: actions/cache@v4
+        with:
+          path: ~/.jieli
+          key: jieli-ac79-v1.2.1-toolchain
+      - name: Install compiler and pinned BLE sources
+        run: |
+          test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
+          sh tools/fetch_ble_experiment.sh
+      - name: Strip dispatch and factory data for size-only comparison
+        if: matrix.variant != 'original'
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          p = Path("firmware/src/engines.c")
+          s = p.read_text()
+          start = s.index("static const engine_t *const ENGINES[NENGINES]")
+          end = s.index("};", start)+2
+          block = s[start:end]
+          keep = {"DRUM","DRUMLAB","DRUMAC","DRUMIND","GONE"}
+          block = re.sub(r"&ENG_([A-Z0-9_]+)", lambda m: m[0] if m[1] in keep else "&ENG_GONE", block)
+          p.write_text(s[:start]+block+s[end:])
+          records = json.loads(Path("factory/final-performance.json").read_text())["libraryPresets"]
+          assert len(records)==96 and all(len(r)==304 for r in records)
+          drums = [(i,r) for i,r in enumerate(records) if r[2] in (10,15,19,20)]
+          assert {r[2] for _,r in drums} == {10,15,19,20}, [(i,r[:16]) for i,r in drums]
+          lines = ["/* Size-only probe: exact original drum records, original slot indices. Not a playable factory layout. */",
+                   "#pragma once", f"static const uint8_t drum_probe_records[{len(drums)}][304] = {{"]
+          lines += ["{"+",".join(map(str,r))+"}," for i,r in drums]
+          lines += ["};","static int mashina_factory_decode(uint32_t slot,uint8_t *out){",
+                    "switch(slot){"]
+          lines += [f"case {i}u: memcpy(out,drum_probe_records[{j}],304u);return 0;" for j,(i,r) in enumerate(drums)]
+          lines += ["default:return 1;","}","}"]
+          Path("firmware/src/mashina_factory_records.h").write_text("\n".join(lines)+"\n")
+          print("Retained original drum factory slots:",[i+33 for i,r in drums])
+          PY
+          git diff --stat
+      - name: Remove remaining melodic synthesis callback roots and preset overlays
+        if: matrix.variant == 'deeper'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path("firmware/src")
+          p=root/"engines.c"
+          s=p.read_text()
+          anchor='#include "eng_analog.c"'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,'''/* Compile-only stubs; preserve descriptor identity for remaining UI references. */
+          static void probe_note_on(track_t *t, voice_t *v) {(void)t;(void)v;}
+          static void probe_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m) {(void)t;(void)v;(void)out;(void)n;(void)m;}
+          '''+anchor)
+          p.write_text(s)
+          for stem in ("analog","industrial","phase","lofi","formant","brass","atmos","wheel","noise","fm6"):
+              p=root/f"eng_{stem}.c"
+              s=p.read_text()
+              m=re.search(r"static const engine_t ENG_[A-Z0-9_]+ = \{.*?^\};",s,re.M|re.S)
+              assert m,stem
+              block=m.group()
+              block,n=re.subn(r"(\.note_on\s*=\s*)\w+",r"\g<1>probe_note_on",block)
+              assert n==1,stem
+              block,n=re.subn(r"(\.render\s*=\s*)\w+",r"\g<1>probe_render",block)
+              assert n==1,stem
+              block=re.sub(r"(\.(?:block|amp|done|desc|presets|npresets)\s*=\s*)[^,\n]+",r"\g<1>0",block)
+              p.write_text(s[:m.start()]+block+s[m.end():])
+          p=root/"ui.c"
+          s=p.read_text()
+          start=s.index("    /* MASHINA's imported ANALOG factory sounds")
+          end=s.index("    load_end(t);",start)
+          s=s[:start]+"    fm6_track_loaded(t);\n"+s[end:]
+          start=s.index("    if (trk_eng(t) == ENGI_INDUSTRIAL || trk_eng(t) == ENGI_BRASS || trk_eng(t) == ENGI_ATMOS) {")
+          end=s.index("    t->p[P_ED_FLT]",start)
+          s=s[:start]+s[end:]
+          p.write_text(s)
+          PY
+          git diff --stat
+      - name: Build application only using v1.0 production options
+        env:
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+          MASHINA_BLE_EXPERIMENT: "1"
+          FELUCCA_LIB96: "1"
+          FELUCCA_LIB32: "1"
+          FELUCCA_LIB32_WRITE: "1"
+          FELUCCA_PROJECT_REFS: "1"
+          FELUCCA_PROJECT_REFS_WRITE: "1"
+          FELUCCA_PROJECT_REFS_FORMAT: "1"
+          FELUCCA_CLEAN_INSTALL_LAYOUT: "1"
+          FELUCCA_PUBLIC_LAYOUT: "1"
+          FELUCCA_INITIALIZED_UPDATE: "0"
+          FELUCCA_FLASH_DIAG: "0"
+          FELUCCA_FLASH: "1"
+          FELUCCA_OTA: "1"
+          FELUCCA_NO_SEQUENCER: "1"
+        run: |
+          set -o pipefail
+          mkdir -p measurements
+          python3 - <<'PY' 2>&1 | tee measurements/build.log
+          import sys
+          sys.path.insert(0,"tools")
+          import build as b
+          b.PRODUCT="FM-1_917"
+          b.VERSION="v1.0"
+          b.generate()
+          img,syms,dis,rt=b.build_app()
+          errors,notes=b.check(img,syms,dis,rt)
+          errors+=b.mmio_check()
+          for n in notes: print("OK",n)
+          for e in errors: print("FAIL",e)
+          print("APP_FLASH_BYTES",len(img),"FREE_BYTES",b.APP_SLOT-len(img))
+          sections=b.tc("common/bin/objdump","-h",b.OUT/"felucca.elf")
+          print(sections)
+          (b.SRC/"measurements"/"sections.txt").write_text(sections)
+          (b.SRC/"measurements"/"symbols.txt").write_text(syms)
+          if errors: raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drums-size-${{ matrix.variant }}
+          path: measurements/
+          if-no-files-found: warn

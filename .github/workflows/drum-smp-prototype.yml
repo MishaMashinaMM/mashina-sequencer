@@ -1,0 +1,24 @@
+name: DRUM-SMP isolated storage prototype
+on:
+  push:
+    branches: [drum-smp-experiment]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test proposed bank mapping and interrupted writes
+        run: |
+          cc -O2 -Wall -Wextra -Werror -std=c11 tests/drum_smp_bank_test.c -o /tmp/drum-smp-bank
+          /tmp/drum-smp-bank
+          cc -O2 -Wall -Wextra -Werror -std=c11 -DSMP_EXPANDED_HOST_TEST tests/drum_smp_bank_test.c -o /tmp/drum-smp-expanded
+          /tmp/drum-smp-expanded
+          cc -O2 -Wall -Wextra -Werror -std=c11 tests/drum_smp_long_play_test.c -o /tmp/drum-smp-long
+          /tmp/drum-smp-long
+      - name: Verify packed factory recipes against the original byte-for-byte
+        run: python3 tools/pack_drums_factory.py --check
+      - name: Test sixteen-slot sample staging and exact byte budget
+        run: node tests/drums_sample_core_test.mjs
