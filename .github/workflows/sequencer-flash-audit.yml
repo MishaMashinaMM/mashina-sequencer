@@ -47,7 +47,10 @@ jobs:
           s=p.read_text().replace('#if FELUCCA_NO_SEQUENCER\nstatic uint8_t live_recall_on; /* REC long-press toggles performance recall */\n#endif','static uint8_t live_recall_on; /* compile-only probe */',1)
           p.write_text(s)
           p=Path('firmware/app.ld')
-          s=p.read_text().replace('LENGTH = 0x7CA90','LENGTH = 0x8EA90',1)
+          s=p.read_text().replace('LENGTH = 0x7CA90','LENGTH = 0x8EA90',1).replace('LENGTH = 0x7000','LENGTH = 0x8000',1)
+          p.write_text(s)
+          p=Path('firmware/src/ui_draw.c')
+          s=p.read_text().replace('static void draw_cc_macros(void);','static void draw_cc_macros(void) {} /* measurement stub only */',1)
           p.write_text(s)
           PY
       - name: Build application only using v1.1 production options
