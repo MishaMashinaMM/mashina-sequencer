@@ -133,7 +133,7 @@ static inline int sqst_append(sqst_t *s,uint32_t k,uint32_t key,uint32_t gen,
                               const uint8_t *data,uint32_t len,const sqst_record_t *copy){
     uint32_t off=k*SQST_SECTOR+s->sector[k].end,span=sqst_span(len);
     uint8_t h[SQST_HEADER],check[SQST_HEADER],buf[64],mark=SQST_COMMIT;
-    if(!s->sector[k].open||span>SQST_SECTOR-s->sector[k].end)return SQST_FULL;
+    if(!s->sector[k].open||span>(uint32_t)SQST_SECTOR-s->sector[k].end)return SQST_FULL;
     if(copy){
         if(sqst_read(s,copy->off,h,sizeof h))return SQST_IO;
     }else{
@@ -209,7 +209,7 @@ static inline int sqst_put(sqst_t *s,uint32_t key,const uint8_t *data,uint32_t l
     for(uint32_t k=0;k<SQST_SECTORS;k++){
         if(!s->sector[k].open)continue;
         if(!s->sector[k].end){blank=k;nblank++;continue;}
-        if(need<=SQST_SECTOR-s->sector[k].end){target=k;break;}
+        if(need<=(uint32_t)SQST_SECTOR-s->sector[k].end){target=k;break;}
     }
     if(target==SQST_SECTORS){
         if(nblank>SQST_RESERVE||(!len&&nblank>1u))target=blank;

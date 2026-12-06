@@ -34,7 +34,7 @@ static void basic(void){
     assert(!sqst_put(&s,1,old,sizeof old));expect(1,old,sizeof old);
     assert(sqst_get(&s,1,0,0,0)==SQST_SMALL);
     memcpy(snapshot,flash,sizeof flash);
-    for(int cut=0;cut<=SQST_HEADER+(int)sizeof newer+1;cut++){
+    for(int cut=0;cut<=(int)SQST_HEADER+(int)sizeof newer+1;cut++){
         memcpy(flash,snapshot,sizeof flash);mount();budget=cut;
         int rc=sqst_put(&s,1,newer,sizeof newer);mount();
         if(!rc)expect(1,newer,sizeof newer);else expect(1,old,sizeof old);
