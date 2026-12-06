@@ -56,7 +56,7 @@ static void gc_faults(void){
         assert(!sqst_put(&s,100+k,b,sizeof b));
     }
     memcpy(snapshot,flash,sizeof flash);
-    uint32_t copybytes=SQST_HEADER+sizeof b+1u;
+    int32_t copybytes=(int32_t)(SQST_HEADER+sizeof b+1u);
     int32_t limit=(int32_t)(copybytes+SQST_SECTOR+SQST_HEADER+sizeof c+1u);
     /* Every mutation cut for small geometry; sampled across the full
      * production sector plus all transaction boundaries. */
