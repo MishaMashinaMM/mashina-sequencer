@@ -17,17 +17,17 @@ A 98-byte pattern payload occupies 116 bytes including the record envelope
 and alignment. A 505-pattern example uses at least 58,580 bytes, plus sector
 tail fragmentation. The earlier 8,107-song-entry estimate excluded this
 envelope; the final capacity must be measured with actual song manifests,
-chunks, and reclaim behaviour. Song chunk transactions and stable object
-directory semantics are not implemented here.
+chunks, and reclaim behaviour. The separate object layer now implements stable 16-bit pattern, song and LIVE IDs, four-byte song rows, and copy-on-write chunked songs (256 entries per chunk). A manifest publishes the active chunk bank only after every chunk commits. Orphan cleanup is explicit, and referenced pattern deletion is blocked. The compact runtime directory and playback caches are still pending.
 
 Native tests run with small exhaustive byte-level fault injection and with
 production geometry (sampled cuts, boundary cuts, and capacity check).
 The store is intentionally not linked into the audio runtime yet. Foreground
-catalog access, active/next pattern caching, atomic song manifest publication,
-safe HAL integration, installer initialization and target timing remain
+catalog access, active/next pattern caching, safe HAL integration, installer initialization and target timing remain
 separate integration work. In particular, GC scans are not suitable for an
 audio callback and NOR erase/program may stall XIP; no write while playing.
 
 Limitations: the model covers interrupted NOR writes and sector erases, not
 arbitrary post-commit bit rot. CRC-invalid tails are quarantined from further
 append. No multi-record transaction is promised by this single-record API.
+
+Tombstones may use reserved sectors down to one erased sector so deletion can begin even at normal allocation capacity. Multi-chunk song replacement temporarily needs room for both versions; a failed replacement never changes the published manifest. Tombstones are retained conservatively; efficient orphan/tombstone reclamation and near-full replacement behavior require further tests before enabling device writes.

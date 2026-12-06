@@ -84,6 +84,7 @@ jobs:
           cc -O2 -Wall -Wextra -Werror tests/sequencer_pattern_codec_test.c -o /tmp/sq-codec && /tmp/sq-codec
           cc -O2 -Wall -Wextra -Werror -DSQST_SECTOR=128 -DSQST_SECTORS=6 -DSQST_RESERVE=2 tests/sequencer_store_test.c -o /tmp/sq-store-small && /tmp/sq-store-small
           cc -O2 -Wall -Wextra -Werror tests/sequencer_store_test.c -o /tmp/sq-store && /tmp/sq-store
+          cc -O2 -Wall -Wextra -Werror tests/sequencer_objects_test.c -o /tmp/sq-objects && /tmp/sq-objects
           cc -O2 -DSMP_EXPANDED_HOST_TEST=1 tests/drum_smp_bank_test.c -o /tmp/smp-bank && /tmp/smp-bank
           cc -O2 tests/drum_smp_long_play_test.c -o /tmp/smp-play && /tmp/smp-play
   emulator:

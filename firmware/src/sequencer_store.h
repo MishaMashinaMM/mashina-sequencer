@@ -212,7 +212,7 @@ static inline int sqst_put(sqst_t *s,uint32_t key,const uint8_t *data,uint32_t l
         if(need<=SQST_SECTOR-s->sector[k].end){target=k;break;}
     }
     if(target==SQST_SECTORS){
-        if(nblank>SQST_RESERVE)target=blank;
+        if(nblank>SQST_RESERVE||(!len&&nblank>1u))target=blank;
         else {int rc=sqst_reclaim(s,need,&target);if(rc)return rc;}
     }
     int rc=sqst_append(s,target,key,s->generation+1u,data,len,0);
