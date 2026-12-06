@@ -19,7 +19,7 @@ static int ud_write_allowed(uint32_t off,uint32_t n)
     if(udl_io==4)return ud_layout_ready&&ud_smp_write_allowed(off,n);
     if(udl_io==3)return ud_layout_ready&&ud_range(off,n,0xCC000u,0xD0000u);
     if(udl_io){
-        if(ud_range(off,n,UD_KIT_BASE,UD_KIT_END)||ud_range(off,n,0xD8000u,0xDA000u)||ud_range(off,n,0xD0000u,0xD6000u))return 1;
+        if(ud_range(off,n,UD_KIT_BASE,UD_KIT_END))return 1;
         return udl_io==2&&(ud_range(off,n,0xCC000u,0xD0000u)||ud_range(off,n,0xD6000u,0xD8000u)||
             ud_range(off,n,0xDA000u,0xDC000u)||ud_range(off,n,0xFC000u,0xFE000u));
     }

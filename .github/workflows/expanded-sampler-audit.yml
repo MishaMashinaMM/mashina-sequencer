@@ -22,11 +22,8 @@ jobs:
         run: |
           test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
           sh tools/fetch_ble_experiment.sh
-      - name: Validate map and native sampler transactions
-        run: |
-          python3 tests/expanded_sampler_map_test.py
-          cc -O2 -DSMP_EXPANDED_HOST_TEST=1 tests/drum_smp_bank_test.c -o /tmp/smp-bank && /tmp/smp-bank
-          cc -O2 tests/drum_smp_long_play_test.c -o /tmp/smp-play && /tmp/smp-play
+      - name: Validate flash map
+        run: python3 tests/expanded_sampler_map_test.py
       - name: Build application only using v1.1 production options
         env:
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
@@ -74,6 +71,16 @@ jobs:
           name: sampler-only-measurements
           path: measurements/
           if-no-files-found: warn
+  native-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate map and native sampler transactions
+        run: |
+          python3 tests/expanded_sampler_map_test.py
+          cc -O2 -DSMP_EXPANDED_HOST_TEST=1 tests/drum_smp_bank_test.c -o /tmp/smp-bank && /tmp/smp-bank
+          cc -O2 tests/drum_smp_long_play_test.c -o /tmp/smp-play && /tmp/smp-play
   emulator:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

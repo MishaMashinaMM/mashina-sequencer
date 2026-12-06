@@ -20,8 +20,8 @@ export const refs=d=>d[0]?Array.from(d.slice(1,5)).filter(x=>x!==255):[];
 export const references=(snap,id)=>snap.projects.flatMap((p,i)=>refs(p).includes(id)?[i]:[]);
 export const currentRefs=d=>Array.from({length:1},(_,i)=>d[i*1196+1190]).filter(Boolean).map(x=>x-1);
 export function record(k,d,validate){
- invariant(d instanceof Uint8Array&&d.length===SIZE[k],'Wrong DRUMS record size');
- invariant(validate(k,d),'Invalid DRUMS record');
+ invariant(d instanceof Uint8Array&&d.length===SIZE[k],'Wrong SEQUENCER record size');
+ invariant(validate(k,d),'Invalid SEQUENCER record');
  return d;
 }
 export function envelope(k,d){return {crc32:crc32(d).toString(16).padStart(8,'0'),hex:Array.from(d,x=>x.toString(16).padStart(2,'0')).join('')};}

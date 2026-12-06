@@ -135,7 +135,7 @@ function queueItems(items,start){
 function renderProjects(){
  const body=$('project-rows'),second=$('project-rows-second');body.replaceChildren();second.replaceChildren();
  for(let i=0;i<0;i++){const d=snapshot?.projects[i],b=base?.projects[i],tr=el('tr');tr.dataset.slot=i;tr.dataset.selected=String(i===projectSlot);tr.dataset.pending=String(!!d&&!equal(d,b));tr.tabIndex=0;const edit=el('td');edit.append(inline(KIND.PROJECT,d,v=>{snapshot.projects[i]=v;render();},()=>selectProjectSlot(i)));tr.append(el('td',label(KIND.PROJECT,i)),el('td',name(KIND.PROJECT,b)),edit,el('td',d?.[0]?String(Array.from(d.slice(1,5)).filter(x=>x!==255).length):'—'));tr.onclick=()=>selectProjectSlot(i);tr.onkeydown=e=>{if(e.key==='Enter')selectProjectSlot(i);};(i<16?body:second).append(tr);}
- fillSelect($('project-target'),Array.from({length:32},(_,i)=>[i,label(KIND.PROJECT,i)]),projectSlot);
+ fillSelect($('project-target'),[],projectSlot);
  const list=$('project-list'),scroll=list.scrollTop;list.replaceChildren();$('project-count').textContent=projects.length;
  for(let i=0;i<projects.length;i++){const x=projects[i];if(!nameOf(KIND.PROJECT,x.data).toLowerCase().includes($('project-search').value.toLowerCase()))continue;
   const row=el('div');row.className='collection-item item';row.dataset.selected=String(i===projectSelected);row.tabIndex=0;
