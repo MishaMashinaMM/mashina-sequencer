@@ -133,7 +133,7 @@ static int sq_panel_input(uint32_t pressed){
     sq_pat_t *p=&sq_pat[sq_p];sq_song_t *s=&sq_song[sq_s];
     int32_t a=panel_enc(EN_ALGO),b=panel_enc(EN_SELECT);
     if(ud_ui_page==UDUI_SEQ){sq_pad=clamp((int32_t)sq_pad+a,0,15);sq_step=clamp((int32_t)sq_step+b,0,15);}
-    if(ud_ui_page==UDUI_LFO){sq_page=clamp((int32_t)sq_page+b,0,3);if(!sq_page)sq_row=clamp((int32_t)sq_row+a,0,s->n);if(b)sq_action=0;}
+    if(ud_ui_page==UDUI_LFO){sq_page=clamp((int32_t)sq_page+b,0,3);if(!sq_page&&!(sq_running&&sq_run_mode==1&&sq_run_song==sq_s))sq_row=clamp((int32_t)sq_row+a,0,s->n);if(b)sq_action=0;}
     if(a||b)ud_ui_dirty=1;
     for(uint32_t k=0;k<4;k++){
         int32_t range=127;
@@ -224,7 +224,18 @@ static int sq_live_draw(void){
 }
 static int sq_panel_draw(void){
     if(sq_live_draw())return 1;
-    if(!sq_is_page())return 0;static uint32_t last_draw_step=~0u;uint32_t now=(sq_running?(1u<<16):0u)|(sq_play_pattern<<8)|sq_play_step;if(now!=last_draw_step){last_draw_step=now;ud_ui_dirty=1;}if(!ud_ui_dirty&&!ui.force)return 1;
+    if(!sq_is_page())return 0;
+    /* Snapshot transport fields together; never move the edit cursor in
+     * response to audio playback. Repeated pattern IDs can be distinct rows. */
+    uint32_t irq=irq_save();
+    uint32_t following=sq_running&&sq_run_mode==1&&sq_run_song==sq_s&&ud_ui_page==UDUI_LFO&&sq_page==0;
+    uint32_t playing_row=following?sq_play_row:255u;
+    uint32_t playing_bpm=sq_running?sq_play_bpm:sq_song[sq_s].bpm;
+    uint32_t now=(sq_running?(1u<<16):0u)|(sq_play_pattern<<8)|sq_play_step;
+    irq_restore(irq);
+    static uint32_t last_draw_step=~0u,last_draw_row=~0u,last_draw_bpm=~0u,last_follow=~0u;
+    if(now!=last_draw_step||playing_row!=last_draw_row||playing_bpm!=last_draw_bpm||following!=last_follow){last_draw_step=now;last_draw_row=playing_row;last_draw_bpm=playing_bpm;last_follow=following;ud_ui_dirty=1;}
+    if(!ud_ui_dirty&&!ui.force)return 1;
     sq_init();ud_ui_dirty=ui.force=0;ud_ui_edit_signature=~0u;ud_glo_drawn=255;
     lcd_fill(0,0,240,240,T_BG);ui.force=1;sq_pat_t *p=&sq_pat[sq_p];sq_song_t *s=&sq_song[sq_s];char b[40],v[24];
     /* The section, page and selected object belong to the permanent
@@ -232,12 +243,12 @@ static int sq_panel_draw(void){
     const char *section=ud_ui_page==UDUI_SEQ?"SEQ":ud_ui_page==UDUI_EDIT?"EDIT":ud_ui_page==UDUI_REC?"REC":"LFO";
     const char *group=ud_ui_page==UDUI_REC?"SETTINGS":ud_ui_page!=UDUI_LFO?"PATTERN":sq_page==0?"ARRANGE":sq_page==1?"SETTINGS":sq_page==2?"TOOLS":"PERFORMANCE";
     cv_begin(240,27,T_BG);
-    fmt_int(b,sq_running?sq_play_bpm:s->bpm);str_cpy(b+str_len(b)," BPM",5);cv_text_r(237,1,&AF_S,b,T_TEXT,T_BG);
-    if(sq_running)cv_text(3,1,&AF_S,sq_run_mode?"SONG PLAY":"PAT PLAY",T_VALUE);
+    fmt_int(b,playing_bpm);str_cpy(b+str_len(b)," BPM",5);cv_text_r(237,1,&AF_S,b,T_TEXT,T_BG);
+    if(sq_running)cv_text(3,1,&AF_S,following&&playing_row==255?"COUNT-IN":sq_run_mode==1?"SONG PLAY":"PAT PLAY",T_VALUE);
     else if(ud_ui_page==UDUI_REC)cv_text(3,1,&AF_S,sq_rec_armed?"REC ARMED":"REC SETTINGS",T_VALUE);
     else if(ud_ui_page==UDUI_SEQ||ud_ui_page==UDUI_EDIT){fmt_int(b,p->len);str_cpy(b+str_len(b)," STEPS",7);cv_text(3,1,&AF_S,b,T_TEXT);}
     else{fmt_int(b,s->n);str_cpy(b+str_len(b)," ENTRIES",9);cv_text(3,1,&AF_S,b,T_TEXT);}
-    const char *hint=sq_notice[0]?sq_notice:ud_ui_page==UDUI_SEQ?"PRESET: PAT / ALGO: PAD / SEL: STEP":ud_ui_page==UDUI_LFO?sq_page==0?"SEL: PAGE / ALGO: ROW / OCT+ ADD":"SELECT: PAGE / PRESET: SONG":"RAM PREVIEW / OCT+: CONFIRM";
+    const char *hint=following?"PLAY: STOP / SELECT: PAGE":sq_notice[0]?sq_notice:ud_ui_page==UDUI_SEQ?"PRESET: PAT / ALGO: PAD / SEL: STEP":ud_ui_page==UDUI_LFO?sq_page==0?"SEL: PAGE / ALGO: ROW / OCT+ ADD":"SELECT: PAGE / PRESET: SONG":"RAM PREVIEW / OCT+: CONFIRM";
     cv_text_fit(3,ud_ui_page==UDUI_REC?13:18,&AF_X,hint,T_MID,T_BG,234);
     cv_blit(0,0);
     if(ud_ui_page==UDUI_SEQ){
@@ -258,24 +269,26 @@ static int sq_panel_draw(void){
     else if(sq_page==0){
         /* Same 10px single-line cards as SEQ; ten 16px list rows.
          * Draw in two bands to stay within the shared LCD canvas. */
-        uint32_t first=sq_row>=10?sq_row-9:0;
+        uint32_t focus=following?(playing_row<s->n?playing_row:0):sq_row;
+        uint32_t first=focus>=10?focus-9:0;
         cv_begin(240,12,T_BG);cv_text(4,0,&AF_X,"POS   PATTERN",T_MID);cv_text(170,0,&AF_X,"REP   BPM",T_MID);cv_blit(0,29);
         for(uint32_t band=0;band<2;band++){
             cv_begin(240,80,T_BG);
             for(uint32_t k=0;k<5;k++){
                 uint32_t j=first+band*5+k;if(j>s->n)break;uint32_t y=k*16;
-                uint16_t bg=j==sq_row?T_VALUE:j&1?RGB(23,23,23):RGB(36,36,36),ink=j==sq_row?T_INK:T_TEXT;
+                uint32_t selected=following?j==playing_row:j==sq_row;
+                uint16_t bg=selected?T_VALUE:j&1?RGB(23,23,23):RGB(36,36,36),ink=selected?T_INK:T_TEXT;
                 cv_rect(0,y,240,15,bg);fmt_int(b,j+1);cv_text(3,y+CAP_IN(S,15),&AF_S,b,ink);
                 if(j==s->n){cv_text(35,y+CAP_IN(S,15),&AF_S,"+ ADD PATTERN",ink);continue;}
                 sq_row_t *r=&s->row[j];sq_live_label(b,r->pat+1);cv_text_fit(35,y+CAP_IN(S,15),&AF_S,b,ink,bg,130);
                 fmt_int(b,r->rep);cv_text(172,y+CAP_IN(S,15),&AF_S,b,ink);fmt_int(b,r->bpm);cv_text(209,y+CAP_IN(S,15),&AF_S,r->bpm?b:"DEF",ink);
             }cv_blit(0,41+band*80);
         }
-        sq_row_t *r=sq_row<s->n?&s->row[sq_row]:0;
-        fmt_int(b,r?r->pat+1:sq_p+1);sq_inline(0,"PATTERN",b,201);
+        sq_row_t *r=following?(playing_row<s->n?&s->row[playing_row]:0):(sq_row<s->n?&s->row[sq_row]:0);
+        if(following&&!r)str_cpy(b,"--",3);else fmt_int(b,r?r->pat+1:sq_p+1);sq_inline(0,"PATTERN",b,201);
         fmt_int(b,r?r->rep:1);sq_inline(1,"REPEAT",b,201);
         if(r&&r->bpm)fmt_int(b,r->bpm);else str_cpy(b,"DEFAULT",8);sq_inline(2,"BPM",b,201);
-        fmt_int(b,sq_row+1);sq_inline(3,"MOVE",b,201);
+        if(following&&!r)str_cpy(b,"--",3);else fmt_int(b,(following?playing_row:sq_row)+1);sq_inline(3,"MOVE",b,201);
     }else if(sq_page==1){sq_value(0,"DEFAULT BPM",s->bpm,45,78);fmt_int(b,s->kit);if(ud_ui_kit_used[s->kit-1]){str_cpy(b+str_len(b)," ",2);str_cpy(b+str_len(b),ud_ui_kit_names[s->kit-1],17);}sq_card(1,"USER KIT",b,45,78);fmt_int(b,s->repeat);sq_card(2,"SONG REPEAT",s->repeat==128?"LOOP":b,45,78);sq_pct(3,"SONG LEVEL",s->level,45,78);}
     else if(sq_page==2){sq_card(0,"DUPLICATE",sq_action==1?"SELECTED":"COPY SONG",45,78);sq_card(1,"CLEAR",sq_action==2?"SELECTED":"ARRANGEMENT",45,78);sq_card(2,"DELETE",sq_action==3?"SELECTED":"SONG",45,78);}
     else {sq_value(0,"TRANSPOSE",s->trn,45,78);sq_value(1,"COUNT-IN REPS",s->count,45,78);if(s->countpat)sq_live_label(v,s->countpat);else str_cpy(v,"OFF",4);sq_card(2,"COUNT-IN PATTERN",v,45,78);sq_pct(3,"RANDOM",s->random,45,78);}

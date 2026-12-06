@@ -114,3 +114,18 @@ assert.equal(pixel(230,41+9*16+1),seqFooter,'tenth arrangement row visible and s
 console.log('PASS: live repetition counter and ten-row arrangement');
 console.log('PASS: four ENV pages, GLO macro return, merged SAVE, step cursor reset, live physical/MIDI launch and boundary stop');
 console.log('PASS: physical panel navigation, velocity wrap and global DJ filter');
+
+// Playback follow: actual source entry (including random choices), not
+// logical position or pattern ID. Count-in must not highlight any row.
+function rowColor(row){return pixel(230,41+row*16+1);}
+function highlighted(){return Array.from({length:10},(_,j)=>j).filter(j=>rowColor(j)===seqFooter);}
+function advanceRow(){const old=e.web_sq_test_state(6),pat=e.web_sq_test_play_row();for(let j=0;j<300;j++){e.web_render(256);if(!e.web_sq_test_state(0)||e.web_sq_test_state(6)!==old||e.web_sq_test_play_row()!==pat)return;}throw Error('row did not advance');}
+e.web_sq_test_follow_setup(0,1);tap(10);assert.equal(e.web_sq_test_state(0),1);settle();assert.equal(e.web_sq_test_play_row(),255);assert.deepEqual(highlighted(),[]);
+advanceRow();settle();assert.equal(e.web_sq_test_play_row(),0);assert.deepEqual(highlighted(),[0]);
+for(let j=1;j<12;j++){advanceRow();settle();assert.equal(e.web_sq_test_play_row(),j);assert.deepEqual(highlighted(),[Math.min(j,9)]);}
+shot('16-song-follow-scroll');advanceRow();settle();assert.equal(e.web_sq_test_state(0),0);assert.deepEqual(highlighted(),[2]);
+e.web_sq_test_follow_setup(100,0);tap(10);settle();assert.equal(e.web_sq_test_play_row(),0);
+let randomized=false;
+for(let j=1;j<8;j++){advanceRow();settle();const row=e.web_sq_test_play_row();assert.deepEqual(highlighted(),[Math.min(row,9)]);assert.equal(e.web_sq_test_state(3),row===1?0:row%2);if(row!==e.web_sq_test_state(6))randomized=true;}
+assert.ok(randomized,'random source row differs from logical row');tap(10);settle();assert.deepEqual(highlighted(),[2]);
+console.log('PASS: song playback follows actual arrangement rows, count-in, duplicate patterns, auto-scroll, random choices and edit cursor restoration');

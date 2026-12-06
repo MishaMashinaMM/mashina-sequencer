@@ -17,3 +17,6 @@ Removed the duplicate selected-pattern name under the SEL 1/3 title, retaining e
 
 ## Starter collection
 Sixteen original synthesized one-shots, generated deterministically by tools/gen_sequencer_starter.py. The factory collection is in the first 34 physical sample sectors (0x71000–0x92FFF), inside the existing loader write range; no additional app audio arrays. The rest of the 96-sector bank remains usable. Every install replaces the sample directory and starter audio; backup and restore user samples with Web Library. Fresh layout 12 seeds one normal editable USER 001 STARTER KIT with sample slots 1–16 on layer A, layer B off and shared hi-hat choke. Slots 2–8 are empty. This is not a hardware-tested installer release.
+
+## Song playback follow
+LFO 1/4 highlights the actual playing arrangement entry in cyan and scrolls it into view. Randomized playback highlights the source entry chosen by the scheduler, even when duplicate patterns occur. During count-in no arrangement row is highlighted; COUNT-IN is shown instead. The edit cursor is preserved and returns on stop. No storage or timing changes.
