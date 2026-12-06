@@ -15,7 +15,7 @@ static uint32_t old_split(const ud_machine_t *d,uint32_t fx_cost)
     for(uint32_t k=0;k<UD_VOICES+UD_FADE_VOICES;++k){
         const ud_voice_t *v=k<UD_VOICES?&d->voice[k]:&d->tail[k-UD_VOICES];
         weights[k]=(!v->active||(!v->started&&(v->wait||ud_is_classic(v->cfg.model))))?0:
-            (ud_is_classic(v->cfg.model)?5u:v->cfg.model==ENGI_DRUMAC?4u:v->cfg.model==ENGI_DRUMIND?3u:2u)
+            (ud_is_classic(v->cfg.model)?5u:v->cfg.model==ENGI_DRUMIND?3u:2u)
             +(v->cfg.fx[3]!=0||(d->multi&&d->tracks[v->track].fx[0]!=0));
     }
     for(uint32_t w=6;w;--w)for(uint32_t k=0;k<UD_VOICES+UD_FADE_VOICES;++k)if(weights[k]==w){
@@ -64,8 +64,9 @@ int main(void){
     uint32_t lc=0,hc=0;for(uint32_t i=0;i<32;++i){lc+=(low>>i)&1u;hc+=(high>>i)&1u;}
     if(!lc||hc>=lc||!c0)return 108;
     puts("PASS measured FX reserve reduces assigned core-1 voice work");
-    const uint8_t models[]={ENGI_DRUM,ENGI_DRUMLAB,ENGI_DRUMAC,ENGI_DRUMIND};
+    const uint8_t models[]={ENGI_DRUM,ENGI_DRUMLAB,ENGI_DRUMIND};
     int32_t l[CTL],r[CTL];int bad=0;
+    ud_init(&d);bad+=check(ud_set(&d,0,0,2,19)!=0,"retired engine cannot be selected");
     /* Every legacy alias keeps its original wire bytes and customized
      * patch, but displays and renders its canonical sound. Compare the
      * two actual rendered voices with identical seeds and modulation. */
@@ -95,21 +96,20 @@ int main(void){
     puts("PASS four legacy DRUM-X aliases: hidden selectors, unchanged UDK2/UDK7 bytes, customized patch and bit-exact audio");
     /* Exercise the actual shared renderer with a quiet envelope above the
      * retirement threshold. The previous implementation froze here. */
-    for(uint32_t model=2;model<4;++model)for(uint32_t kind=0;kind<12;++kind){
+    for(uint32_t model=2;model<3;++model)for(uint32_t kind=0;kind<12;++kind){
         ud_init(&d);
         ud_layer_init(&d.kit.pad[0].layer[0],models[model],kind);
         if(ud_hit(&d,36,110)!=1)return 105;
         ud_voice_t *v=&d.voice[0];
-        if(model==2)v->state.legacy.ac.voice.body=v->state.legacy.ac.voice.transient=200;
-        else v->state.legacy.ind.amp=v->state.legacy.ind.hit=200;
+        v->state.legacy.ind.amp=v->state.legacy.ind.hit=200;
         for(uint32_t i=0;i<2000&&ud_awake(&d);++i)ud_render(&d,l,r);
         if(ud_awake(&d)){fprintf(stderr,"FAIL quiet voice stuck model=%u kind=%u\n",models[model],kind);return 106;}
         if(ud_busy(&d))return 107;
     }
-    puts("PASS all 24 AC/IND quiet envelopes retire; storage silence gate opens");
+    puts("PASS all 12 IND quiet envelopes retire; storage silence gate opens");
     /* Default and shortened decays must also finish naturally, not just
      * manually seeded tail states. Check the complete real hit lifecycle. */
-    for(uint32_t model=2;model<4;++model)for(uint32_t kind=0;kind<12;++kind){
+    for(uint32_t model=2;model<3;++model)for(uint32_t kind=0;kind<12;++kind){
         ud_init(&d);
         ud_layer_t *layer=&d.kit.pad[0].layer[0];
         ud_layer_init(layer,models[model],kind);
@@ -118,8 +118,8 @@ int main(void){
         for(uint32_t i=0;i<FS*30u/CTL&&ud_awake(&d);++i)ud_render(&d,l,r);
         if(ud_awake(&d)){fprintf(stderr,"FAIL shortened hit stuck model=%u kind=%u\n",models[model],kind);return 109;}
     }
-    puts("PASS all 24 AC/IND shortened hits retire naturally");
-    for(uint32_t a=0;a<4;++a)for(uint32_t b=0;b<4;++b){
+    puts("PASS all 12 IND shortened hits retire naturally");
+    for(uint32_t a=0;a<3;++a)for(uint32_t b=0;b<3;++b){
         ud_init(&d);
         ud_pad_t *p=&d.kit.pad[0];
         ud_layer_init(&p->layer[0],models[a],0);
@@ -186,7 +186,7 @@ int main(void){
     int32_t ll[CTL],rr[CTL],cc[CTL],dd[CTL],rv[CTL],l1[CTL],r1[CTL],c1[CTL],d1[CTL],r2[CTL];
     ud_init(&d);
     for(uint32_t p=0;p<6;++p)for(uint32_t j=0;j<2;++j){
-        ud_layer_init(&d.kit.pad[p].layer[j],models[(p+j)%4],p);
+        ud_layer_init(&d.kit.pad[p].layer[j],models[(p+j)%3],p);
         for(uint32_t f=12;f<=15;++f)ud_set(&d,p,j,f,(p*17+j*33+f)%101);
         ud_set(&d,p,j,7,j?3:0);ud_set(&d,p,j,5,(int32_t)p*20-50);
     }
@@ -224,8 +224,8 @@ int main(void){
     for(uint32_t i=0;i<16u;++i){ud_set(&d,i,0,2,ENGI_DRUM);ud_set(&d,i,0,3,DV_KICK);ud_hit(&d,36+i,100);}
     bad+=check(ud_busy(&d)==16u&&ud_work(&d)==48u,"weighted cheap kicks: 16 voices in 12 reference units");
     ud_init(&d);ud_weighted_budget(&d,12,UD_VOICES,0);
-    for(uint32_t i=0;i<16u;++i){ud_set(&d,i,0,2,ENGI_DRUMAC);ud_set(&d,i,0,3,AC_CRASH);ud_hit(&d,36+i,100);}
-    bad+=check(ud_busy(&d)==8u&&ud_work(&d)==48u,"weighted expensive crashes: 8 voices in same budget");
+    for(uint32_t i=0;i<16u;++i){ud_set(&d,i,0,2,ENGI_DRUMIND);ud_set(&d,i,0,3,IND_METAL);ud_hit(&d,36+i,100);}
+    bad+=check(ud_busy(&d)==9u&&ud_work(&d)==45u,"weighted industrial hits: 9 voices in same budget");
     ud_weighted_budget(&d,6,UD_VOICES,1);
     bad+=check(ud_busy(&d)==4u&&ud_work(&d)<=24u,"weighted reduction removes real work");
     ud_init(&d);ud_weighted_budget(&d,28,8,0);

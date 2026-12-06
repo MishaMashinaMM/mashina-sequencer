@@ -31,7 +31,7 @@ assert.equal(e.web_ud_library_user_slots(),16);
 assert.equal(e.web_ud_library_entry_size(),1184);
 const before=nor(e).slice();
 for(let i=0;i<16;i++)assert.equal(e.web_ud_library_read(i),EMPTY);
-const factoryNames=["X ORIGINAL","LAB ORIGINAL","AC ORIGINAL","IND ORIGINAL","808 ORIGINAL","909 ORIGINAL","X DELUXE","LAB DELUXE","AC DELUXE","IND DELUXE","808 DELUXE","909 DELUXE","ORGANIC","MACHINE","ANALOG","METALLIC","MINIMAL","COLOSSAL","TECHNO","HIP HOP","POST PUNK","INDUSTRIAL","ELECTRO","ROCK","VELOCITY","ALTERNATE","MOTION","HUMAN","TUNED","AMBIENT","GLITCH","MASHINA"];
+const factoryNames=["X ORIGINAL","LAB ORIGINAL","LAB ORGANIC","IND ORIGINAL","808 ORIGINAL","909 ORIGINAL","X DELUXE","LAB DELUXE","LAB ORGANIC 2","IND DELUXE","808 DELUXE","909 DELUXE","ORGANIC","MACHINE","ANALOG","METALLIC","MINIMAL","COLOSSAL","TECHNO","HIP HOP","POST PUNK","INDUSTRIAL","ELECTRO","ROCK","VELOCITY","ALTERNATE","MOTION","HUMAN","TUNED","AMBIENT","GLITCH","MASHINA"];
 const hasClassic=e.web_ud_classic_enabled();
 for(let i=0;i<16;i++){
  assert.equal(e.web_ud_library_read(i+16),hasClassic?OK:EMPTY);
@@ -44,15 +44,15 @@ for(let i=0;i<16;i++){
   assert.equal(e.web_ud_device_get(p,0,0),36+p);
   assert.equal(e.web_ud_device_get(p,0,11),1);
   a+=e.web_ud_device_get(p,0,1);b+=e.web_ud_device_get(p,1,1);
-  models.add(e.web_ud_device_get(p,0,2));kinds.add(e.web_ud_device_get(p,0,3));
+  assert.notEqual(e.web_ud_device_get(p,0,2),19);assert.notEqual(e.web_ud_device_get(p,1,2),19);models.add(e.web_ud_device_get(p,0,2));kinds.add(e.web_ud_device_get(p,0,3));
   if(i===24){assert.equal(e.web_ud_device_get(p,0,10),79);assert.equal(e.web_ud_device_get(p,1,9),80);}
   if(i===25){assert.equal(e.web_ud_device_get(p,0,60),0);assert.equal(e.web_ud_device_get(p,0,61),0);}
   if(i===26)assert.ok(e.web_ud_device_get(p,0,52)>0);
   if(i===27)assert.equal(e.web_ud_device_get(p,0,56),1);
  }
  assert.equal(a,16);assert.equal(b,i<6?0:i<12?5:i<18?0:i<26?16:i===31?7:0);
- if(i<6){assert.equal(models.size,1);assert.equal(kinds.size,[8,10,12,12,16,16][i]);}
- if(i>=12&&i<18)assert.equal(models.size,6);
+ if(i<6){assert.equal(models.size,1);assert.equal(kinds.size,[8,10,8,12,16,16][i]);}
+ if(i>=12&&i<18)assert.equal(models.size,5);
  e.web_ud_device_kit_save();
  assert.deepEqual(new Uint8Array(e.memory.buffer,e.web_ud_kit_buffer(),e.web_ud_kit_size()),record.slice(20));
  // Isolate each enabled layer through the actual synthesis path, with

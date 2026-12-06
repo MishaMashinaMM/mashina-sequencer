@@ -31,3 +31,7 @@ UDK7 adds HUMANIZE and ALTERNATE in the same portable kit size and flash geometr
 Project sections now support one to four assigned kits without changing record sizes or bank layout. Reference byte 255 denotes an omitted track; on recall it is silent and unassigned. Existing four-track records remain valid. Assigned edited kits still require explicit kit saving. Zero-reference sections are rejected.
 
 Compatibility version 7: 16 USER / 16 LIBRARY slots, 11 redundant kit banks from A0000 through B5FFF. The released B6000–CBFFF region is preserved by clean initialization. Existing 32+32 device backups must be exported before flashing; the geometry is incompatible and old project slot references cannot be automatically reused. All 32 project sections and current-performance record sizes/addresses remain unchanged. Sample-bank physical writes remain disabled; do not publish an installer until browser and storage validation are complete.
+
+## MASHINA SEQUENCER fork: compatibility version 8
+
+DRUM-AC is retired. Existing numeric engine IDs and kit record sizes are preserved; records using retired model 19 (UDK7 index 2) and its macro target are rejected. Fresh initialization is restricted to the existing owned kit/project/current/settings sectors; DRUM-SMP and its 56-sector bank retain the original physical layout. Back up the DRUMS kits, projects and sample collection before installing a future SEQUENCER build.

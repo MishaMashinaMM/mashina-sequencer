@@ -16,22 +16,23 @@ const command=(t,cc,source=1,release=true)=>{
 };
 // Use actual factory engines to discover model IDs, avoiding stale magic values.
 const models=[];
-for(let i=0;i<6;i++){assert.equal(e.web_ud_library_recall(16+i),0);models.push(get(0,0,0,2));}
+for(const i of [0,1,3,4,5]){assert.equal(e.web_ud_library_recall(16+i),0);models.push(get(0,0,0,2));}
+assert.deepEqual(models,[10,15,20,21,22]);
 models.push(23);
 for(let t=0;t<4;t++)for(let p=0;p<16;p++)for(let j=0;j<2;j++){
- set(t,p,j,2,models[(p+j)%7]);set(t,p,j,3,0);
+ set(t,p,j,2,models[(p+j)%6]);set(t,p,j,3,0);
  set(t,p,j,11,p===15?0:1);set(t,p,j,1,j===1&&p===14?0:1);
  // put eligible bytes at center, protecting pitch, selectors and other fields
- let m=models.indexOf(get(t,p,j,2)),n=m===0?7:m===1?10:m===6?0:8;
+ let m=models.indexOf(get(t,p,j,2)),n=m===0?7:m===1?10:m===5?0:8;
  for(let f=16;f<16+n;f++)set(t,p,j,f,64);
  set(t,p,j,5,j?25:-25);set(t,p,j,6,3);set(t,p,j,12,17);
 }
 const base=all();
-const eligible=(m)=>m===0?[16,18,19,20,21]:m===1?[18,19,20,21,23,24,25]:m===2?[17,18,19,20,21,22,23]:m===3?[17,18,19,20,21,22,23]:m===4||m===5?[17,18,19,20,21,23]:[];
+const eligible=(m)=>m===0?[16,18,19,20,21]:m===1?[18,19,20,21,23,24,25]:m===2?[17,18,19,20,21,22,23]:m===3||m===4?[17,18,19,20,21,23]:[];
 function verify(t,heavy){
  let s=snap(t),changed=0;
  for(let p=0;p<16;p++)for(let j=0;j<2;j++){
-  const a=base[t][p][j],b=s[p][j],m=models.indexOf(a[2]),on=a[1]&&a[11]&&m!==6;
+  const a=base[t][p][j],b=s[p][j],m=models.indexOf(a[2]),on=a[1]&&a[11]&&m!==5;
   let n=0;
   for(let f=0;f<fields.length;f++)if(a[f]!==b[f]){
    assert.ok(on&&eligible(m).includes(f),'protected field '+[t,p,j,m,f]);

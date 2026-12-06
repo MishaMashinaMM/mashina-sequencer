@@ -54,7 +54,7 @@ assert.equal(clean.web_ud_library_read(3),3);
 function crc32(a){let c=0xffffffff;for(const b of a){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
 const newer=saved.slice(),dv=new DataView(newer.buffer);
 const markerVersion=dv.getUint32(0xd6000+4,true);
-assert.equal(markerVersion,7,'four-track storage ABI');
+assert.equal(markerVersion,8,'sequencer fork storage ABI');
 for(const a of [0xd6000,0xd7000]){dv.setUint32(a+4,markerVersion-1,true);dv.setUint32(a+24,crc32(newer.subarray(a,a+24)),true);}
 const incompatible=await boot(newer);
 assert.equal(incompatible.web_ud_layout_ready(),1);

@@ -4,13 +4,14 @@ const {instance}=await WebAssembly.instantiate(readFileSync('build/emu/felucca.w
 const e=instance.exports;e._initialize();e.web_nor_erase();e.web_boot();
 assert.equal(e.web_ud_clock_preference(),320,'fresh DRUMS settings use 320 MHz');
 e.web_master(700);
+assert.notEqual(e.web_ud_track_set(0,0,0,2,19),0,'retired engine rejected');
 // Existing single-kit integration tests address T1 on channel 1.
 for(let t=0;t<4;t++)e.web_ud_track_rx(t,t?16:1);
 function block(n=128){e.web_render(n);return [e.web_out_l(),e.web_out_r()].map(p=>Array.from(new Float32Array(e.memory.buffer,p,n)).reduce((a,v)=>a+Math.abs(v),0));}
 function run(blocks=12){let sum=[0,0];for(let i=0;i<blocks;i++){let a=block();sum[0]+=a[0];sum[1]+=a[1];}return sum;}
 run(900); // boot splash, beyond the key lock
 for(const p of [0,1,2,3,4])for(const j of [0,1])for(const f of [12,13,14,15])e.web_ud_device_set(p,j,f,0);
-for(const [p,j,f,v] of [[0,0,5,-64],[0,1,2,19],[0,1,5,64],[0,1,7,20],[0,1,1,1]])assert.equal(e.web_ud_device_set(p,j,f,v),0);
+for(const [p,j,f,v] of [[0,0,5,-64],[0,1,2,20],[0,1,5,64],[0,1,7,20],[0,1,1,1]])assert.equal(e.web_ud_device_set(p,j,f,v),0);
 assert.ok(e.web_ud_device_midi(1,0x90,36,100));assert.ok(e.web_ud_device_midi(1,0x80,36,0));
 let a=run(4);assert.ok(a[0]>0,'real mixer plays A');assert.ok(e.web_ud_device_source(1)===2,'one input creates two independent voices');
 a=run(15);assert.ok(a[1]>0,'delayed B reaches output');
@@ -39,7 +40,7 @@ new Uint8Array(e.memory.buffer,e.web_ud_kit_buffer(),bytes.length).set(bytes);
 assert.equal(e.web_ud_device_kit_load(bytes.length),0);assert.equal(e.web_ud_device_get(0,0,12),100);
 console.log('PASS: independent per-layer effect buses and integrated kit restore');
 e.web_ud_device_panic();run(8);e.web_ud_device_cores(2);
-for(let p=0;p<6;p++){e.web_ud_device_set(p,0,2,[10,15,19,20][p%4]);e.web_ud_device_set(p,0,3,0);e.web_ud_device_set(p,1,1,0);e.web_ud_device_midi(1,0x90,36+p,110);}
+for(let p=0;p<6;p++){e.web_ud_device_set(p,0,2,[10,15,20][p%3]);e.web_ud_device_set(p,0,3,0);e.web_ud_device_set(p,1,1,0);e.web_ud_device_midi(1,0x90,36+p,110);}
 let split=0;for(let i=0;i<5;i++){block();split|=e.web_ud_device_core_mask();}
 assert.ok(split,'integrated mixer schedules active synthesis on simulated second core');
 assert.ok(e.web_ud_device_busy()>0);
@@ -343,7 +344,7 @@ const rr=(n)=>{for(let i=0;i<n;i++)recall.web_render(128);};
 rr(900);
 recall.web_ud_track_rx(0,1);
 for(let t=1;t<4;t++)recall.web_ud_track_rx(t,16);
-assert.equal(recall.web_ud_track_set(0,0,0,2,19),0);
+assert.equal(recall.web_ud_track_set(0,0,0,2,20),0);
 assert.equal(recall.web_ud_track_set(0,0,0,3,2),0);
 assert.equal(recall.web_ud_track_set(0,0,0,1,1),0);
 assert.equal(recall.web_ud_capture_track(0,0,0),0);

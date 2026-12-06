@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const {instance}=await WebAssembly.instantiate(readFileSync('build/emu/felucca.wasm'),{});
 const e=instance.exports;e._initialize();e.web_ud_init();
 assert.equal(e.web_ud_set(0,0,2,10),0);
-assert.equal(e.web_ud_set(0,1,2,19),0);
+assert.equal(e.web_ud_set(0,1,2,20),0);
 assert.equal(e.web_ud_get(0,1,1),0,'changing sound preserves disabled layer');
 assert.equal(e.web_ud_set(0,1,1,1),0);
 assert.equal(e.web_ud_set(0,0,5,-64),0);
@@ -18,7 +18,7 @@ assert.ok(e.web_ud_set(16,0,1,1));assert.ok(e.web_ud_set(0,1,3,99));
 assert.ok(readFileSync('build/emu/unified.html','utf8').includes('unified-worklet.js'));
 // Every exposed control round-trips on each layer without changing its sibling.
 e.web_ud_init();
-for (const [model,fields] of [[10,[16,17,18,19,20,21,22,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44]],[15,[16,17,18,19,20,21,22,23,24,25]],[19,[16,17,18,19,20,21,22,23]],[20,[16,17,18,19,20,21,22,23]]]) {
+for (const [model,fields] of [[10,[16,17,18,19,20,21,22,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44]],[15,[16,17,18,19,20,21,22,23,24,25]],[20,[16,17,18,19,20,21,22,23]]]) {
   for(const j of [0,1])assert.equal(e.web_ud_set(0,j,2,model),0);
   for(const f of fields){
     const other=e.web_ud_get(0,1,f),old=e.web_ud_get(0,0,f);
@@ -39,12 +39,12 @@ e.web_ud_kit_save();assert.deepEqual(buf(),saved);
 buf()[100]^=1;assert.notEqual(e.web_ud_kit_load(size),0);
 e.web_ud_kit_save();assert.deepEqual(buf(),saved);
 // New sound selections stop at BELL; other engine counts stay unchanged.
-for(const [model,count] of [[10,8],[15,10],[19,12],[20,12],[21,16],[22,16]]){
+for(const [model,count] of [[10,8],[15,10],[20,12],[21,16],[22,16]]){
   assert.equal(e.web_ud_set(0,0,2,model),0);
   assert.equal(e.web_ud_set(0,0,3,count-1),0);
   assert.notEqual(e.web_ud_set(0,0,3,count),0);
 }
 assert.ok(!readFileSync('build/emu/unified.html','utf8').includes('"Open hat 2"'));
-console.log('PASS: eight DRUM-X sound choices; five other engines unchanged');
+console.log('PASS: eight DRUM-X sound choices; other engines unchanged');
 console.log('PASS: kit export/import and corrupt input protection');
 console.log('PASS: unified WASM stereo audition, layer delay, panic, validated controls and packaged page');
