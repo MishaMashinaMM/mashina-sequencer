@@ -427,12 +427,12 @@ static void ui_leds(void)
         else if(cm_ui_open)active|=1u<<B_GLO;
         else if(ud_ui_active){
             static const uint8_t page_btn[]={
-                B_SCL,B_ENV,B_ENV,B_FX,B_EDIT,B_SAVE,B_GLO,
-                B_ENV,B_LFO,B_ARP,B_ARP,B_ARP,B_SEQ,B_REC
+                B_ENV,B_ENV,B_ENV,B_FX,B_EDIT,B_SAVE,B_GLO,
+                B_ENV,B_LFO,B_ARP,B_ARP,B_ARP,B_SEQ,B_REC,B_SCL
             };
             if(ud_ui_page<sizeof page_btn)active|=1u<<page_btn[ud_ui_page];
         }
-        if(sq_rec_armed)active|=1u<<B_REC;if(sq_running)active|=1u<<B_PLAY;
+        if(sq_rec_armed)active|=1u<<B_REC;if(sq_running)active|=1u<<B_PLAY;if(sq_live_on)active|=1u<<B_SCL;
         if(cm_ui_open||cm_wait==2)active|=1u<<B_GLO;
         if(ud_device.bank_on){
             /* OCT keys represent the bank only when they actually select it.
@@ -2206,6 +2206,8 @@ static int ud_cm_input(uint32_t *edges,uint32_t sections){
     if(pressed&sections){cm_ui_open=0;cm_delete=0;if(cm_wait==1)cm_wait=0;ui.force=1;ud_ui_dirty=1;}
     *edges=pressed;
     if (cm_ui_open && !ui.menu) {
+        s=panel_enc(EN_SELECT);
+        if(s<0&&!cm_delete&&!ud_cm_settle){cm_ui_open=0;if(cm_wait==1)cm_wait=0;ud_ui_page=UDUI_GLO;udg_page=clamp((int32_t)UDG_MACROS+s,0,UDG_MACROS-1);udg_enter();return 1;}
         uint32_t up = (pressed & (1u << panel.btn[B_OCTUP])) != 0u;
         uint32_t down = (pressed & (1u << panel.btn[B_OCTDN])) != 0u;
         if (cm_pick >= cm_count) cm_pick = cm_count ? cm_count - 1u : 0u;
@@ -2238,8 +2240,8 @@ static int ud_cm_input(uint32_t *edges,uint32_t sections){
             panel_enc(EN_PRESET);
             return 1;
         }
-        if ((s = panel_enc(EN_SELECT)) != 0 && !cm_delete && cm_wait != 1u && cm_count) {
-            cm_pick = (uint8_t)clamp((int32_t)cm_pick + ud_speed(EN_SELECT,s,CM_N-1,(7u<<16)), 0, (int32_t)cm_count - 1);
+        if ((s = panel_enc(EN_PRESET)) != 0 && !cm_delete && cm_wait != 1u && cm_count) {
+            cm_pick = (uint8_t)clamp((int32_t)cm_pick + ud_speed(EN_PRESET,s,CM_N-1,(7u<<16)), 0, (int32_t)cm_count - 1);
             ui.force = 1u;
         }
         if (cm_count && !cm_delete && cm_wait != 1u) {
@@ -2284,6 +2286,7 @@ static void ui_input_frame(void)
         uint32_t home_edge=pressed&(1u<<panel.btn[B_HOME]);
         uint32_t sections=(1u<<panel.btn[B_SCL])|(1u<<panel.btn[B_GLO])|(1u<<panel.btn[B_EDIT])|(1u<<panel.btn[B_ENV])|(1u<<panel.btn[B_LFO])|(1u<<panel.btn[B_FX])|(1u<<panel.btn[B_SEQ])|(1u<<panel.btn[B_ARP])|(1u<<panel.btn[B_SAVE]);
         if(pressed&(sections|home_edge|(1u<<panel.btn[B_REC])))ud_speed_reset();
+        if(sq_live_on){ud_ui_input(pressed);return;}
         if(home_edge){
             cm_ui_open=cm_wait=cm_delete=0;
             if(ui.menu){

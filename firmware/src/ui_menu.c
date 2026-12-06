@@ -291,7 +291,7 @@ static int32_t menu_document(int32_t y, int draw)
         cv_text(6, y + 118, &AF_S, "GPL-3.0-only / no warranty", T_TEXT);
         cv_text(6, y + 138, &AF_S, "github.com", T_MID);
         cv_text(6, y + 156, &AF_S, "/MishaMashinaMM", T_MID);
-        cv_text(6, y + 174, &AF_S, FELUCCA_UNIFIED_DRUMS?"/mashina-drums-fw":"/mashina-fm1-fw", T_MID);
+        cv_text(6, y + 174, &AF_S, FELUCCA_UNIFIED_DRUMS?"/mashina-sequencer":"/mashina-fm1-fw", T_MID);
         draw_about_qr(158, y + 122);
     }
     /* Introduce MASHINA as a playable MIDI sound module, not a drum sequencer.
@@ -306,7 +306,7 @@ static int32_t menu_document(int32_t y, int draw)
 #endif
     y = menu_text("Per-layer velocity, pan, pitch, timing and effects. HUMANIZE, ALTERNATE and live BANK MODE. 32 CC macros. Eight USER kits, 384 KiB shared samples.", y, T_TEXT, draw);
     y = menu_text("PROJECT + SOURCE", y + 12, T_THEME, draw);
-    y = menu_text("github.com/MishaMashinaMM/mashina-drums-fw", y, T_MID, draw);
+    y = menu_text("github.com/MishaMashinaMM/mashina-sequencer", y, T_MID, draw);
 #if UD_CLASSIC
     y = menu_text("Classic drum DSP adapted from X0X by Charles Vestal, 8W8/sc808 and 9W9/ER-99. Original licenses and attribution retained in source.", y, T_TEXT, draw);
 #endif
@@ -323,7 +323,7 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("The song sequencer is disabled. The streamlined orange, gray and white interface has no animations.", y, T_TEXT, draw);
     y = menu_text("PROJECT + SOURCE", y + 12, T_THEME, draw);
     y = menu_text("Firmware, emulator, installer and documentation:", y, T_TEXT, draw);
-    y = menu_text(FELUCCA_UNIFIED_DRUMS?"github.com/MishaMashinaMM/mashina-drums-fw":"github.com/MishaMashinaMM/mashina-fm1-fw", y, T_MID, draw);
+    y = menu_text(FELUCCA_UNIFIED_DRUMS?"github.com/MishaMashinaMM/mashina-sequencer":"github.com/MishaMashinaMM/mashina-fm1-fw", y, T_MID, draw);
 #endif
     y -= 216;
     {   /* (0.6.17) the audio's load since power-on (voice.c load_diag): to tell what happened when it clicked */
@@ -396,7 +396,7 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("Fonts and icons: their licences travel with the source and the release files.", y, T_TEXT, draw);
     y = menu_text("NO WARRANTY", y, T_TEXT, draw);
     y = menu_text("Full notices in source:", y + 8, T_TEXT, draw);
-    y = menu_text(FELUCCA_UNIFIED_DRUMS?"github.com/MishaMashinaMM/mashina-drums-fw":"github.com/MishaMashinaMM/mashina-fm1-fw", y, T_MID, draw);
+    y = menu_text(FELUCCA_UNIFIED_DRUMS?"github.com/MishaMashinaMM/mashina-sequencer":"github.com/MishaMashinaMM/mashina-fm1-fw", y, T_MID, draw);
     return y + 4;
 }
 static int32_t menu_scroll_max(void)

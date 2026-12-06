@@ -49,7 +49,24 @@ turn(3,1);assert.equal(e.web_sq_test_get(0,0,0,0),0);
 turn(3,1);assert.equal(e.web_sq_test_get(0,0,0,0),1);
 shot('01-seq');press(4);assert.equal(e.web_ud_ui_state(0),4);shot('02-edit');
 press(3);assert.equal(e.web_ud_ui_state(0),8);shot('03-arrangement');
-for(let page=1;page<4;page++){turn(1,1);assert.equal(e.web_sq_test_state(4),page);shot('0'+(3+page)+'-song');}
+for(let page=1;page<4;page++){turn(0,1);assert.equal(e.web_sq_test_state(4),page);shot('0'+(3+page)+'-song');}
 press(5);assert.equal(e.web_ud_ui_state(0),6);turn(6,-20);assert.ok(e.web_sq_test_djf()<0);shot('07-mixer');
-press(1);assert.equal(e.web_ud_ui_state(0),0);shot('08-sel');
+press(2);assert.equal(e.web_ud_ui_state(0),0);shot('08-env-map');
+for(const page of [1,2,7]){turn(0,1);assert.equal(e.web_ud_ui_state(0),page);}
+press(5);turn(0,7);assert.equal(e.web_sq_live_state(9),7);assert.equal(e.web_sq_live_state(10),1);shot('09-macros');turn(0,-1);assert.equal(e.web_sq_live_state(9),6);assert.equal(e.web_sq_live_state(10),0);turn(0,-6);
+press(9);turn(0,3);assert.equal(e.web_sq_live_state(8),3);turn(2,1);assert.equal(e.web_sq_live_state(8),0);
+press(7);assert.equal(e.web_sq_live_state(11),0);shot('10-save');turn(0,1);assert.equal(e.web_sq_live_state(11),1);turn(0,1);assert.equal(e.web_sq_live_state(11),1);
+press(1);assert.equal(e.web_ud_ui_state(0),14);turn(3,1);assert.equal(e.web_sq_live_state(14),1);turn(1,1);turn(3,2);assert.equal(e.web_sq_live_state(14),2);shot('11-live-patterns');
+turn(0,1);assert.equal(e.web_sq_live_state(4),1);shot('12-live-settings');turn(0,1);assert.equal(e.web_sq_live_state(4),2);shot('13-live-midi-map');
+e.web_buttons(1<<1);for(let j=0;j<40;j++)e.web_render(1024);e.web_buttons(0);settle();assert.equal(e.web_sq_live_state(0),1);assert.equal(e.web_sq_test_state(0),0);
+// Both local white keys and MIDI use the same launcher. Black keys do not.
+e.web_keys(1<<1);e.web_render(1024);e.web_keys(0);e.web_render(1024);assert.equal(e.web_sq_test_state(0),0);
+e.web_keys(1<<0);e.web_render(1024);e.web_keys(0);e.web_render(1024);assert.equal(e.web_sq_test_state(0),1);assert.equal(e.web_sq_live_state(2),0);
+e.web_ud_device_midi(1,0x9f,37,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),1);assert.equal(e.web_sq_live_state(2),0);shot('14-live-active');
+for(let j=0;j<30&&e.web_sq_live_state(2)!==1;j++)e.web_render(512);assert.equal(e.web_sq_live_state(2),1);
+// Stop request waits for the current pattern boundary and clears queued changes.
+e.web_ud_device_midi(1,0x9f,36,100);e.web_render(256);assert.equal(e.web_sq_live_state(3),0);
+e.web_buttons(1<<1);e.web_render(256);e.web_buttons(0);e.web_render(256);assert.equal(e.web_sq_live_state(1),1);assert.equal(e.web_sq_test_state(0),1);assert.equal(e.web_sq_live_state(3),255);
+for(let j=0;j<40&&e.web_sq_live_state(0);j++)e.web_render(512);assert.equal(e.web_sq_live_state(0),0);assert.equal(e.web_sq_test_state(0),0);
+console.log('PASS: four ENV pages, GLO macro return, merged SAVE, step cursor reset, live physical/MIDI launch and boundary stop');
 console.log('PASS: physical panel navigation, velocity wrap and global DJ filter');

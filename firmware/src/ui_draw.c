@@ -2142,9 +2142,9 @@ static void draw_splash(void)
     }
     version[i] = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
-    draw_text_box(0, 24, 240, FELUCCA_UNIFIED_DRUMS?&AF_M:&AF_L, FELUCCA_UNIFIED_DRUMS?"MASHINA DRUMS":"MASHINA", T_VALUE, 1);
+    draw_text_box(0, 24, 240, FELUCCA_UNIFIED_DRUMS?&AF_M:&AF_L, FELUCCA_UNIFIED_DRUMS?"MASHINA SEQUENCER":"MASHINA", T_VALUE, 1);
     splash_cog();
-    draw_text_box(0, 146, 240, &AF_M, FELUCCA_UNIFIED_DRUMS?"FM1 DRUM PERFORMANCE":"FM1 PERFORMANCE FW", T_TEXT, 1);
+    draw_text_box(0, 146, 240, &AF_M, FELUCCA_UNIFIED_DRUMS?"FM1 SAMPLE SEQUENCER":"FM1 PERFORMANCE FW", T_TEXT, 1);
     draw_text_box(0, 178, 240, &AF_X, "based on Jiant by Juan Jiant", T_MID, 1);
     draw_text_box(0, 193, 240, &AF_X, "Misha Mashina", T_MID, 1);
     draw_text_box(0, 220, 240, &AF_X, version, T_DIM, 1);
@@ -2643,15 +2643,15 @@ static void draw_cc_macro_position(void)
     if (!pages) pages = 1u;
     cv_begin(240, 18, T_BG);
     cv_rect(3, 1, 43, 16, T_VALUE);
-    cv_text_in(5, 1, 39, &AF_S, "REC", T_INK, T_VALUE);
+    cv_text_in(5, 1, 39, &AF_S, FELUCCA_UNIFIED_DRUMS?"GLO":"REC", T_INK, T_VALUE);
     cv_rect(48, 1, 90, 16, RGB(58,58,58));
     cv_text_in(51, 1, 84, &AF_S, "CC MACROS", T_TEXT, RGB(58,58,58));
     str_cpy(b, "MACRO ", sizeof b);
     fmt_int(b + 6, cm_count ? (int32_t)cm_pick + 1 : 0);
     cv_text(145, 1, &AF_S, b, T_VALUE);
-    fmt_int(b, page);
+    fmt_int(b, FELUCCA_UNIFIED_DRUMS?8:page);
     { uint32_t n = str_len(b); b[n++] = '/'; b[n] = 0; }
-    fmt_int(b + str_len(b), pages);
+    fmt_int(b + str_len(b), FELUCCA_UNIFIED_DRUMS?8:pages);
     cv_text_r(237, 1, &AF_S, b, T_VALUE, T_BG);
     cv_blit(0, 222);
 }
@@ -2669,7 +2669,7 @@ static void draw_cc_macros(void)
  #if FELUCCA_UNIFIED_DRUMS
     else if(cm_count){char b[40];str_cpy(b,"DEST: ",sizeof b);str_cpy(b+6,ud_cm_label(cm_rows[cm_pick][2],cm_rows[cm_pick][3]),sizeof b-6);cv_text(6,30+CAP_IN(S,10),&AF_S,b,T_ACCENT);}
  #endif
-    else cv_text(6, 30 + CAP_IN(S, 10), &AF_S, "SELECT ROW / ALGO ON-OFF", T_ACCENT);
+    else cv_text(6, 30 + CAP_IN(S, 10), &AF_S, FELUCCA_UNIFIED_DRUMS?"PRESET ROW / ALGO ON-OFF":"SELECT ROW / ALGO ON-OFF", T_ACCENT);
     cv_blit(0, 0);
     cv_begin(240, 16, T_BG);
     for (uint32_t c = 0; c < 7u; c++) cv_text(x[c], CAP_IN(S, 14), &AF_S, headings[c], T_DIM);
