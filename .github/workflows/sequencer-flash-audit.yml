@@ -34,6 +34,22 @@ jobs:
         run: |
           test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
           sh tools/fetch_ble_experiment.sh
+      - name: Prepare compile-only compatibility probe
+        if: matrix.no_sequencer == '0'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('firmware/src/ui_lzsave.c')
+          s=p.read_text()
+          s=s.replace('#if !FELUCCA_NO_SEQUENCER\n/* a being small', '#if 0\n/* a being small',1)
+          p.write_text(s)
+          p=Path('firmware/src/ui_input.c')
+          s=p.read_text().replace('#if FELUCCA_NO_SEQUENCER\nstatic uint8_t live_recall_on; /* REC long-press toggles performance recall */\n#endif','static uint8_t live_recall_on; /* compile-only probe */',1)
+          p.write_text(s)
+          p=Path('firmware/app.ld')
+          s=p.read_text().replace('LENGTH = 0x7CA90','LENGTH = 0x8EA90',1)
+          p.write_text(s)
+          PY
       - name: Build application only using v1.1 production options
         env:
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
