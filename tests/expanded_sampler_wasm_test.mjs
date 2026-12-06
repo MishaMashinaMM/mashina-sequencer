@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DrumLibraryProtocol,KIND,crc32} from '../web/emu/drums-library-protocol.mjs';
+import {capture,backupJSON,importBackup,COUNT} from '../web/drums-library-core.mjs';
+const {instance}=await WebAssembly.instantiate(readFileSync('build/emu/felucca.wasm'),{}),e=instance.exports;
+e._initialize();e.web_nor_erase();
+const nor=new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size());
+for(const [a,b] of [[0x59000,0x71000],[0xa6000,0xb6000],[0xd0000,0xd6000],[0xd8000,0xda000]])nor.fill(0x69,a,b);
+const before=nor.slice();e.web_boot();
+for(const [a,b] of [[0x59000,0x71000],[0xa6000,0xb6000],[0xd0000,0xd6000],[0xd8000,0xda000]])assert.deepEqual(nor.slice(a,b),before.slice(a,b),'boot must preserve reclaimed sectors');
+let now=0;
+const exchange=a=>{new Uint8Array(e.memory.buffer,e.web_ud_wire_in(),a.length).set(a);const n=e.web_ud_wire_call(a.length,++now,1);return new Uint8Array(e.memory.buffer,e.web_ud_wire_out(),n).slice();};
+const c=new DrumLibraryProtocol(exchange);const cap=await c.connect();
+assert.equal(cap.user,8);assert.equal(cap.library,0);assert.equal(cap.projects,0);assert.equal(cap.sections,0);assert.equal((await c.sampleCapability()).capacity,392704);
+const validate=(k,d)=>{new Uint8Array(e.memory.buffer,e.web_ud_validate_buffer(),d.length).set(d);return e.web_ud_validate_record(k,d.length)===1;};
+assert.deepEqual(COUNT,[1,8,0]);const s=await capture(c,validate);assert.equal(s.kits.length,8);assert.equal(s.projects.length,0);assert.deepEqual(importBackup(backupJSON(s),validate),s);
+for(let i=0;i<8;i++){const d=e.web_ud_capture_track(0,i,1);assert.equal(d,0,'save USER '+i);assert.equal(e.web_ud_library_read(i),0);}
+assert.notEqual(e.web_ud_capture_track(0,8,1),0);assert.notEqual(e.web_ud_library_read(8),0);
+assert.notEqual(e.web_ud_project_read(0,0),0);assert.notEqual(e.web_ud_project_write(0,0),0);assert.notEqual(e.web_ud_capture_project(0,0),0);assert.notEqual(e.web_ud_project_recall(0,0),0);
+for(const [a,b] of [[0x59000,0x71000],[0xa6000,0xb6000],[0xd0000,0xd6000],[0xd8000,0xda000]])assert.deepEqual(nor.slice(a,b),before.slice(a,b),'kit/project operations must preserve reclaimed sectors');
+console.log('PASS: eight USER slots, zero factory/projects, legacy operations rejected, backup protocol and reclaimed sector isolation');
