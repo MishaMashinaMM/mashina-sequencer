@@ -21,9 +21,9 @@ static int er(void *ctx,uint32_t off){
 }
 static sqst_io_t io={0,rd,wr,er};
 static sqst_t s;
-static uint16_t index[SQST_INDEX_CAP];
+static uint16_t test_index[SQST_INDEX_CAP];
 static uint32_t indexed;
-static void mount(void){budget=-1;assert(!(indexed?sqst_mount_index(&s,io,index,SQST_INDEX_CAP):sqst_mount(&s,io)));}
+static void mount(void){budget=-1;assert(!(indexed?sqst_mount_index(&s,io,test_index,SQST_INDEX_CAP):sqst_mount(&s,io)));}
 static void fresh(void){memset(flash,255,sizeof flash);mount();}
 static void expect(uint32_t key,const uint8_t *value,uint32_t len){
     uint8_t buf[SQST_MAX];uint32_t n=0;

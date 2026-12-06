@@ -7,7 +7,9 @@
 #define SEQUENCER_STORE_H
 #include <stdint.h>
 #include <stddef.h>
+#ifndef SQST_FREESTANDING
 #include <string.h>
+#endif
 
 #ifndef SQST_SECTOR
 #define SQST_SECTOR 4096u
@@ -117,7 +119,7 @@ static inline int sqst_index_publish(sqst_t *s,const sqst_record_t *r,int reloca
     }
     if(rc!=SQST_MISSING)return rc;
     if(s->index_count>=s->index_cap)return SQST_FULL;
-    memmove(s->index+pos+1u,s->index+pos,(s->index_count-pos)*sizeof *s->index);
+    for(uint32_t j=s->index_count;j>pos;j--)s->index[j]=s->index[j-1u];
     s->index[pos]=(uint16_t)(r->off/4u);s->index_count++;
     return SQST_OK;
 }

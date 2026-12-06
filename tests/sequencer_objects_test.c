@@ -4,7 +4,7 @@
 #include "../firmware/src/sequencer_objects.h"
 static uint8_t flash[SQST_SECTOR*SQST_SECTORS],snap[sizeof flash],scratch[SQ_CODE_MAX];
 static sqst_t st;
-static uint16_t index[SQST_INDEX_CAP];
+static uint16_t test_index[SQST_INDEX_CAP];
 static int32_t cut=-1;
 static int rd(void *c,uint32_t off,uint8_t *p,uint32_t n){(void)c;assert(off<=sizeof flash&&n<=sizeof flash-off);memcpy(p,flash+off,n);return 0;}
 static int wr(void *c,uint32_t off,const uint8_t *p,uint32_t n){(void)c;assert(off<=sizeof flash&&n<=sizeof flash-off);
@@ -12,7 +12,7 @@ static int wr(void *c,uint32_t off,const uint8_t *p,uint32_t n){(void)c;assert(o
 static int er(void *c,uint32_t off){(void)c;assert(off%SQST_SECTOR==0&&off<=sizeof flash-SQST_SECTOR);
     for(uint32_t j=0;j<SQST_SECTOR;j++){if(cut==0)return -1;if(cut>0)cut--;flash[off+j]=255;}return 0;}
 static sqst_io_t io={0,rd,wr,er};
-static void mount(void){cut=-1;assert(!sqst_mount_index(&st,io,index,SQST_INDEX_CAP));}
+static void mount(void){cut=-1;assert(!sqst_mount_index(&st,io,test_index,SQST_INDEX_CAP));}
 static int rows(void *ctx,uint32_t i,sqob_row_t *v){
     uint16_t id=*(const uint16_t*)ctx;
     *v=(sqob_row_t){id,(uint16_t)(i%2?300:0),(uint8_t)(1+i%127u)};return 0;

@@ -71,7 +71,8 @@ static inline void sqob_song_encode(const sqob_song_t *v,uint8_t *b){
     sqst_w16(b+2,v->rows);sqst_w16(b+4,v->bpm);sqst_w16(b+6,v->countpat);
     b[8]=v->kit;b[9]=v->repeat;b[10]=v->level;b[11]=v->count;b[12]=v->random;
     b[13]=(uint8_t)(v->trn+36);
-    memcpy(b+16,v->name,strlen(v->name));
+    uint32_t n=0;while(n<16u&&v->name[n])n++;
+    memcpy(b+16,v->name,n);
 }
 static inline int sqob_song_decode(sqob_song_t *v,const uint8_t *b,uint32_t n){
     if(n!=SQOB_MANIFEST||b[0]!=1||b[13]>72u||b[14]||b[15])return SQST_INVALID;
