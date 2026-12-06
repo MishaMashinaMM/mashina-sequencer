@@ -14,3 +14,6 @@ All SEL page titles share the same centered top position. LIVE PERFORMANCE shows
 
 ## Fifth UI iteration
 Removed the duplicate selected-pattern name under the SEL 1/3 title, retaining every other element at its existing position. LFO (all four pages) and EDIT now use the same five-pixel-lowered instruction line as SEQ. REC is unchanged. No functional or storage changes.
+
+## Starter collection
+Sixteen original synthesized one-shots, generated deterministically by tools/gen_sequencer_starter.py. The factory collection is in the first 34 physical sample sectors (0x71000–0x92FFF), inside the existing loader write range; no additional app audio arrays. The rest of the 96-sector bank remains usable. Every install replaces the sample directory and starter audio; backup and restore user samples with Web Library. Fresh layout 12 seeds one normal editable USER 001 STARTER KIT with sample slots 1–16 on layer A, layer B off and shared hi-hat choke. Slots 2–8 are empty. This is not a hardware-tested installer release.

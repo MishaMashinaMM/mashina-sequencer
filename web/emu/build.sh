@@ -73,5 +73,8 @@ sed "s/@CLASSIC@/${UD_CLASSIC:-0}/g" web/emu/unified.html > build/emu/unified.ht
 cp web/emu/unified-worklet.js build/emu/
 cp web/emu/worklet.js web/emu/emulator-flash-backup.mjs web/emu/stems.js web/emu/sample-bank.js web/fm1backup.js build/emu/
 cp web/factory-voices.json web/factory-samples.json build/emu/
+if [ "${FELUCCA_UNIFIED_DRUMS:-0}" = 1 ]; then
+    python3 tools/gen_sequencer_starter.py build/emu
+fi
 cp web/emu/fonts/DotGothic16-subset.woff web/emu/fonts/OFL.txt build/emu/fonts/
 echo "emu: build/emu ($(wc -c < build/emu/felucca.wasm | tr -d ' ') B wasm, $VERSION)"

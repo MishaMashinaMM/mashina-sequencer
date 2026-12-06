@@ -14,7 +14,7 @@
 // MPR1 project banks are inside the former FUN project interval.
 // Only non-erased 4 KiB sectors are retained; OTA/bootloader sectors remain
 // intentionally excluded. This does NOT enable experimental firmware flags.
-export const STORE_AREAS = [[0x97000, 0xE0000], [0xE5000, 0xE7000],
+export const STORE_AREAS = [[0x71000, 0x93000], [0x97000, 0xE0000], [0xE5000, 0xE8000],
                             [0xEA000, 0xF2000], [0xFC000, 0x100000]];
 export function storeSectors(nor) {
   const out = {};
@@ -92,7 +92,7 @@ if (typeof registerProcessor === "function") {
           const samples = ex.web_sample_count ? ex.web_sample_count() : 0;
           const kitReady = !!(samples && m.sampleKit && ex.web_sample_kit && !ex.web_sample_kit());
           this.ex = ex;
-          this.sentWrites = ex.web_flash_writes_count();
+          this.sentWrites = -1; // persist first-boot starter kit and bank as well
           this.port.postMessage({ type: "ready", rate: ex.web_sample_rate(), samples, kitReady });
         } catch (err) {
           this.port.postMessage({ type: "error", message: String(err && err.message || err) });

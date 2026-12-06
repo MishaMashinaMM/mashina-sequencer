@@ -165,6 +165,11 @@ def flash_image(app, key, layout_tag=None):
         raise SystemExit(f"app region ends at {0x4000 + len(region):#x}, past encrypted application boundary ({APP_REGION_END:#x})")
     sfc(region, 0, len(region), 0, key)
     f[0x4000:0x4000 + len(region)] = region
+    # Raw PCM belongs to the unencrypted loader-written tail, never to app.bin.
+    from gen_sequencer_starter import make, START, END
+    starter, _ = make()
+    assert APP_REGION_END <= START and START+len(starter) <= END == FLASH_SIZE
+    f[START:START+len(starter)] = starter
     for s in range(0x5000, FLASH_SIZE + 1, 0x1000):     # no 4K-256 slot of the image may read as an update record
         r = f[s - 0x100:s - 0x100 + 80]                  # (what the SPL and ldr_core.c look for: magic + CRC16)
         if r[6] == 0x41 and r[7] == 0x54 and (r[0] | r[1]) and struct.unpack_from("<H", r)[0] == crc16(r[2:80]):

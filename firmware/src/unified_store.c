@@ -8,6 +8,7 @@ static uint8_t ud_store_req,ud_store_status;
 static uint8_t ud_store_track,ud_store_slot,ud_store_project,ud_store_section,ud_store_allow;
 #if FELUCCA_FLASH
 static int udl_panel_op(uint32_t op);
+static int udl_recall(uint32_t slot);
 static void udl_ui_meta_poll(void);
 static int udw_auto_busy(void);
 static void udw_expire(uint32_t now);
@@ -272,7 +273,7 @@ static void ud_store_boot(void)
 #if UD_SMP
     ud_smp_boot();
 #endif
-    if(ud_restore_off!=0xD1u)ud_store_load();
+    if(ud_restore_off!=0xD1u){ud_store_load();if(ud_store_status==UDS_EMPTY)(void)udl_recall(0);}
     if(flash_ok&&ud_layout_ready){
         ud_as.saved=ud_as.seen=ud_auto_signature();
         ud_as.initialized=1;ud_as.enabled=ud_restore_off!=0xD1u;

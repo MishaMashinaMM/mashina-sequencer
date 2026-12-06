@@ -64,7 +64,7 @@ export function initSamples(bridge){
       button('Clear',()=>{slots=stageSample(slots,i,null);render();},!s);
       actions.append(row);tr.append(actions);rows.append(tr);
     }
-    for(const id of ['sample-add','sample-open','sample-save','sample-clear','sample-rate'])$(id).disabled=working||externalBusy;
+    for(const id of ['sample-add','sample-open','sample-save','sample-factory','sample-clear','sample-rate'])$(id).disabled=working||externalBusy;
     $('sample-read').disabled=working||externalBusy||!deviceCap;
     $('sample-write').disabled=working||externalBusy||!deviceCap?.writable||!b.fits;
     $('sample-write').title=b.fits?'Replace the entire sample bank':'Sample bank exceeds capacity';
@@ -82,7 +82,13 @@ export function initSamples(bridge){
   });};
   $('sample-open').onclick=()=>$('sample-collection').click();
   $('sample-collection').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;task(async()=>{const next=fromJSON(JSON.parse(await file.text()));if(slots.some(Boolean)&&!confirm('Replace the offline sample collection?'))return;slots=next;status('Collection loaded. No device changes.');});};
-  $('sample-save').onclick=()=>{try{const j=toJSON(slots);const url=URL.createObjectURL(new Blob([JSON.stringify(j)],{type:'application/json'}));const a=el('a');a.href=url;a.download='mashina-drums-samples.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Sample collection saved.');}catch(e){status(e.message);}};
+  $('sample-save').onclick=()=>{try{const j=toJSON(slots);const url=URL.createObjectURL(new Blob([JSON.stringify(j)],{type:'application/json'}));const a=el('a');a.href=url;a.download='mashina-sequencer-samples.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Sample collection saved.');}catch(e){status(e.message);}};
+  $('sample-factory').onclick=()=>task(async()=>{
+    if(slots.some(Boolean)&&!confirm('Replace staged samples with the starter collection? Save your current collection first. FM1 is not changed until Write to FM1.'))return;
+    const response=await fetch('starter-samples.json',{cache:'no-cache'});if(!response.ok)throw Error('Starter collection unavailable: '+response.status);
+    const next=fromJSON(await response.json());if(!sampleBudget(next,capacity).fits)throw Error('Starter collection exceeds device capacity');
+    slots=next;status('Factory samples staged. Write to FM1 to restore the device.');
+  });
   $('sample-clear').onclick=()=>{if(slots.some(Boolean)&&!confirm('Clear all staged samples?'))return;slots=emptySamples();render();status('Sample staging cleared.');};
   $('sample-read').onclick=async()=>{
     if(!deviceCap||working||externalBusy)return;

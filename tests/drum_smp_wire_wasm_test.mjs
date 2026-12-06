@@ -6,7 +6,7 @@ import {emptySamples,stageSample,encodeSampleBank,decodeSampleBank,SAMPLE_RATES}
 const wasm=readFileSync('build/emu/felucca.wasm');
 const CAP=392704;
 const nor=e=>new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size());
-const SECTORS=[0x97000,0x98000,0x99000,0x9a000,0x9b000,0x9c000,0x9d000,0x9e000,0xdc000,0xdd000,0xde000,0xdf000,0xe5000,0xe6000,0xe7000,0x9f000,...Array.from({length:22},(_,i)=>0xb6000+4096*i),...Array.from({length:18},(_,i)=>0x81000+4096*i), ...Array.from({length:16},(_,i)=>0xa6000+4096*i),...Array.from({length:6},(_,i)=>0xd0000+4096*i),0xd8000,0xd9000,...Array.from({length:16},(_,i)=>0x71000+4096*i)];
+const SECTORS=[...Array.from({length:34},(_,i)=>0x71000+4096*i),0x97000,0x98000,0x99000,0x9a000,0x9b000,0x9c000,0x9d000,0x9e000,0xdc000,0xdd000,0xde000,0xdf000,0xe5000,0xe6000,0xe7000,0x9f000,...Array.from({length:22},(_,i)=>0xb6000+4096*i),...Array.from({length:16},(_,i)=>0xa6000+4096*i),...Array.from({length:6},(_,i)=>0xd0000+4096*i),0xd8000,0xd9000];
 async function boot(image){
  const {instance}=await WebAssembly.instantiate(wasm,{}),e=instance.exports;e._initialize();e.web_nor_erase();
  if(image)nor(e).set(image);e.web_boot();let now=0,link=1;

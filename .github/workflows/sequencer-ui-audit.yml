@@ -104,7 +104,7 @@ jobs:
           UD_CLASSIC: '1'
           EMU_VERSION: 'sequencer-ui-preview'
           EMU_PREVIEW: '1'
-          EMU_STORE_SUFFIX: '-mashina-sequencer-preview'
+          EMU_STORE_SUFFIX: '-mashina-sequencer-starter-v1'
         run: sh web/emu/build.sh
       - name: Validate sampler bank and existing playback
         run: |
@@ -112,6 +112,7 @@ jobs:
           node tests/drum_smp_wire_wasm_test.mjs
           node tests/single_track_wasm_test.mjs
           node tests/sequencer_preview_wasm_test.mjs
+          node tests/sequencer_starter_wasm_test.mjs
           cp web/emu/drums-library-protocol.mjs web/drums-library-protocol.mjs
           node tests/expanded_sampler_wasm_test.mjs
           python3 - <<'PY'
@@ -120,6 +121,16 @@ jobs:
           for p in Path('build/emu/screens').glob('*.ppm'):
               Image.open(p).save(p.with_suffix('.png')); p.unlink()
           PY
+      - name: Prepare Web Library starter collection
+        run: |
+          mkdir -p build/starter-web-library
+          cp web/drums-library* web/drums-sample-core.mjs build/starter-web-library/
+          cp web/emu/drums-library-protocol.mjs build/starter-web-library/
+          cp build/emu/starter-samples.json build/starter-web-library/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sequencer-starter-web-library
+          path: build/starter-web-library/
       - uses: actions/upload-artifact@v4
         with:
           name: sequencer-emulator-preview
