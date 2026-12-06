@@ -52,12 +52,10 @@ static int udf_expand(uint32_t i,udf_layer_t dst[16][2]){
 _Static_assert(sizeof udf_names/sizeof udf_names[0]==UDL_LIBRARY,"factory kit count");
 static void udf_layer(ud_layer_t *l,const udf_layer_t *r)
 {
-    static const uint8_t models[]={ENGI_DRUM,ENGI_DRUMLAB,ENGI_DRUMLAB,ENGI_DRUMIND,UD_CLASSIC_808,UD_CLASSIC_909};
+    static const uint8_t models[]={ENGI_DRUM,ENGI_DRUMLAB,255u,ENGI_DRUMIND,UD_CLASSIC_808,UD_CLASSIC_909};
     if(r->sound==255){ud_layer_init(l,ENGI_DRUMLAB,DLAB_KICK);l->enabled=0;return;}
     uint32_t m=r->sound>>4;
-    /* Retired AC recipes use equivalent LAB instruments with native defaults. */
-    static const uint8_t ac_to_lab[]={DLAB_KICK,DLAB_SNARE,DLAB_CRASH,DLAB_HAT_C,DLAB_HAT_O,DLAB_TOM,DLAB_TOM,DLAB_TOM,DLAB_TOM,DLAB_CLAP,DLAB_METAL,DLAB_CRASH};
-    ud_layer_init(l,models[m],m==2u?ac_to_lab[(r->sound&15)%12u]:r->sound&15);
+    ud_layer_init(l,models[m],r->sound&15);
     l->level=r->level;l->pan=r->pan;l->pitch=r->pitch;l->delay=r->delay;memcpy(l->fx,r->fx,4);
     if(m==0){
         l->patch.x.morph=r->edit[0];l->patch.x.tune=r->edit[1];l->patch.x.tone=r->edit[2];
@@ -66,7 +64,6 @@ static void udf_layer(ud_layer_t *l,const udf_layer_t *r)
         if(r->edit[8]!=255)l->patch.x.colour=r->edit[8];
         if(r->edit[9]!=255)l->patch.x.hands=r->edit[9];
     }else if(m==1)memcpy((uint8_t *)&l->patch.lab+1,r->edit,10);
-    else if(m==2){} /* native LAB patch */
     else if(m<4)memcpy(l->patch.noise.patch,r->edit,8);
     else memcpy(l->patch.classic,r->edit,8);
 }

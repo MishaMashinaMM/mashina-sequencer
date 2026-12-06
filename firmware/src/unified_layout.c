@@ -10,7 +10,7 @@
 /* Bump on ANY incompatible persistent kit, project, current-kit or settings
  * ABI change, even if the sector addresses and sizes remain unchanged.
  * Do not bump for code-only or backward-compatible changes. */
-#define UDLM_COMPAT 7u /* 16+16 kit geometry; project/current records unchanged */
+#define UDLM_COMPAT 8u /* SEQUENCER fork: retired engine 19; sample-bank geometry unchanged */
 typedef struct {uint32_t magic,version,kits,record,banks,project_base,crc;} udlm_t;
 static int udlm_valid(uint32_t copy)
 {

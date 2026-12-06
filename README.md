@@ -1,8 +1,8 @@
 # MASHINA DRUMS v1.1 — FM1 drum performance firmware
 
-**MASHINA DRUMS** turns the M-VAVE FM1 into a dedicated finger-drumming instrument and live percussion sound module. Four tracks, 16 dual-layer pads per track, seven sound engines, combining synthesis and user samples. No sequencer or melodic synthesizer.
+**MASHINA DRUMS** turns the M-VAVE FM1 into a dedicated finger-drumming instrument and live percussion sound module. Four tracks, 16 dual-layer pads per track, six sound engines, combining synthesis and user samples. Sequencer development baseline; sequencing is not enabled yet.
 
-![MASHINA DRUMS — seven engines, user samples, dual-layer pads, live modulation, kit randomization, MIDI channel switching and performance banks](docs/mashina-overview.svg)
+![MASHINA DRUMS — six engines, user samples, dual-layer pads, live modulation, kit randomization, MIDI channel switching and performance banks](docs/mashina-overview.svg)
 
 **[Web Installer](https://mishamashinamm.github.io/mashina-drums-fw/webapp/installer/) · [Web Library](https://mishamashinamm.github.io/mashina-drums-fw/web-library/) · [Emulator](https://mishamashinamm.github.io/mashina-drums-fw/emu/) · [User manual](https://mishamashinamm.github.io/mashina-drums-fw/manual/)**
 
@@ -10,7 +10,7 @@
 
 | Feature | What you can do |
 | --- | --- |
-| **Six synthesis engines** | DRUM-X (8 sounds), DRUM-LAB (10), DRUM-AC and DRUM-IND (12 each), DRUM-808 and DRUM-909 (16 each). Choose independently for each layer. |
+| **Five synthesis engines** | DRUM-X (8 sounds), DRUM-LAB (10), DRUM-IND (12), DRUM-808 and DRUM-909 (16 each). Choose independently for each layer. |
 | **DRUM-SMP sampler** | 16 shared, replaceable samples; 223.5 KiB (228,864 bytes) of 8-bit mono audio; five sample rates from 8 to 32 kHz. Mix samples with synthesized sounds or other samples on any pad. |
 | **Four tracks × 16 pads × two layers** | Mix engines freely, assign MIDI notes and channels, set independent layer volume, pitch, pan, velocity zones and timing. |
 | **Live articulation** | Per-pad choke groups and overlap/restart retrigger, per-layer velocity curve and velocity-to-timbre. |
@@ -60,3 +60,7 @@ Import audio files in SAMPLES and choose 8, 11.025, 16, 22.05 or 32 kHz. The sha
 MASHINA DRUMS by **Misha Mashina**. Based on [JIANT by Juan Ignacio Antonucci (Juan Jiant)](https://github.com/juanjiant-bit/JIANT) and [Felucca](https://github.com/hugelton/Felucca) by Hügelton Instruments. Classic engines adapted from [X0X by Charles Vestal](https://github.com/charlesvestal/fm1-x0x). Bluetooth MIDI based on [Melodee / Optimist](https://github.com/keremimo/melodee).
 
 [GPL-3.0-only](LICENSE). Source credits and third-party licenses remain intact. Legacy upstream manuals and technical documents are historical references, not DRUMS operating instructions.
+
+### SEQUENCER development note
+
+The acoustic engine (DRUM-AC) has been retired. Existing engine IDs, including DRUM-SMP (23), are not renumbered. Factory recipes formerly using DRUM-AC now use DRUM-LAB substitutes; old kit records containing the retired engine are rejected, not silently reassigned. The 16-slot sample bank retains its original physical map and capacity. Back up kits, projects and samples before any future firmware installation.
