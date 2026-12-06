@@ -21,7 +21,9 @@ static int er(void *ctx,uint32_t off){
 }
 static sqst_io_t io={0,rd,wr,er};
 static sqst_t s;
-static void mount(void){budget=-1;assert(!sqst_mount(&s,io));}
+static uint16_t index[SQST_INDEX_CAP];
+static uint32_t indexed;
+static void mount(void){budget=-1;assert(!(indexed?sqst_mount_index(&s,io,index,SQST_INDEX_CAP):sqst_mount(&s,io)));}
 static void fresh(void){memset(flash,255,sizeof flash);mount();}
 static void expect(uint32_t key,const uint8_t *value,uint32_t len){
     uint8_t buf[SQST_MAX];uint32_t n=0;
@@ -82,13 +84,16 @@ static void capacity(void){
     for(uint32_t k=1;k<=505;k+=3)assert(!sqst_delete(&s,k));
     mount();
     for(uint32_t k=1;k<=505;k++)if(k%3==1)missing(k);else expect(k,a,sizeof a);
+    if(indexed){uint32_t cursor=0,n=0,last=0;sqst_record_t r;
+        while(!sqst_index_next(&s,&cursor,0xffff0000u,0,&r)){assert(r.key>last&&r.key%3!=1);last=r.key;n++;}
+        assert(n==336);}
     printf("505 pattern payloads + 12 KiB song payloads + 169 tombstones verified\n");
 }
 #endif
-int main(void){basic();gc_faults();
+int main(void){for(indexed=0;indexed<=1;indexed++){basic();gc_faults();
 #if SQST_SECTOR==4096u
     capacity();
 #endif
-    printf("sequencer NOR store: %u-byte sectors, %u sectors; %u writes, %u erases; PASS\n",
-        (unsigned)SQST_SECTOR,(unsigned)SQST_SECTORS,writes,erases);return 0;
+    printf("sequencer NOR store (%s): %u-byte sectors, %u sectors; %u writes, %u erases; PASS\n",indexed?"indexed":"linear",
+        (unsigned)SQST_SECTOR,(unsigned)SQST_SECTORS,writes,erases);}return 0;
 }

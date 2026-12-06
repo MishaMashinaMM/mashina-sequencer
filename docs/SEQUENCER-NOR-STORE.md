@@ -31,3 +31,7 @@ arbitrary post-commit bit rot. CRC-invalid tails are quarantined from further
 append. No multi-record transaction is promised by this single-record API.
 
 Tombstones may use reserved sectors down to one erased sector so deletion can begin even at normal allocation capacity. Multi-chunk song replacement temporarily needs room for both versions; a failed replacement never changes the published manifest. Tombstones are retained conservatively; efficient orphan/tombstone reclamation and near-full replacement behavior require further tests before enabling device writes.
+
+## Compact directory
+
+An optional sorted directory stores one 16-bit, four-byte-aligned NOR offset per distinct key (including tombstones), without a separate key or generation array. With production geometry the worst-case allocation is 4,896 offsets, or 9,792 bytes. It is rebuilt from CRC-validated committed records at mount. Lookup is binary search through headers, and key-order enumeration skips deleted entries. GC repoints the directory to each verified relocated record before erasing its old sector. The linear implementation remains a test oracle. Native fault/capacity tests run against both modes; object tests use the indexed mode. Directory calls are foreground-only; this is not authorization to scan flash in audio IRQ.

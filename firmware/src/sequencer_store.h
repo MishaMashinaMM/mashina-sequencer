@@ -22,6 +22,10 @@
 #define SQST_MAX (SQST_SECTOR-SQST_HEADER-4u)
 #define SQST_MAGIC 0x3153u
 #define SQST_COMMIT 0x00u
+/* Offset units of four bytes, sorted by the record key in NOR.
+ * Every unique key (including tombstones) fits at worst-case geometry. */
+#define SQST_INDEX_CAP ((SQST_SECTOR/20u)*SQST_SECTORS)
+_Static_assert(SQST_SECTOR*SQST_SECTORS/4u<=65536u,"offset index fits uint16_t");
 enum { SQST_OK=0, SQST_IO=-1, SQST_FULL=-2, SQST_MISSING=-3,
        SQST_INVALID=-4, SQST_SMALL=-5 };
 typedef struct {
@@ -38,6 +42,8 @@ typedef struct {
     sqst_io_t io;
     sqst_sector_t sector[SQST_SECTORS];
     uint32_t generation;
+    uint16_t *index;
+    uint16_t index_count,index_cap;
     uint8_t ready;
 } sqst_t;
 typedef struct {uint32_t key,gen,off;uint16_t len;} sqst_record_t;
@@ -73,9 +79,62 @@ static inline int sqst_crc_flash(const sqst_t *s,uint32_t off,uint32_t n,uint32_
         *crc=sqst_crc(*crc,buf,z);off+=z;n-=z;
     }return SQST_OK;
 }
-static inline int sqst_mount(sqst_t *s,sqst_io_t io){
+/* Iterate validated records, including older versions and tombstones. */
+static inline int sqst_record(const sqst_t *s,uint32_t off,sqst_record_t *r){
+    uint8_t h[SQST_HEADER];
+    if(sqst_read(s,off,h,sizeof h))return SQST_IO;
+    r->off=off;r->len=(uint16_t)sqst_u16(h+2);r->key=sqst_u32(h+4);r->gen=sqst_u32(h+8);
+    if(sqst_u16(h)!=SQST_MAGIC||r->len>SQST_MAX||!r->key||!r->gen)return SQST_IO;
+    return SQST_OK;
+}
+/* Lower-bound search; reads only record headers, never payloads.
+ * The caller may supply a full-size index, or use the linear fallback.
+ */
+static inline int sqst_index_pos(const sqst_t *s,uint32_t key,uint32_t *pos,sqst_record_t *out){
+    uint32_t lo=0,hi=s->index_count;
+    while(lo<hi){
+        uint32_t mid=lo+(hi-lo)/2u;sqst_record_t r;
+        if(sqst_record(s,(uint32_t)s->index[mid]*4u,&r))return SQST_IO;
+        if(r.key<key)lo=mid+1u;else hi=mid;
+    }
+    *pos=lo;
+    if(lo==s->index_count)return SQST_MISSING;
+    sqst_record_t r;if(sqst_record(s,(uint32_t)s->index[lo]*4u,&r))return SQST_IO;
+    if(r.key!=key)return SQST_MISSING;
+    if(out)*out=r;
+    return SQST_OK;
+}
+static inline int sqst_index_publish(sqst_t *s,const sqst_record_t *r,int relocated){
+    if(!s->index)return SQST_OK;
+    uint32_t pos;sqst_record_t old;
+    int rc=sqst_index_pos(s,r->key,&pos,&old);
+    if(!rc){
+        /* GC must repoint to the verified copy BEFORE erasing the source,
+         * regardless of address order. Mount ties are deterministic. */
+        if(r->gen>old.gen||(r->gen==old.gen&&(relocated||r->off>old.off)))
+            s->index[pos]=(uint16_t)(r->off/4u);
+        return SQST_OK;
+    }
+    if(rc!=SQST_MISSING)return rc;
+    if(s->index_count>=s->index_cap)return SQST_FULL;
+    memmove(s->index+pos+1u,s->index+pos,(s->index_count-pos)*sizeof *s->index);
+    s->index[pos]=(uint16_t)(r->off/4u);s->index_count++;
+    return SQST_OK;
+}
+/* Iterate newest nondeleted objects of a key namespace in stable-ID order.
+ * cursor is an index position, initialized to zero by caller. */
+static inline int sqst_index_next(const sqst_t *s,uint32_t *cursor,uint32_t mask,uint32_t kind,sqst_record_t *out){
+    if(!s->ready||!s->index||!cursor||!out)return SQST_INVALID;
+    while(*cursor<s->index_count){
+        sqst_record_t r;
+        if(sqst_record(s,(uint32_t)s->index[(*cursor)++]*4u,&r))return SQST_IO;
+        if(r.len&&(r.key&mask)==kind){*out=r;return SQST_OK;}
+    }return SQST_MISSING;
+}
+static inline int sqst_mount_index(sqst_t *s,sqst_io_t io,uint16_t *index,uint32_t cap){
     memset(s,0,sizeof *s);s->io=io;
-    if(!io.read||!io.write||!io.erase)return SQST_INVALID;
+    if(!io.read||!io.write||!io.erase||(index&&cap<SQST_INDEX_CAP))return SQST_INVALID;
+    s->index=index;s->index_cap=index?(uint16_t)SQST_INDEX_CAP:0;
     for(uint32_t k=0;k<SQST_SECTORS;k++){
         uint32_t base=k*SQST_SECTOR,pos=0;uint8_t h[SQST_HEADER],mark;
         while(SQST_SECTOR-pos>=sqst_span(0)){
@@ -87,6 +146,8 @@ static inline int sqst_mount(sqst_t *s,sqst_io_t io){
             uint32_t c=sqst_crc(~0u,h,12);
             if(sqst_crc_flash(s,base+pos+SQST_HEADER,len,&c))return SQST_IO;
             if((~c)!=sqst_u32(h+12))break;
+            sqst_record_t r={key,gen,base+pos,(uint16_t)len};
+            int rc=sqst_index_publish(s,&r,0);if(rc)return rc;
             if(gen>s->generation)s->generation=gen;
             pos+=sqst_span(len);
         }
@@ -97,16 +158,10 @@ static inline int sqst_mount(sqst_t *s,sqst_io_t io){
     }
     s->ready=1;return SQST_OK;
 }
-/* Iterate validated records, including older versions and tombstones. */
-static inline int sqst_record(const sqst_t *s,uint32_t off,sqst_record_t *r){
-    uint8_t h[SQST_HEADER];
-    if(sqst_read(s,off,h,sizeof h))return SQST_IO;
-    r->off=off;r->len=(uint16_t)sqst_u16(h+2);r->key=sqst_u32(h+4);r->gen=sqst_u32(h+8);
-    if(sqst_u16(h)!=SQST_MAGIC||r->len>SQST_MAX||!r->key||!r->gen)return SQST_IO;
-    return SQST_OK;
-}
+static inline int sqst_mount(sqst_t *s,sqst_io_t io){return sqst_mount_index(s,io,0,0);}
 static inline int sqst_find(const sqst_t *s,uint32_t key,sqst_record_t *out){
     if(!s->ready||!key)return SQST_INVALID;
+    if(s->index){uint32_t pos;return sqst_index_pos(s,key,&pos,out);}
     sqst_record_t best={0,0,0,0};
     for(uint32_t k=0;k<SQST_SECTORS;k++){
         uint32_t base=k*SQST_SECTOR;
@@ -155,6 +210,8 @@ static inline int sqst_append(sqst_t *s,uint32_t k,uint32_t key,uint32_t gen,
     if(sqst_write(s,off+SQST_HEADER+len,&mark,1))goto fail;
     if(sqst_read(s,off+SQST_HEADER+len,&mark,1)||mark!=SQST_COMMIT)goto fail;
     s->sector[k].end=(uint16_t)(s->sector[k].end+span);
+    sqst_record_t r={key,gen,off,(uint16_t)len};
+    if(sqst_index_publish(s,&r,copy!=0))goto fail;
     return SQST_OK;
 fail:
     s->ready=0;return SQST_IO;
