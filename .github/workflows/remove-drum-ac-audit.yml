@@ -86,3 +86,52 @@ jobs:
           test ! -f firmware/src/drumac_tone.c
           test ! -f firmware/src/ui_ac.c
           git grep -nE '\b(ac_[a-zA-Z0-9_]+|AC_[A-Z0-9_]+|ENG_DRUMAC)\b' -- firmware/src web/emu/felucca_web.c || true
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: charlesvestal/fm1-x0x
+          ref: 37dbb026c7445a04f01b1c77e23fbdf8d362450e
+          path: build/upstream-x0x
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: emscripten-core/setup-emsdk@v15
+      - name: Generate assets and fetch BLE
+        run: |
+          python3 -m pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+          python3 -c "import sys;sys.path.insert(0,'tools');import build;build.generate()"
+          python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+          sh tools/fetch_ble_experiment.sh
+      - name: Build MASHINA DRUMS emulator
+        env:
+          MASHINA_EMU_REFS: '1'
+          MASHINA_EMU_LIB96: '1'
+          MASHINA_EMU_BLE: '1'
+          FELUCCA_UNIFIED_DRUMS: '1'
+          UD_CLASSIC: '1'
+          EMU_VERSION: ${{ github.ref_name == 'drums-kit-randomization' && '1.1-randomization-test' || '1.1' }}
+          EMU_PREVIEW: '0'
+          EMU_STORE_SUFFIX: ${{ github.ref_name == 'drums-kit-randomization' && '-mashina-drums-randomization-test' || '-mashina-drums-v1' }}
+        run: sh web/emu/build.sh
+      - name: Verify exact drum gain and scheduler arithmetic
+        run: |
+          cc -O1 -w -DUD_VOICES=28 -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src -o /tmp/unified-drums-test tests/unified_drums_test.c -lm
+          /tmp/unified-drums-test
+      - name: Validate remaining engines, sampler and device functions
+        run: |
+          python3 tools/pack_drums_factory.py --check
+          node tests/drum_smp_wasm_test.mjs
+          node tests/drum_smp_wire_wasm_test.mjs
+          node tests/classic_device_wasm_test.mjs
+          node tests/unified_device_wasm_test.mjs
+          node tests/drums_kit_randomization_test.mjs
+          node tests/drums_live_rx_test.mjs
+          node tests/unified_library_wasm_test.mjs
+          node tests/unified_layout_wasm_test.mjs
+          node tests/unified_wire_wasm_test.mjs
+          node tests/unified_wasm_test.mjs
