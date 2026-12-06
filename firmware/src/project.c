@@ -929,7 +929,7 @@ static uint32_t proj_packed_size(const project_t *q)
     {   /* optional sparse DRUM-LAB patch-bank block ('L' 'B', track mask, 12-bit pad mask per track) */
         uint32_t count = 0;
         for (t = 0; t < NPART; t++)
-            if ((q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND) && q->lab_mask[t])
+            if ((q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND) && q->lab_mask[t])
                 count += 2u + 10u * proj_bits(q->lab_mask[t] & 0x0FFFu);
         if (count) n += 3u + count;
     }
@@ -944,7 +944,7 @@ static uint32_t proj_packed_size(const project_t *q)
     {   /* optional per-track DRUM-LAB MIDI map ('L' 'N') */
         uint32_t count = 0;
         for (t = 0; t < NPART; t++)
-            if ((q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND) && q->lab_note_on[t]) count++;
+            if ((q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND) && q->lab_note_on[t]) count++;
         if (count) n += 3u + 12u * count;
     }
     {   /* optional per-track DRUM-X MIDI map ('D' 'N') */
@@ -956,8 +956,7 @@ static uint32_t proj_packed_size(const project_t *q)
     {   /* optional per-track fixed drum pan ('P' 'N'), signed -64..64 */
         uint32_t count = 0;
         for (t = 0; t < NPART; t++)
-            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB ||
-                q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND)
+            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND)
                 for (i = 0; i < 12u; i++)
                     if (q->pad_pan[t][i]) { count++; break; }
         if (count) n += 3u + 12u * count;
@@ -965,8 +964,7 @@ static uint32_t proj_packed_size(const project_t *q)
     {   /* optional per-track drum pitch offsets ('P' 'T'), signed -24..24 */
         uint32_t count = 0;
         for (t = 0; t < NPART; t++)
-            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB ||
-                q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND)
+            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND)
                 for (i = 0; i < 12u; i++)
                     if (q->pad_pitch[t][i]) { count++; break; }
         if (count) n += 3u + 12u * count;
@@ -974,8 +972,7 @@ static uint32_t proj_packed_size(const project_t *q)
     {   /* optional per-pad additive delay 'PD' */
         uint32_t count = 0;
         for (t = 0; t < NPART; t++)
-            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB ||
-                q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND)
+            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND)
                 for (i = 0; i < 12u; i++)
                     if (q->pad_timing[t][i]) { count++; break; }
         if (count) n += 3u + 12u * count;
@@ -990,7 +987,7 @@ static uint32_t proj_packed_size(const project_t *q)
     }
     {   /* optional global DRUM-LAB multipliers ('K' 'G') */
         uint32_t count = 0;
-        for (t = 0; t < NPART; t++) if (q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND)
+        for (t = 0; t < NPART; t++) if (q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND)
             for (i = 0; i < 8u; i++) if (q->lab_global[t][i] != 100u) { count++; break; }
         if (count) n += 3u + count * 8u;
     }
@@ -1106,7 +1103,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     {   /* Stage 20B: only modified DRUM-LAB pads consume project capacity. */
         uint32_t mask = 0;
         for (t = 0; t < NPART; t++)
-            if ((q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND) && q->lab_mask[t]) mask |= 1u << t;
+            if ((q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND) && q->lab_mask[t]) mask |= 1u << t;
         if (mask) {
             b[pos++] = 'L'; b[pos++] = 'B'; b[pos++] = (uint8_t)mask;
             for (t = 0; t < NPART; t++) {
@@ -1142,7 +1139,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     {   /* Stage 22A: save customized per-pad MIDI assignments only. */
         uint32_t mask = 0;
         for (t = 0; t < NPART; t++)
-            if ((q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND) && q->lab_note_on[t]) mask |= 1u << t;
+            if ((q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND) && q->lab_note_on[t]) mask |= 1u << t;
         if (mask) {
             b[pos++] = 'L'; b[pos++] = 'N'; b[pos++] = (uint8_t)mask;
             for (t = 0; t < NPART; t++)
@@ -1168,8 +1165,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     {   /* Stage 22B: pan values only on tracks with a non-centred pad. */
         uint32_t mask = 0, lane;
         for (t = 0; t < NPART; t++)
-            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB ||
-                q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND)
+            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND)
                 for (lane = 0; lane < 12u; lane++)
                     if (q->pad_pan[t][lane]) { mask |= 1u << t; break; }
         if (mask) {
@@ -1184,8 +1180,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     {   /* Stage 22B: pitch offsets only on tracks with a changed pad. */
         uint32_t mask = 0, lane;
         for (t = 0; t < NPART; t++)
-            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB ||
-                q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND)
+            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND)
                 for (lane = 0; lane < 12u; lane++)
                     if (q->pad_pitch[t][lane]) { mask |= 1u << t; break; }
         if (mask) {
@@ -1200,8 +1195,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     {   /* per-pad additive onset delay 'PD' */
         uint32_t mask = 0, lane;
         for (t = 0; t < NPART; t++)
-            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB ||
-                q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND)
+            if (q->t[t].engine == ENGI_DRUM || q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND)
                 for (lane = 0; lane < 12u; lane++)
                     if (q->pad_timing[t][lane]) { mask |= 1u << t; break; }
         if (mask) {
@@ -1232,7 +1226,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     }
     {   /* Stage 25E: kit-level multipliers, only non-neutral tracks. */
         uint32_t mask = 0;
-        for (t = 0; t < NPART; t++) if (q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND)
+        for (t = 0; t < NPART; t++) if (q->t[t].engine == ENGI_DRUMLAB || q->t[t].engine == ENGI_DRUMIND)
             for (i = 0; i < 8u; i++) if (q->lab_global[t][i] != 100u) { mask |= 1u << t; break; }
         if (mask) {
             b[pos++] = 'K'; b[pos++] = 'G'; b[pos++] = (uint8_t)mask;
@@ -1559,7 +1553,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         for (t = 0; t < NPART; t++) {
             uint16_t lanes;
             if (!(mask & (1u << t))) continue;
-            if (pos + 2u > room || (q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMAC && q->t[t].engine != ENGI_DRUMIND)) return 0;
+            if (pos + 2u > room || (q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMIND)) return 0;
             lanes = (uint16_t)(b[pos] | b[pos + 1u] << 8); pos += 2u;
             if (!lanes || (lanes & 0xF000u)) return 0;
             q->lab_mask[t] = lanes;
@@ -1582,7 +1576,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         pos += 3u;
         for (t = 0; t < NPART; t++) {
             if (!(mask & (1u << t))) continue;
-            if ((q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMAC && q->t[t].engine != ENGI_DRUMIND) || pos + 12u > room) return 0;
+            if ((q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMIND) || pos + 12u > room) return 0;
             for (uint32_t lane = 0; lane < 12u; lane++)
                 if (b[pos + lane] >= DLAB_KIND_COUNT || b[pos + lane] == DLAB_SNARE) return 0;
             memcpy(q->lab_kind[t], b + pos, 12u);
@@ -1597,7 +1591,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         pos += 3u;
         for (t = 0; t < NPART; t++) {
             if (!(mask & (1u << t))) continue;
-            if ((q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMAC && q->t[t].engine != ENGI_DRUMIND) || pos + 12u > room) return 0;
+            if ((q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMIND) || pos + 12u > room) return 0;
             for (lane = 0; lane < 12u; lane++)
                 if (b[pos + lane] > 127u) return 0;
             memcpy(q->lab_note[t], b + pos, 12u);
@@ -1627,8 +1621,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         pos += 3u;
         for (t = 0; t < NPART; t++) {
             if (!(mask & (1u << t))) continue;
-            if ((q->t[t].engine != ENGI_DRUM && q->t[t].engine != ENGI_DRUMLAB &&
-                 q->t[t].engine != ENGI_DRUMAC && q->t[t].engine != ENGI_DRUMIND) ||
+            if ((q->t[t].engine != ENGI_DRUM && q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMIND) ||
                 pos + 12u > room) return 0;
             for (lane = 0; lane < 12u; lane++) {
                 int32_t pan = (int8_t)b[pos + lane];
@@ -1645,8 +1638,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         pos += 3u;
         for (t = 0; t < NPART; t++) {
             if (!(mask & (1u << t))) continue;
-            if ((q->t[t].engine != ENGI_DRUM && q->t[t].engine != ENGI_DRUMLAB &&
-                 q->t[t].engine != ENGI_DRUMAC && q->t[t].engine != ENGI_DRUMIND) ||
+            if ((q->t[t].engine != ENGI_DRUM && q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMIND) ||
                 pos + 12u > room) return 0;
             for (lane = 0; lane < 12u; lane++) {
                 int32_t pit = (int8_t)b[pos + lane];
@@ -1663,8 +1655,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         pos += 3u;
         for (t = 0; t < NPART; t++) {
             if (!(mask & (1u << t))) continue;
-            if ((q->t[t].engine != ENGI_DRUM && q->t[t].engine != ENGI_DRUMLAB &&
-                 q->t[t].engine != ENGI_DRUMAC && q->t[t].engine != ENGI_DRUMIND) ||
+            if ((q->t[t].engine != ENGI_DRUM && q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMIND) ||
                 pos + 12u > room) return 0;
             for (lane = 0; lane < 12u; lane++)
                 if (b[pos + lane] > 50u) return 0;
@@ -1703,9 +1694,9 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         if (!mask || (mask >> NPART)) return 0;
         pos += 3u;
         for (t = 0; t < NPART; t++) if (mask & (1u << t)) {
-            if ((q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMAC && q->t[t].engine != ENGI_DRUMIND) || pos + 8u > room) return 0;
+            if ((q->t[t].engine != ENGI_DRUMLAB && q->t[t].engine != ENGI_DRUMIND) || pos + 8u > room) return 0;
             for (i = 0; i < 8u; i++)
-                if (b[pos + i] > (q->t[t].engine == ENGI_DRUMAC || q->t[t].engine == ENGI_DRUMIND ? 200u : 100u))
+                if (b[pos + i] > (q->t[t].engine == ENGI_DRUMIND ? 200u : 100u))
                     return 0;
             memcpy(q->lab_global[t], b + pos, 8u);
             pos += 8u;
@@ -2178,28 +2169,24 @@ static void project_capture(project_t *p)
                 break;
             }
         p->lab_mask[i] = trk[i].eng_req == ENGI_DRUMLAB ? drumlab_kit_dirty[i] :
-                         trk[i].eng_req == ENGI_DRUMAC ? ac_dirty[i] :
                           trk[i].eng_req == ENGI_DRUMIND ? ind_dirty[i] : 0u;
-        p->lab_note_on[i] = (trk[i].eng_req == ENGI_DRUMLAB || trk[i].eng_req == ENGI_DRUMAC || trk[i].eng_req == ENGI_DRUMIND) ? drumlab_midi_custom[i] : 0u;
+        p->lab_note_on[i] = (trk[i].eng_req == ENGI_DRUMLAB || trk[i].eng_req == ENGI_DRUMIND) ? drumlab_midi_custom[i] : 0u;
         if (p->lab_note_on[i])
             memcpy(p->lab_note[i], drumlab_midi_note[i], 12u);
         p->dx_note_on[i] = trk[i].eng_req == ENGI_DRUM ? drum_midi_custom[i] : 0u;
         if (p->dx_note_on[i])
             memcpy(p->dx_note[i], drum_midi_note[i], 12u);
-        if (trk[i].eng_req == ENGI_DRUM || trk[i].eng_req == ENGI_DRUMLAB ||
-            trk[i].eng_req == ENGI_DRUMAC || trk[i].eng_req == ENGI_DRUMIND)
+        if (trk[i].eng_req == ENGI_DRUM || trk[i].eng_req == ENGI_DRUMLAB || trk[i].eng_req == ENGI_DRUMIND)
             memcpy(p->pad_pan[i], drum_pad_pan[i], 12u);
-        if (trk[i].eng_req == ENGI_DRUM || trk[i].eng_req == ENGI_DRUMLAB ||
-            trk[i].eng_req == ENGI_DRUMAC || trk[i].eng_req == ENGI_DRUMIND)
+        if (trk[i].eng_req == ENGI_DRUM || trk[i].eng_req == ENGI_DRUMLAB || trk[i].eng_req == ENGI_DRUMIND)
             memcpy(p->pad_pitch[i], drum_pad_pitch[i], 12u);
-        if (trk[i].eng_req == ENGI_DRUM || trk[i].eng_req == ENGI_DRUMLAB ||
-            trk[i].eng_req == ENGI_DRUMAC || trk[i].eng_req == ENGI_DRUMIND)
+        if (trk[i].eng_req == ENGI_DRUM || trk[i].eng_req == ENGI_DRUMLAB || trk[i].eng_req == ENGI_DRUMIND)
             memcpy(p->pad_timing[i], drum_pad_delay[i], 12u);
         memcpy(p->perf_curve[i], drum_perf_curve[i], 12u);
         memcpy(p->perf_sound[i], drum_perf_sound[i], 12u);
         memcpy(p->perf_choke[i], drum_perf_choke[i], 12u);
         memcpy(p->perf_retrigger[i], drum_retrigger[i], 12u);
-        if (trk[i].eng_req == ENGI_DRUMLAB || trk[i].eng_req == ENGI_DRUMAC || trk[i].eng_req == ENGI_DRUMIND) {
+        if (trk[i].eng_req == ENGI_DRUMLAB || trk[i].eng_req == ENGI_DRUMIND) {
             drumlab_global_ensure(i);
             memcpy(p->lab_global[i], drumlab_global[i], 8u);
         } else for (uint32_t j = 0; j < 8u; j++) p->lab_global[i][j] = 100u;
@@ -2211,14 +2198,6 @@ static void project_capture(project_t *p)
                     memcpy(p->lab_patch[i][lane], ind_patch[i][lane], 8u);
                     p->lab_patch[i][lane][8] = ind_override[i][lane];
                     p->lab_patch[i][lane][9] = 0u;
-                }
-        } else if (trk[i].eng_req == ENGI_DRUMAC) {
-            ac_patch_ensure(&trk[i]);
-            for (lane = 0; lane < AC_NPAD; lane++)
-                if (p->lab_mask[i] & (1u << lane)) {
-                    memcpy(p->lab_patch[i][lane], ac_patch[i][lane], 8u);
-                    p->lab_patch[i][lane][8] = ac_override[i][lane] & 127u;
-                    p->lab_patch[i][lane][9] = ac_override[i][lane] >> 7;
                 }
         } else {
             drumlab_kit_ensure(&trk[i]);
@@ -2475,7 +2454,7 @@ static void sound_put(project_t *p, uint32_t k)
         memcpy(dx_snd, p->dx_snd, sizeof dx_snd);
         memcpy(dx_lay, p->dx_lay, sizeof dx_lay);
     }
-    if (e == ENGI_DRUMAC || e == ENGI_DRUMIND) {
+    if (e == ENGI_DRUMIND) {
         uint32_t ti = k % NTRK;
         drumlab_midi_custom[ti] = p->lab_note_on[ti];
         if (drumlab_midi_custom[ti])
@@ -2511,20 +2490,7 @@ static void sound_put(project_t *p, uint32_t k)
                 ind_dirty[ti] |= (uint16_t)(1u << lane);
             }
     }
-    if (e == ENGI_DRUMAC) {
-        uint32_t ti = k % NTRK, lane;
-        ac_patch_reset(t);
-        memcpy(drumlab_global[ti], p->lab_global[ti], 8u);
-        drumlab_global_ready[ti] = 1u;
-        ac_patch_ensure(t);
-        for (lane = 0; lane < AC_NPAD; lane++)
-            if (p->lab_mask[ti] & (1u << lane)) {
-                memcpy(ac_patch[ti][lane], p->lab_patch[ti][lane], 8u);
-                ac_override[ti][lane] = (uint8_t)(p->lab_patch[ti][lane][8] |
-                                        (p->lab_patch[ti][lane][9] << 7));
-                ac_dirty[ti] |= (uint16_t)(1u << lane);
-            }
-    }
+
     if (e == ENGI_DRUM) {
         uint32_t ti = k % NTRK;
         drum_midi_custom[ti] = p->dx_note_on[ti];
@@ -2741,7 +2707,7 @@ static int project_restore_runtime(const project_t *input)
         drum_midi_custom[k] = p->t[k].engine == ENGI_DRUM ? p->dx_note_on[k] : 0u;
         if (drum_midi_custom[k])
             memcpy(drum_midi_note[k], p->dx_note[k], 12u);
-        drumlab_midi_custom[k] = (p->t[k].engine == ENGI_DRUMLAB || p->t[k].engine == ENGI_DRUMAC || p->t[k].engine == ENGI_DRUMIND) ? p->lab_note_on[k] : 0u;
+        drumlab_midi_custom[k] = (p->t[k].engine == ENGI_DRUMLAB || p->t[k].engine == ENGI_DRUMIND) ? p->lab_note_on[k] : 0u;
         if (drumlab_midi_custom[k])
             memcpy(drumlab_midi_note[k], p->lab_note[k], 12u);
         drumlab_kit_ready[k] = 0;
@@ -2757,18 +2723,7 @@ static int project_restore_runtime(const project_t *input)
                 }
             continue;
         }
-        if (p->t[k].engine == ENGI_DRUMAC) {
-            ac_patch_reset(&trk[k]);
-            ac_patch_ensure(&trk[k]);
-            for (lane = 0; lane < AC_NPAD; lane++)
-                if (p->lab_mask[k] & (1u << lane)) {
-                    memcpy(ac_patch[k][lane], p->lab_patch[k][lane], 8u);
-                    ac_override[k][lane] = (uint8_t)(p->lab_patch[k][lane][8] |
-                                           (p->lab_patch[k][lane][9] << 7));
-                    ac_dirty[k] |= (uint16_t)(1u << lane);
-                }
-            continue;
-        }
+
         if (p->t[k].engine != ENGI_DRUMLAB) continue;
         drumlab_kit_ensure(&trk[k]);
         for (lane = 0; lane < 12u; lane++)

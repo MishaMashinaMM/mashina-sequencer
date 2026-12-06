@@ -37,12 +37,7 @@ static uint32_t mpr_current_sound_hash(const track_t *t)
         h=mpr_hash_bytes(h,drumlab_kit[k],sizeof drumlab_kit[k]);
         h=mpr_hash_bytes(h,&drumlab_kit_dirty[k],sizeof drumlab_kit_dirty[k]);
     }
-    if(t->eng_req==ENGI_DRUMAC) {
-        ac_patch_ensure((track_t *)t);
-        h=mpr_hash_bytes(h,ac_patch[k],sizeof ac_patch[k]);
-        h=mpr_hash_bytes(h,ac_override[k],sizeof ac_override[k]);
-        h=mpr_hash_bytes(h,&ac_dirty[k],sizeof ac_dirty[k]);
-    }
+
     if(t->eng_req==ENGI_DRUMIND) {
         ind_patch_ensure((track_t *)t);
         h=mpr_hash_bytes(h,ind_patch[k],sizeof ind_patch[k]);
@@ -283,7 +278,7 @@ static void mpr_apply_project_settings(const project_t *p,const uint8_t refs[NTR
         memcpy(drum_retrigger[k],p->perf_retrigger[k],12u);
         drum_midi_custom[k]=(uint8_t)(e==ENGI_DRUM && p->dx_note_on[k]);
         if(drum_midi_custom[k])memcpy(drum_midi_note[k],p->dx_note[k],12u);
-        drumlab_midi_custom[k]=(uint8_t)((e==ENGI_DRUMLAB || e==ENGI_DRUMAC ||
+        drumlab_midi_custom[k]=(uint8_t)((e==ENGI_DRUMLAB ||
                                           e==ENGI_DRUMIND) && p->lab_note_on[k]);
         if(drumlab_midi_custom[k])memcpy(drumlab_midi_note[k],p->lab_note[k],12u);
         if(refs[k]==MPR_EMPTY)t->p[P_MUTE]=1; /* no stale sound from prior section */

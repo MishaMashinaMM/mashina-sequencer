@@ -30,7 +30,7 @@ _Static_assert(UPD_MARK_AT < UP_FM_AT, "USER record must have spare packed bytes
 
 static int upd_engine(uint32_t e)
 {
-    return e == ENGI_DRUM || e == ENGI_DRUMLAB || e == ENGI_DRUMAC || e == ENGI_DRUMIND;
+    return e == ENGI_DRUM || e == ENGI_DRUMLAB || e == ENGI_DRUMIND;
 }
 
 /* Bit-packed 7-bit values are read/written without any dependency on CPU
@@ -214,15 +214,7 @@ static int upd_store(uint32_t k, track_t *t)
         }
     } else {
         uint16_t mask;
-        if (t->eng_req == ENGI_DRUMAC) {
-            ac_patch_ensure(t);
-            mask = ac_dirty[ti];
-            for (lane = 0; lane < 12u; lane++) {
-                for (field = 0; field < 8u; field++)
-                    values[lane * 8u + field] = ac_patch[ti][lane][field];
-                data[84u + lane] = ac_override[ti][lane];
-            }
-        } else {
+ {
             ind_patch_ensure(t);
             mask = ind_dirty[ti];
             for (lane = 0; lane < 12u; lane++) {
@@ -255,9 +247,6 @@ static void upd_track_load_data(track_t *t, const up_rec_t *r, const uint8_t *da
         drumlab_kit_ready[ti] = 0u;
         drumlab_kit_dirty[ti] = 0u;
         drumlab_kit_ensure(t);
-    } else if (t->eng_req == ENGI_DRUMAC) {
-        ac_patch_reset(t);
-        ac_patch_ensure(t);
     } else {
         ind_patch_reset(t);
         ind_patch_ensure(t);
@@ -283,17 +272,10 @@ static void upd_track_load_data(track_t *t, const up_rec_t *r, const uint8_t *da
         mask = (uint16_t)(data[96] | (uint16_t)data[97] << 8u) & 0x0FFFu;
         for (lane = 0; lane < 12u; lane++) {
             for (field = 0; field < 8u; field++)
-                if (t->eng_req == ENGI_DRUMAC)
-                    ac_patch[ti][lane][field] = values[lane * 8u + field];
-                else
-                    ind_patch[ti][lane][field] = values[lane * 8u + field];
-            if (t->eng_req == ENGI_DRUMAC)
-                ac_override[ti][lane] = data[84u + lane];
-            else
-                ind_override[ti][lane] = data[84u + lane];
+                ind_patch[ti][lane][field] = values[lane * 8u + field];
+            ind_override[ti][lane] = data[84u + lane];
         }
-        if (t->eng_req == ENGI_DRUMAC) ac_dirty[ti] = mask;
-        else ind_dirty[ti] = mask;
+        ind_dirty[ti] = mask;
     }
 }
 /* USER bank uses the same independent-data loader as the flash-backed library.

@@ -611,7 +611,7 @@ static int page_visible(uint32_t i)
     if (PAGES[i].graph == GR_DXSND)  /* X-MOD belongs only to DRUM-X; LAB has four SOUND pages */
         return trk_eng(TSEL) == ENGI_DRUM ||
                (trk_eng(TSEL) == ENGI_DRUMLAB && PAGES[i].title[0] != 'X') ||
-               ((trk_eng(TSEL) == ENGI_DRUMAC || trk_eng(TSEL) == ENGI_DRUMIND) && PAGES[i].title[0] != 'X' &&
+               ((trk_eng(TSEL) == ENGI_DRUMIND) && PAGES[i].title[0] != 'X' &&
                 PAGES[i].title[6] != '4');
     if (PAGES[i].graph == GR_DXIMG) /* DRUM-X-specific KIT 3 / IMAGE */
         return trk_eng(TSEL) == ENGI_DRUM;
@@ -621,15 +621,12 @@ static int page_visible(uint32_t i)
         return trk_eng(TSEL) == ENGI_INDUSTRIAL || trk_eng(TSEL) == ENGI_BRASS || trk_eng(TSEL) == ENGI_ATMOS;
     if (PAGES[i].scope == SC_TRACK && ((PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7) ||
         (PAGES[i].id[0] >= P_LN8 && PAGES[i].id[0] <= P_LN11)))
-        return trk_eng(TSEL) == ENGI_DRUM || trk_eng(TSEL) == ENGI_DRUMLAB ||
-               trk_eng(TSEL) == ENGI_DRUMAC || trk_eng(TSEL) == ENGI_DRUMIND;
+        return trk_eng(TSEL) == ENGI_DRUM || trk_eng(TSEL) == ENGI_DRUMLAB || trk_eng(TSEL) == ENGI_DRUMIND;
     if (PAGES[i].graph == GR_FOCUS)                     /* (0.8.5) FOCUS: a synth's (FM6: OPERATOR, DRUM: SOUND) */
-        return trk_eng(TSEL) != ENGI_DRUM && trk_eng(TSEL) != ENGI_DRUMLAB &&
-               trk_eng(TSEL) != ENGI_DRUMAC && trk_eng(TSEL) != ENGI_DRUMIND && trk_eng(TSEL) != ENGI_FM6 &&
+        return trk_eng(TSEL) != ENGI_DRUM && trk_eng(TSEL) != ENGI_DRUMLAB && trk_eng(TSEL) != ENGI_DRUMIND && trk_eng(TSEL) != ENGI_FM6 &&
                !(FELUCCA_FM4 && trk_eng(TSEL) == ENGI_DIGITAL);
     if (PAGES[i].id[0] == P_ALLOC)                      /* (0.8.5) VOICE 2: not a kit's */
-        return trk_eng(TSEL) != ENGI_DRUM && trk_eng(TSEL) != ENGI_DRUMLAB &&
-               trk_eng(TSEL) != ENGI_DRUMAC && trk_eng(TSEL) != ENGI_DRUMIND;
+        return trk_eng(TSEL) != ENGI_DRUM && trk_eng(TSEL) != ENGI_DRUMLAB && trk_eng(TSEL) != ENGI_DRUMIND;
     if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)   /* (0.6.10) OPERATOR, OP ENV, OPERATOR 2: FM6's */
         return trk_eng(TSEL) == ENGI_FM6;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_WRDEP)   /* (0.7.8) ROTOR: WHEEL's */
@@ -1462,10 +1459,7 @@ static void set_engine_of(track_t *t, uint32_t ei)
         ind_patch_reset(t);
         drumlab_global_reset((uint32_t)(t - trk));
     }
-    if (ei % NENGINES == ENGI_DRUMAC) {
-        ac_patch_reset(t);
-        drumlab_global_reset((uint32_t)(t - trk));
-    }
+
     fm1_irq_on();
     load_end(t);
 }
@@ -1486,10 +1480,7 @@ static void apply_preset(uint32_t pi)                 /* the selected track's so
         ind_patch_reset(TSEL);
         drumlab_global_reset((uint32_t)(TSEL - trk));
     }
-    if (trk_eng(TSEL) == ENGI_DRUMAC) {
-        ac_patch_reset(TSEL);
-        drumlab_global_reset((uint32_t)(TSEL - trk));
-    }
+
     if (trk_eng(TSEL) == ENGI_DRUMLAB) {                /* a new kit preset replaces its independent pad patches */
         uint32_t ti = (uint32_t)(TSEL - trk);
         if (ti < NPART) {
@@ -1996,10 +1987,11 @@ static void lab_cards(const page_t *pg);
 static void ind_knob(const page_t *pg, uint32_t k, int32_t s);
 static void ind_cards(const page_t *pg);
 static const char *ind_level_name(uint32_t lane);
-static void ac_knob(const page_t *pg, uint32_t k, int32_t s);
-static void ac_cards(const page_t *pg);
-static const char *ac_level_name(uint32_t lane);
-static const char *ac_global_name(uint32_t field);
+static const char *noise_global_name(uint32_t field)
+{
+    static const char *const names[]={"TONE","DAMP","BODY","ATTACK","BRIGHT","TEXTURE","RING","LEVEL"};
+    return field<8u?names[field]:"";
+}
 static void dx_kit3_knob(uint32_t k, int32_t s);      /* (0.6.54) KIT 3: TONE's BP, FEEDBK */
 #define DX_KIT3(pg) ((pg)->graph == GR_DXIMG && (pg)->title[0] == 'K')   /* (0.6.58) GR_DXIMG: KIT 3, or STEREO (IMAGE) */
 static void dx_kit3_cards(void);

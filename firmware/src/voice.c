@@ -724,13 +724,11 @@ static void trk_note_off_raw(track_t *t, uint32_t note);
 
 static int timing_is_drum(uint32_t engine)
 {
-    return engine == ENGI_DRUM || engine == ENGI_DRUMLAB ||
-           engine == ENGI_DRUMAC || engine == ENGI_DRUMIND;
+    return engine == ENGI_DRUM || engine == ENGI_DRUMLAB || engine == ENGI_DRUMIND;
 }
 static uint32_t drum_delay_lane(const track_t *t, uint32_t note)
 {
     if (t->eng_req == ENGI_DRUM) return drum_lane(note);
-    if (t->eng_req == ENGI_DRUMAC) return ac_kind(note);
     return drumlab_lane(note);
 }
 static uint32_t timing_samples(uint32_t ms)
@@ -878,13 +876,7 @@ static void trk_note_on_raw(track_t *t, uint32_t note, uint32_t vel)
             vel = drum_perf_velocity(ti, lane, vel);
         }
     }
-    if (t->engine == ENGI_DRUMAC && ac_kind(note) == AC_HAT_C) {
-        /* Choke across octaves too: closed hat kills only open-hat tails,
-         * preserving independent crash and ride cymbals. */
-        for (i = 0; i < NVOICE; i++)
-            if (t->v[i].active && ac_kind(t->v[i].note) == AC_HAT_O)
-                voice_kill(&t->v[i]);
-    }
+
     mod_note(t, note, vel);                             /* the matrix's VEL / KEY / RAND */
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
@@ -940,15 +932,14 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         }
         return;
     }
-    if ((t->eng_req == ENGI_DRUMLAB || t->eng_req == ENGI_DRUMAC ||
+    if ((t->eng_req == ENGI_DRUMLAB ||
          t->eng_req == ENGI_DRUMIND) && ti < NPART && drumlab_midi_custom[ti]) {
         /* Every matching lane is a separate hit, including duplicate MIDI
          * assignments on the same track. Voice stealing remains centralized
          * in voice_alloc: the global NVOICE budget is unchanged. */
         for (lane = 0; lane < DLAB_LANES; lane++)
             if (drumlab_midi_note[ti][lane] == note)
-                trk_note_on_raw(t, t->eng_req == ENGI_DRUMAC ?
-                                    AC_NOTES[lane] : 36u + lane, vel);
+                trk_note_on_raw(t, 36u + lane, vel);
         return;
     }
     trk_note_on_raw(t, note, vel);
@@ -1013,12 +1004,11 @@ static void trk_note_off(track_t *t, uint32_t note)
         }
         return;
     }
-    if ((t->eng_req == ENGI_DRUMLAB || t->eng_req == ENGI_DRUMAC ||
+    if ((t->eng_req == ENGI_DRUMLAB ||
          t->eng_req == ENGI_DRUMIND) && ti < NPART && drumlab_midi_custom[ti]) {
         for (lane = 0; lane < DLAB_LANES; lane++)
             if (drumlab_midi_note[ti][lane] == note)
-                trk_note_off_raw(t, t->eng_req == ENGI_DRUMAC ?
-                                     AC_NOTES[lane] : 36u + lane);
+                trk_note_off_raw(t, 36u + lane);
         return;
     }
     trk_note_off_raw(t, note);
@@ -1269,7 +1259,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         t->mo_cur = (uint16_t)(c + clamp(g - c, -(3 << 8), 3 << 8));
     }
     dx_xon = 0;                                         /* (0.6.48) a DRUM part's IMAGE and SENDs (eng_drum.c) */
-    if (e == &ENG_DRUM || e == &ENG_DRUMLAB || e == &ENG_DRUMAC || e == &ENG_DRUMIND)
+    if (e == &ENG_DRUM || e == &ENG_DRUMLAB || e == &ENG_DRUMIND)
         drum_side_begin(t, n);
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
