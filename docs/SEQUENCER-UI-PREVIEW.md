@@ -20,3 +20,6 @@ Sixteen original synthesized one-shots, generated deterministically by tools/gen
 
 ## Song playback follow
 LFO 1/4 highlights the actual playing arrangement entry in cyan and scrolls it into view. Randomized playback highlights the source entry chosen by the scheduler, even when duplicate patterns occur. During count-in no arrangement row is highlighted; COUNT-IN is shown instead. The edit cursor is preserved and returns on stop. No storage or timing changes.
+
+## 32-step patterns
+EDIT length 1–32 (new patterns still 16); SELECT traverses both 16-column pages in either direction, with 1/2 and 2/2 breadcrumbs. Shortening hides but preserves hits; extending restores them. A 16-step or shorter pattern retains the existing one-page editor. Live progress bar scales to 32 steps. Scheduler and MIDI capture use the expanded grid. Adaptive pattern codec selects the smallest sparse/bitmap format and is used by duplicate, tested natively and in WASM. Permanent object store remains pending; no flash writes to the reserved song area.

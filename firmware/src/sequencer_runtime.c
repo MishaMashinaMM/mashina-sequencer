@@ -5,8 +5,8 @@
 #define SQ_PN 8u
 #define SQ_SN 4u
 #define SQ_ROWS 24u
-typedef struct {uint8_t vel;int8_t timing,pitch;uint8_t layer;} sq_hit_t;
-typedef struct {char name[17];uint8_t used,len;sq_hit_t hit[16][16];} sq_pat_t;
+#include "sequencer_pattern_codec.h"
+static uint8_t sq_code_buf[SQ_CODE_MAX] __attribute__((section(".pool"),aligned(4)));
 typedef struct {uint8_t pat,rep;uint16_t bpm;} sq_row_t;
 typedef struct {char name[17];uint8_t used,n,kit,repeat,level,count,countpat,random;int8_t trn;uint16_t bpm;sq_row_t row[SQ_ROWS];} sq_song_t;
 static sq_pat_t sq_pat[SQ_PN];
@@ -35,7 +35,7 @@ static uint8_t sq_run_song,sq_play_row=255,sq_next_play_row=255;
 static uint8_t sq_next_pat,sq_next_row,sq_next_rep,sq_next_pass,sq_next_count,sq_next_valid;
 static uint16_t sq_next_bpm;
 static uint32_t sq_rng=0x1234567u,sq_elapsed,sq_step_frames,sq_duration;
-static uint16_t sq_fired[16],sq_next_fired;
+static uint16_t sq_fired[SQ_STEPS],sq_next_fired;
 static uint32_t sq_hits_played;
 static uint32_t sq_rand(void){sq_rng^=sq_rng<<13;sq_rng^=sq_rng>>17;sq_rng^=sq_rng<<5;return sq_rng;}
 static uint32_t sq_frames(uint32_t bpm){return (FS*15u+bpm/2u)/bpm;}

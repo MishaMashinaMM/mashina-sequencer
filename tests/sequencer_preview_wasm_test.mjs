@@ -129,3 +129,33 @@ let randomized=false;
 for(let j=1;j<8;j++){advanceRow();settle();const row=e.web_sq_test_play_row();assert.deepEqual(highlighted(),[Math.min(row,9)]);assert.equal(e.web_sq_test_state(3),row===1?0:row%2);if(row!==e.web_sq_test_state(6))randomized=true;}
 assert.ok(randomized,'random source row differs from logical row');tap(10);settle();assert.deepEqual(highlighted(),[2]);
 console.log('PASS: song playback follows actual arrangement rows, count-in, duplicate patterns, auto-scroll, random choices and edit cursor restoration');
+
+// 32-step panel, hidden hits, actual encoded duplicate, recording and playback.
+press(9);turn(2,-20);assert.equal(e.web_sq_live_state(13),0);turn(1,-20);turn(0,-40);
+press(4);turn(3,32);assert.equal(e.web_sq_test_length(0),32);press(9);
+turn(0,15);assert.equal(e.web_sq_live_state(8),15);shot('17-seq-first-half');
+turn(0,1);assert.equal(e.web_sq_live_state(8),16);shot('18-seq-second-half');
+assert.equal(e.web_sq_test_hit(0,0,16,0,0,0,0),1);turn(3,1);
+assert.equal(e.web_sq_test_get(0,0,16,0),128);turn(0,15);assert.equal(e.web_sq_live_state(8),31);
+turn(3,1);assert.equal(e.web_sq_test_get(0,0,31,0),128);shot('19-seq-step32');
+turn(0,-16);assert.equal(e.web_sq_live_state(8),15);
+press(4);turn(3,-32);assert.equal(e.web_sq_test_length(0),1);
+assert.equal(e.web_sq_test_get(0,0,31,0),128,'hidden hit survives shortening');
+press(9);turn(0,32);assert.equal(e.web_sq_live_state(8),15);press(4);turn(3,32);assert.equal(e.web_sq_test_length(0),32);
+assert.equal(e.web_sq_test_get(0,0,31,0),128);
+assert.ok(e.web_sq_test_encoded(0)>0);
+turn(4,1);press(13);let duplicate=e.web_sq_live_state(13);
+assert.notEqual(duplicate,0);assert.equal(e.web_sq_test_length(duplicate),32);
+assert.equal(e.web_sq_test_get(duplicate,0,16,0),128);assert.equal(e.web_sq_test_get(duplicate,0,31,0),128);
+press(12);press(9);turn(2,-20);
+for(let pad=0;pad<16;pad++)for(let step=0;step<32;step++)e.web_sq_test_hit(0,pad,step,0,0,0,0);
+for(const step of [0,15,16,31])e.web_sq_test_hit(0,0,step,100,0,0,1);
+assert.equal(e.web_sq_test_encoded(0),8+7+4*4);assert.equal(e.web_sq_test_encoding(),0);
+e.web_sq_test_start(0);
+function reachStep(step){for(let j=0;j<3000;j++){e.web_render(256);if(e.web_sq_test_state(1)===step)return;}throw Error('did not reach step '+step);}
+reachStep(15);assert.equal(e.web_sq_test_state(2),2);reachStep(16);assert.equal(e.web_sq_test_state(2),3);
+reachStep(31);assert.equal(e.web_sq_test_state(2),4);reachStep(0);assert.equal(e.web_sq_test_state(2),5);
+e.web_sq_test_stop();
+e.web_sq_test_rec(1);e.web_sq_test_start(0);reachStep(16);e.web_ud_device_midi(1,0x90,36,73);e.web_render(256);
+assert.equal(e.web_sq_test_get(0,0,16,0),73);assert.equal(e.web_sq_test_get(0,0,16,3),2);e.web_sq_test_stop();e.web_sq_test_rec(0);
+console.log('PASS: 32-step SELECT navigation, retained hidden hits, codec-backed duplicate, step 16/17/32 playback and second-half MIDI recording');

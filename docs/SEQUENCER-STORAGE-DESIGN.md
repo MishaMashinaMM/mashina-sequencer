@@ -1,17 +1,18 @@
-# Sequencer storage design (proposal, not implemented)
+# Sequencer storage design (adaptive codec implemented; persistent store pending)
 
-## Baseline and new partition
-Prior single-track build: 298360 bytes in 510608-byte slot. New application slot: 346768 bytes (0x54A90). Encrypted application/config ends by 0x59000. 96 KiB song region 0x59000–0x70FFF (reserved, write-disabled); sample tail 0x71000–0x92FFF. Eight USER kits use 3 A/B banks at A0000–A5FFF; no library or legacy project sections. Reclaimed kit sectors A6000–B5FFF (64 KiB) and project sectors D0000–D5FFF/D8000–D9FFF (32 KiB), plus 64 KiB formerly encrypted, expand the bank to 96 sectors (384 KiB), 392704 PCM bytes. The old 56-sector prefix order is retained. Q19.13 playback covers the entire bank. New layout marker 11. Installer preservation requires physical validation and backups.
+## Partition
+Application slot 346768 B, encrypted application/config ends by 0x59000. Reserved pattern/song region 0x59000–0x70FFF (96 KiB, write-disabled). Sample bank remains 96 sectors / 392704 usable PCM bytes; loader-written tail first, layout 12. Eight USER kits unchanged.
 
-## Pattern
-16 steps, one sampler track, 16 pads (each triggers its existing A/B layer logic). A 16-bit step mask per pad = 32 bytes per pattern; provisional 8-byte record header = 40 bytes. 600 basic patterns cost 24000 bytes (23.4375 KiB). Optional per-pad velocity adds 16 bytes, total 56 bytes/pattern (32.8125 KiB for 600). Dense per-hit 7-bit velocity with zero as off: 256 bytes + header = 264 bytes/pattern (154.6875 KiB for 600). Sparse velocity overrides can retain compact patterns.
+## Adaptive pattern format v1
+One sampler track, 16 pads, 1–32 active steps (default 16). The codec preserves all 512 potential hit positions, including hits hidden by shortening. Eight-byte portable header: SQ magic, version, length, name length, encoding, little-endian count; 1–16 ASCII name bytes. No C struct padding on disk. Stable object ID, CRC, commit and generation belong to the future outer store.
 
-MIDI RX is ANY/1–16, independently configured for the single sampler track. Internal step triggers address pads directly; external MIDI output routing is a separate future sequencer design issue.
+Choose the smaller of:
+- Sparse: four bytes per active hit (9-bit position, 8-bit velocity including ON=128, 7-bit timing -50..50, 6-bit transpose -24..24, 2-bit layer). Distinct explicit velocity 100 is preserved.
+- Bitmap: 16 pad masks of 16 or 32 bits (32 or 64 bytes), plus four bytes per customized hit. Default ON has velocity 100 at playback, zero timing/transpose, BOTH layers. 32-bit masks if length exceeds 16 or hidden hits occupy the second half.
 
-## Song
-Variable-length name/header + ordered list of 16-bit stable pattern IDs and 16-bit repeat counts (4 bytes/entry). A pattern is stored once and referenced wherever needed, inspired by the Q-80 motif mechanism. No fixed number of songs or arrangement steps: actual maximum is finite and constrained by available space. Edit an existing pattern to change all references; clone to edit independently. Prevent deletion of referenced patterns or require explicit replacement.
+With 10-character names, 20 customized hits encode to 98 bytes. 505 such patterns occupy 49490 bytes; 32430 bytes remain from the provisional 81920-byte usable budget, or 8107 four-byte song entries before outer object overhead. A dense 32-step default pattern is 82 bytes; dense 16-step default pattern 50 bytes. Sparse wins ties. Measured by the native codec tests, not a final store capacity claim.
 
-## Persistence
-Use a shared, sector-aware variable-length record store with CRC, commit markers, reclaim/compaction, and reserved spare sectors. Reserve provisionally 16 KiB for metadata/GC; actual worst-case overhead requires implementation and tests. Keep active/next pattern in RAM, stream arrangements from flash; avoid loading all patterns into RAM. Do not erase/program flash during audio playback without a validated non-blocking or stopped-transport write path.
+MIDI RX ANY/1–16; internal hits address pads. External MIDI output is a separate future issue.
 
-For 96 KiB shared storage with a provisional 16 KiB reserve, 600 basic patterns leave 57920 bytes (56.56 KiB) for songs and optional data, or 14480 four-byte arrangement references before song headers. With per-pad velocity, 48320 bytes (47.19 KiB) remain. No sequencing code or song-sector writes yet.
+## Song and persistence
+Variable-length song header/name and ordered references to stable 16-bit pattern IDs, repeat counts and optional BPM override. Target packed four-byte references (16-bit ID, 7-bit repeat, 9-bit tempo code); never copy patterns into songs. No count limit other than memory/addressability. Prevent referenced pattern deletion. Shared variable-length sector-aware store with CRC, commit markers and reclaim/compaction; provisionally 16 KiB reserved for GC/metadata. Active/next pattern decoded in RAM; stream arrangements. No writes to this region yet. Current eight RAM-only pattern slots are an emulator/runtime preview, not the final maximum. Real codec is exercised on pattern duplication and native tests; persistent IDs, storage allocation, song/live objects, and power-fail recovery remain to implement.
