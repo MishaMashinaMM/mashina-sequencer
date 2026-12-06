@@ -475,6 +475,16 @@ EXPORT int32_t web_ud_hit_state(uint32_t track,uint32_t pad,uint32_t layer,uint3
     const ud_voice_t *best=0;for(uint32_t k=0;k<UD_VOICES;++k){const ud_voice_t *v=&ud_device.voice[k];if(v->active&&v->track==track&&v->pad==pad&&v->layer==layer&&(!best||v->age>best->age))best=v;}
     if(!best)return -9999;switch(field){case 0:return best->hit_gain;case 1:return best->pitch16;case 2:return best->velocity;case 3:return best->wait;case 4:return 0;default:return -9999;}}
 EXPORT void web_sq_test_init(void){sq_init();}
+static int web_sq_long_row(void *ctx,uint32_t i,sqob_row_t *r){(void)ctx;*r=(sqob_row_t){(uint16_t)(256u+i%24u),0,1};return 0;}
+EXPORT int32_t web_sq_seed_long(void){
+    sq_init();if(sq_running||!sq_store.ready)return -99;
+    sq_pat_t p;memset(&p,0,sizeof p);p.used=1;p.len=1;str_cpy(p.name,"LONG",17);p.hit[0][0]=(sq_hit_t){100,0,0,1};
+    int rc=0;udl_io=5;
+    for(uint32_t j=256;j<280&&!rc;j++)rc=sqob_pattern_save(&sq_store,j,&p,sq_code_buf,sizeof sq_code_buf);
+    sqob_song_t s;memset(&s,0,sizeof s);str_cpy(s.name,"LONG SONG",17);s.rows=300;s.bpm=300;s.kit=1;s.repeat=1;s.level=100;s.count=1;
+    if(!rc)rc=sqob_song_save(&sq_store,400,&s,web_sq_long_row,0,sq_code_buf,sizeof sq_code_buf);
+    udl_io=0;return rc;
+}
 EXPORT int32_t web_sq_store_result(void){return sq_store_result;}
 EXPORT uint32_t web_sq_store_busy(void){return sq_store_busy();}
 EXPORT uint32_t web_sq_store_count(uint32_t kind){uint32_t cursor=0,n=0;sqst_record_t r;while(!sqst_index_next(&sq_store,&cursor,SQOB_KIND,kind<<24,&r))n++;return n;}

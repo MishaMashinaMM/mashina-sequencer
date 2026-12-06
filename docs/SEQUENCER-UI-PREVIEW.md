@@ -23,3 +23,15 @@ LFO 1/4 highlights the actual playing arrangement entry in cyan and scrolls it i
 
 ## 32-step patterns
 EDIT length 1–32 (new patterns still 16); SELECT traverses both 16-column pages in either direction, with 1/2 and 2/2 breadcrumbs. Shortening hides but preserves hits; extending restores them. A 16-step or shorter pattern retains the existing one-page editor. Live progress bar scales to 32 steps. Scheduler and MIDI capture use the expanded grid. Adaptive pattern codec selects the smallest sparse/bitmap format and is used by duplicate, tested natively and in WASM. Permanent object store remains pending; no flash writes to the reserved song area.
+
+## Hardware-test candidate
+Patterns, songs and LIVE configuration now use the indexed 96 KiB NOR object
+store. Pattern IDs and arrangement rows are 16-bit. Sixteen decoded cache
+entries are a working set, not a catalog limit. Unsaved dirty patterns cannot
+be evicted; save to free cache entries. Save songs before switching away or
+when the 128-operation edit journal fills. Playback resolves the next row
+and pattern in foreground, not in the audio callback. Physical writes are
+enabled only in the explicitly gated hardware-test build.
+Every install replaces the entire object partition and sample directory.
+Pattern/song/LIVE Web Library backup is not yet available. Use disposable
+test data. Power-cycle, rather than reflash, to test persistence.

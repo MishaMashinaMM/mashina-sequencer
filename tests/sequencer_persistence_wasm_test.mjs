@@ -42,3 +42,20 @@ assert.notEqual(e.web_sq_store_result(),0);
 const torn=Uint8Array.from(nor());e=await boot(torn);
 assert.equal(e.web_sq_test_get(0,4,31,0),127);
 console.log('PASS: physical SAVE pattern/song/LIVE, emulated NOR reboot, torn-save recovery, legacy write gates');
+
+e=await boot();assert.equal(e.web_sq_seed_long(),0);
+const large=Uint8Array.from(nor());e=await boot(large);
+assert.equal(e.web_sq_store_count(1),24);assert.equal(e.web_sq_store_song_rows(400),300);
+assert.equal(e.web_sq_live_state(12),300);assert.equal(e.web_sq_live_state(13),255);
+assert.equal(e.web_ud_capture_track(0,0,1),0);press(3);
+e.web_buttons(1<<10);e.web_render(512);e.web_buttons(0);e.web_render(512);
+assert.equal(e.web_sq_test_state(0),1);
+let last=-1;
+for(let j=0;j<1500&&e.web_sq_test_state(0);j++){
+ const row=e.web_sq_test_play_row();
+ assert.ok(row===last||row===last+1,'unexpected row '+row+' after '+last);
+ assert.equal(e.web_sq_test_state(3),255+row%24);
+ last=row;e.web_render(1024);
+}
+assert.equal(last,299);assert.equal(e.web_sq_test_state(0),0);
+console.log('PASS: cold-boot 24 flash patterns (IDs 256–279), 300-row song, cache eviction and complete streamed playback');
