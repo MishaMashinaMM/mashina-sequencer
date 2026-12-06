@@ -16,6 +16,7 @@ const h=new Uint8Array(512),d=new DataView(h.buffer);
 h.set(new TextEncoder().encode('SMP3'));d.setUint32(4,3,true);d.setUint32(8,1,true);d.setUint32(12,pcm.length,true);d.setUint32(16,crc32(pcm),true);
 d.setUint32(24,pcm.length,true);d.setUint32(28,22050,true);h.set(new TextEncoder().encode('TEST PCM'),32);d.setUint32(508,crc32(h.subarray(0,508)),true);
 nor.set(h,0x97000);nor.set(pcm,0x97200);assert.equal(e.web_ud_smp_reload(),pcm.length);
+e.web_ud_init();
 assert.equal(e.web_ud_model_count(),1);
 for(const id of [10,15,19,20,21,22])assert.notEqual(e.web_ud_set(0,0,2,id),0,'retired synthesis model '+id);
 for(let p=0;p<16;p++)for(let j=0;j<2;j++)assert.equal(e.web_ud_get(p,j,2),23,'all default layers use SMP');assert.equal(e.web_ud_smp_length(1),0);
