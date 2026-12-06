@@ -44,12 +44,25 @@ function shot(name){
 }
 press(9);assert.equal(e.web_ud_ui_state(0),12);
 e.web_sq_test_hit(0,0,0,127,0,0,0);
-turn(3,1);assert.equal(e.web_sq_test_get(0,0,0,0),128);
-turn(3,1);assert.equal(e.web_sq_test_get(0,0,0,0),0);
-turn(3,1);assert.equal(e.web_sq_test_get(0,0,0,0),1);
-shot('01-seq');press(4);assert.equal(e.web_ud_ui_state(0),4);shot('02-edit');
+const velocity=()=>e.web_sq_test_get(0,0,0,0);
+turn(3,1);assert.equal(velocity(),0);
+turn(3,1);assert.equal(velocity(),128);
+turn(3,1);assert.equal(velocity(),1);
+turn(3,-1);assert.equal(velocity(),128);
+turn(3,-1);assert.equal(velocity(),0);
+turn(3,-1);assert.equal(velocity(),127);
+e.web_sq_test_hit(0,0,0,99,0,0,0);
+turn(3,1);assert.equal(velocity(),100);
+turn(3,1);assert.equal(velocity(),101);
+e.web_sq_test_hit(0,0,0,0,0,0,0);
+turn(3,20);assert.equal(velocity(),128,'fast turn cannot skip ON');
+turn(3,1);assert.equal(velocity(),1);
+console.log('PASS: OFF -> ON -> 1..127 velocity ring, both directions and fast turn');
+const footerPixel=()=>new Uint16Array(e.memory.buffer,e.web_screen(),240*240)[224*240+4];
+const seqFooter=footerPixel();assert.notEqual(seqFooter,0);
+shot('01-seq');press(4);assert.equal(e.web_ud_ui_state(0),4);assert.equal(footerPixel(),seqFooter);shot('02-edit');
 press(3);assert.equal(e.web_ud_ui_state(0),8);shot('03-arrangement');
-for(let page=1;page<4;page++){turn(0,1);assert.equal(e.web_sq_test_state(4),page);shot('0'+(3+page)+'-song');}
+for(let page=1;page<4;page++){turn(0,1);assert.equal(e.web_sq_test_state(4),page);assert.equal(footerPixel(),seqFooter);shot('0'+(3+page)+'-song');}
 press(5);assert.equal(e.web_ud_ui_state(0),6);turn(6,-20);assert.ok(e.web_sq_test_djf()<0);shot('07-mixer');
 press(2);assert.equal(e.web_ud_ui_state(0),0);shot('08-env-map');
 for(const page of [1,2,7]){turn(0,1);assert.equal(e.web_ud_ui_state(0),page);}
@@ -61,6 +74,16 @@ assert.equal(e.web_ud_capture_track(0,0,1),0);press(3);assert.equal(e.web_ud_ui_
 function tap(b){e.web_buttons(1<<b);e.web_render(512);e.web_buttons(0);e.web_render(512);}
 tap(10);assert.equal(e.web_sq_test_state(0),1);tap(10);assert.equal(e.web_sq_test_state(0),0);
 press(1);assert.equal(e.web_ud_ui_state(0),14);turn(3,1);assert.equal(e.web_sq_live_state(14),1);turn(1,1);turn(3,2);assert.equal(e.web_sq_live_state(14),2);shot('11-live-patterns');
+// Pixel-level layout regression: row 8 and row 16 are visible without scrolling.
+const pixel=(x,y)=>new Uint16Array(e.memory.buffer,e.web_screen(),240*240)[y*240+x];
+turn(1,6);assert.equal(e.web_sq_live_state(5),7);
+const selectedLeft=pixel(114,26+10+7*17+1);
+turn(1,8);assert.equal(e.web_sq_live_state(5),15);
+assert.equal(pixel(233,26+10+7*17+1),selectedLeft);
+assert.notEqual(pixel(114,26+10+7*17+1),selectedLeft);
+shot('11b-live-patterns-slot16');
+turn(1,-14);assert.equal(e.web_sq_live_state(5),1);
+
 turn(0,1);assert.equal(e.web_sq_live_state(4),1);shot('12-live-settings');turn(0,1);assert.equal(e.web_sq_live_state(4),2);shot('13-live-midi-map');
 e.web_buttons(1<<1);for(let j=0;j<40;j++)e.web_render(1024);e.web_buttons(0);settle();assert.equal(e.web_sq_live_state(0),1);assert.equal(e.web_sq_test_state(0),0);
 // Both local white keys and MIDI use the same launcher. Black keys do not.
