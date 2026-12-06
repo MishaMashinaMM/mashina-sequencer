@@ -104,4 +104,5 @@ jobs:
           node tests/drum_smp_wasm_test.mjs
           node tests/drum_smp_wire_wasm_test.mjs
           node tests/single_track_wasm_test.mjs
+          cp web/emu/drums-library-protocol.mjs web/drums-library-protocol.mjs
           node tests/expanded_sampler_wasm_test.mjs

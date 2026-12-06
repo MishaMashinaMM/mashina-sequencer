@@ -39,8 +39,8 @@ function portableProject(x,validate){
  const normalized=d.slice();for(let t=0;t<4;t++)if(normalized[1+t]!==255)normalized[1+t]=t;
  record(KIND.PROJECT,normalized,validate);return d;
 }
-const document=(type,body)=>({format:FORMAT,version:VERSION,protocol:5,type,...body});
-const checkDoc=(j,type)=>invariant(j&&j.format===FORMAT&&j.version===VERSION&&j.protocol===5&&(!type||j.type===type),'Not a supported MASHINA DRUMS JSON file');
+const document=(type,body)=>({format:FORMAT,version:VERSION,protocol:6,type,...body});
+const checkDoc=(j,type)=>invariant(j&&j.format===FORMAT&&j.version===VERSION&&j.protocol===6&&(!type||j.type===type),'Not a supported MASHINA SEQUENCER JSON file');
 export function kitItem(data,origin='Collection',sourceSlot=null){
  invariant(data[0]===1,'Empty kits cannot be collected');return {data:data.slice(),origin,sourceSlot};
 }
@@ -91,7 +91,7 @@ export function validateSnapshot(s,validate){
 }
 export function backupJSON(s){return document('backup',{kits:s.kits.map(d=>envelope(KIND.KIT,d)),projects:s.projects.map(d=>envelope(KIND.PROJECT,d)),current:envelope(KIND.CURRENT,s.current)});}
 export function importBackup(j,validate){
- checkDoc(j,'backup');invariant(Array.isArray(j.kits)&&j.kits.length===KIT_COUNT&&Array.isArray(j.projects)&&j.projects.length===0,'Backup geometry differs: use Import JSON to extract portable kits/projects from older 32+32 backups.');
+ checkDoc(j,'backup');invariant(Array.isArray(j.kits)&&j.kits.length===KIT_COUNT&&Array.isArray(j.projects)&&j.projects.length===0,'Backup geometry differs: eight USER kits and zero legacy projects required.');
  return validateSnapshot({kits:j.kits.map(d=>unpack(KIND.KIT,d,validate)),projects:j.projects.map(d=>unpack(KIND.PROJECT,d,validate)),current:unpack(KIND.CURRENT,j.current,validate)},validate);
 }
 export function getRecord(s,k,id){return k===KIND.KIT?s.kits[id]:k===KIND.PROJECT?s.projects[id]:s.current;}

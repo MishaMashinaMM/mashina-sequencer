@@ -4,7 +4,7 @@ const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.te
 const $=id=>document.getElementById(id);
 const bytes=n=>n.toLocaleString('en-US')+' B';
 const kib=n=>(n/1024).toFixed(2)+' KiB';
-const PLANNING_CAPACITY=228864; // Not a device-reported capacity; never used to authorize writes.
+const PLANNING_CAPACITY=392704; // Not a device-reported capacity; never used to authorize writes.
 let audio=null;
 async function decode(file,rate){
   audio??=new AudioContext();
