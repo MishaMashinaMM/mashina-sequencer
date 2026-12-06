@@ -39,7 +39,7 @@ static int32_t ud_speed(uint32_t role,int32_t s,int32_t range,uint32_t key)
 static void ud_speed_reset(void){memset(ui.enc_t,0,sizeof ui.enc_t);memset(ud_speed_key,0,sizeof ud_speed_key);}
 #define udg_track (ud_device.selected)
 #define udg_tracks (ud_device.tracks)
-static const uint8_t ud_ui_models[]={ENGI_DRUM,ENGI_DRUMLAB,ENGI_DRUMAC,ENGI_DRUMIND
+static const uint8_t ud_ui_models[]={ENGI_DRUM,ENGI_DRUMLAB,255u,ENGI_DRUMIND
 #if UD_CLASSIC
 ,UD_CLASSIC_808,UD_CLASSIC_909
 #endif
@@ -48,7 +48,7 @@ static const uint8_t ud_ui_models[]={ENGI_DRUM,ENGI_DRUMLAB,ENGI_DRUMAC,ENGI_DRU
 #endif
 };
 #define UD_UI_MODELS (sizeof ud_ui_models/sizeof ud_ui_models[0])
-static const char *const ud_ui_model_names[]={"DRUM-X","DRUM-LAB","DRUM-AC","DRUM-IND","DRUM-808","DRUM-909"
+static const char *const ud_ui_model_names[]={"DRUM-X","DRUM-LAB","","DRUM-IND","DRUM-808","DRUM-909"
 #if UD_SMP
 ,"DRUM-SMP"
 #endif
@@ -56,7 +56,7 @@ static const char *const ud_ui_model_names[]={"DRUM-X","DRUM-LAB","DRUM-AC","DRU
 static const char *const ud_ui_sounds[6][16]={
     {"KICK","SNARE","CLAP","C-HAT","O-HAT","TOM","RIM","BELL"},
     {"KICK","SNARE","HEAVY SNARE","CLAP","C-HAT","O-HAT","TOM","METAL","CRASH","NOISE TOM"},
-    {"KICK","SNARE","CRASH","C-HAT","O-HAT","FLOOR TOM","LOW TOM","MID TOM","HIGH TOM","CLAP","RIDE BELL","RIDE SPLASH"},
+    {0}, /* reserved wire/macro index 2 */
     {"CLANG","ANVIL","METAL","SCRAPE","WHISTLE","SCREECH","BUZZ","LIGHTNING","ENGINE","WHOOSH","MOTOR","EXPLOSION"},
     {"KICK","SNARE","LOW TOM","MID TOM","HIGH TOM","LOW CONGA","MID CONGA","HIGH CONGA","RIM","CLAVES","MARACAS","CLAP","COWBELL","C-HAT","O-HAT","CYMBAL"},
     {"KICK","SNARE","LOW TOM","MID TOM","HIGH TOM","RIM","CLAP","C-HAT","O-HAT","CRASH","RIDE","BOOM KICK","BRIGHT SNARE","PEDAL HAT","RIDE BELL","SPLASH"}
@@ -93,7 +93,6 @@ static const ud_ui_control_t ud_ui_x[]={
  {"B DECAY",38},{"B NOISE",39},{"B COLOR",40}
 };
 static const ud_ui_control_t ud_ui_lab[]={{"PITCH",16},{"SWEEP",17},{"BODY",18},{"SNAP",19},{"NOISE",20},{"TONE",21},{"DRIVE",22},{"WIRES",23},{"WEIGHT",24},{"METAL",25}};
-static const ud_ui_control_t ud_ui_ac[]={{"TUNE",16},{"DAMP",17},{"BODY",18},{"HIT",19},{"WIRES",20},{"BRIGHT",21},{"METAL",22},{"RING",23}};
 static const ud_ui_control_t ud_ui_ind[]={{"GRAIN",16},{"DECAY",17},{"WEIGHT",18},{"STRIKE",19},{"MOTION",20},{"AIR",21},{"CRUNCH",22},{"TAIL",23}};
 static const ud_ui_control_t ud_ui_classic[]={{"TUNE",16},{"DECAY",17},{"ATTACK",18},{"TONE",19},{"BODY",20},{"SNAP",21},{"DRIVE",22},{"GRAIN",23}};
 static const ud_ui_control_t *ud_ui_fields(uint32_t *count)
@@ -105,7 +104,7 @@ static const ud_ui_control_t *ud_ui_fields(uint32_t *count)
     case UDUI_EDIT:switch(ud_ui_model()){
         case 0:*count=sizeof ud_ui_x/sizeof *ud_ui_x;return ud_ui_x;
         case 1:*count=sizeof ud_ui_lab/sizeof *ud_ui_lab;return ud_ui_lab;
-        case 2:return *count=8,ud_ui_ac;case 3:return *count=8,ud_ui_ind;default:return *count=8,ud_ui_classic;
+        case 3:return *count=8,ud_ui_ind;default:return *count=8,ud_ui_classic;
     }
     default:*count=0;return ud_ui_map;
     }
@@ -142,6 +141,7 @@ static int ud_cm_glo_range(uint32_t f,int32_t *lo,int32_t *hi){
 }
 static int ud_cm_range(uint32_t model,uint32_t field,int32_t *lo,int32_t *hi){
     *lo=0;*hi=127;
+    if(model==2u)return 0;
     if(UD_SMP&&model==6u&&((field>=16&&field<=44)||(field>=48&&field<=52)))return 0;
     if(field==1||field==11||(field>=53&&field<=56))*hi=1;
     else if(field==57){*lo=1;*hi=100;}else if(field==58)*hi=4;else if(field>=59&&field<=62)*hi=100;
@@ -187,7 +187,7 @@ static const char *ud_cm_label(uint32_t target,uint32_t field){
     if(field>=59&&field<=62)return ud_ui_alt[field-59].name;
     for(uint32_t i=0;i<6;++i)for(uint32_t j=0;j<4;++j)if(groups[i][j].field==field)return groups[i][j].name;
     const ud_ui_control_t *f=ud_ui_classic;uint32_t n=8;
-    switch(target&7){case 0:f=ud_ui_x;n=sizeof ud_ui_x/sizeof *ud_ui_x;break;case 1:f=ud_ui_lab;n=10;break;case 2:f=ud_ui_ac;break;case 3:f=ud_ui_ind;break;}
+    switch(target&7){case 0:f=ud_ui_x;n=sizeof ud_ui_x/sizeof *ud_ui_x;break;case 1:f=ud_ui_lab;n=10;break;case 2:return "RETIRED";case 3:f=ud_ui_ind;break;}
     for(uint32_t j=0;j<n;++j)if(f[j].field==field)return f[j].name;
     return "?";
 }
@@ -196,7 +196,7 @@ static int ud_cm_compatible(const uint8_t *r){
     if(UD_SMP&&m==6&&(r[3]&128u))return t<UD_TRACKS&&ud_get_track(&ud_device,t,p,l,2)==UD_SMP_MODEL;
     if(m==6){int16_t *v;return ud_fx_desc(r[3]/4,r[3]%4,&v)!=0;}
     if(m==7){int32_t lo,hi;return t<UD_TRACKS&&ud_cm_glo_range(r[3],&lo,&hi);}
-    return m<UD_UI_MODELS&&t<UD_TRACKS&&ud_get_track(&ud_device,t,p,l,2)==ud_ui_models[m];
+    return m!=2u&&m<UD_UI_MODELS&&t<UD_TRACKS&&ud_get_track(&ud_device,t,p,l,2)==ud_ui_models[m];
 }
 static void ud_cm_fx_adjust(uint32_t previous){
     uint32_t v=song.g[G_RTYPE];if(v==previous)return;
@@ -258,7 +258,7 @@ static void ud_ui_change(uint32_t k,uint32_t f,int32_t delta)
     int32_t range=ud_cm_range(model,f,&lo,&hi)?hi-lo:0;
     delta=ud_speed(EN_K1+k,delta,range,(2u<<16)|((uint32_t)ud_ui_page<<13)|(udg_track<<11)|(ud_ui_pad<<7)|(ud_ui_layer<<6)|f);
     int32_t old=ud_get_track(&ud_device,udg_track,ud_ui_pad,ud_ui_layer,f),v=old+delta;
-    if(f==2)v=ud_ui_models[clamp((int32_t)ud_ui_model()+delta,0,UD_UI_MODELS-1)];
+    if(f==2){int32_t idx=ud_ui_model();idx-=idx>2;idx=clamp(idx+delta,0,UD_UI_MODELS-2);v=ud_ui_models[idx+(idx>=2)];}
     if(f==1||f==11)v=clamp(v,0,1);
     if(f==3)v=clamp(v,0,ud_kind_count(ud_ui_models[ud_ui_model()])-1);
     uint32_t lock=irq_save();ud_set_track(&ud_device,udg_track,ud_ui_pad,ud_ui_layer,f,v);irq_restore(lock);
@@ -1102,7 +1102,7 @@ static void ud_ui_edit_draw(void){
             draw_engine_grid_cell_sized(k,fields[i].name,s,T_VALUE,(clamp(val,min,max)-min)*1000/(max-min),k==ud_ui_hot,1);continue;
         }
         if(fxpage)max=100;
-        else if(map){uint32_t f=fields[i].field;if(f==11)max=1;else if(f==2){max=UD_UI_MODELS-1;val=model;}else if(f==3)max=ud_kind_count(l->model)-1;}
+        else if(map){uint32_t f=fields[i].field;if(f==11)max=1;else if(f==2){max=UD_UI_MODELS-2;val=model-(model>2);}else if(f==3)max=ud_kind_count(l->model)-1;}
         else if(model==0){uint32_t f=fields[i].field;if(f==25||f>=41)max=15;else if(f==26||f==29)max=3;else if(f==27)max=2;else if(f==28||f==30)max=1;}
         draw_engine_grid_cell_sized(k,fields[i].name,s,T_VALUE,clamp(val,0,max)*1000/max,k==ud_ui_hot,compact);
     }

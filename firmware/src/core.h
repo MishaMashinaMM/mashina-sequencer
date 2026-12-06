@@ -26,7 +26,7 @@
 #endif
 #define NENGINES 21              /* append-only: engine 20 DRUM-IND */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN 4             /* MASHINA DRUMS: four selectable percussion architectures */
+#define NENG_SHOWN 3             /* MASHINA DRUMS: four selectable percussion architectures */
 /* (JIANT 0.6.71) the second core (hal/fm1_multicore.h; fx.c mix_block hands it some synth tracks). MC_CPU(): the core
  * running this, for the scratch each core has its own of (fx.c part_buf and the mix, mod.c's matrix, fm6_core.c's
  * buses, voice.c's filter flags). The host (tests): no second core; mc_host runs its jobs at once, as core 1 */
@@ -229,7 +229,7 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define ENGI_INDUSTRIAL 16u      /* dedicated playable heavy bass/lead engine */
 #define ENGI_BRASS 17u           /* playable sax/trumpet wind synth */
 #define ENGI_ATMOS 18u           /* evolving polyphonic pad synth */
-#define ENGI_DRUMAC 19u          /* synthesized acoustic drum kit */
+#define ENGI_DRUMAC 19u          /* retired: reserved for existing wire IDs */
 #define ENGI_DRUMIND 20u         /* non-tonal industrial percussion kit */
 #define ENGI_PHASE 2u            /* (0.9.9: named for the power-on parts and the display order, engines.c) */
 #define ENGI_LOFI 3u
@@ -243,7 +243,7 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
  * set as DRUM first: drum_from_perc) */
 static inline int eng_gone(uint32_t e)
 {
-    return !(e == ENGI_DRUM || e == ENGI_DRUMLAB || e == ENGI_DRUMAC || e == ENGI_DRUMIND);
+    return !(e == ENGI_DRUM || e == ENGI_DRUMLAB || e == ENGI_DRUMIND);
 }
 /* (JIANT 0.4) a sound stored before 0.4 -> today's E values, in place: LOFI (3) {.., SWP, VIB, ARP, TONE} -> {.., CUT
  * (its TONE), VIB, BEND 0, MASK 0}; ANALOG (0) KTR -> INT 0 (the key tracking fixed at its old default). Projects

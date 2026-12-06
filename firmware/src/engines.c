@@ -78,7 +78,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_GONE,             /* 16: playable industrial bass/lead synth */
     &ENG_GONE,                  /* 17: reed/brass lead synth, append-only */
     &ENG_GONE,                  /* 18: polyphonic evolving pad synth */
-    &ENG_DRUMAC,                 /* 19: append-only acoustic drum engine */
+    &ENG_GONE,                   /* 19: retired DRUM-AC */
     &ENG_DRUMIND,                /* 20: append-only industrial percussion */
 };
 
@@ -91,7 +91,7 @@ static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : ENGI_DRUM
  * Changing this order does not renumber engine IDs or alter TRK_DEF startup
  * sounds; it does change Program Change mappings and the rest of the factory
  * list's global positions. */
-static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {ENGI_DRUM, ENGI_DRUMLAB, ENGI_DRUMAC, ENGI_DRUMIND};
+static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {ENGI_DRUM, ENGI_DRUMLAB, ENGI_DRUMIND};
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them
  * eng_vis(n), e's place among them eng_rank(e), the next / previous one eng_step(e, dir) (wraps) */
@@ -164,11 +164,11 @@ static const struct {
  * power_sound_of: no DIST CHOR DLY REV send, the effects are the player's to add) */
 #define TRK_PR_VOICE 9u          /* SINGER EN (eng_formant.c FORMANT_PRESETS) */
 #define TRK_PR_ANALOG 14u        /* FAT BASS (eng_analog.c) */
-static const uint8_t TRK_DEF[NPART][3] = {{ENGI_DRUM,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMAC,0,0},{ENGI_DRUMIND,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMAC,0,0}};
+static const uint8_t TRK_DEF[NPART][3] = {{ENGI_DRUM,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMIND,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMLAB,0,0}};
 /* DRUM-X (first kit), SINGER EN, NOISE first sound, BYTEBEAT, FAT BASS, TINE EP */
 /* the parts at power-on through 0.9.8 (the same columns): what an old project's tracks it had no room for load as
  * (project.c proj_new_tracks, PROJ_DEF_SOUND: format 1's tracks 2..4, a 4-track format's T5 / T6): never change it.
  * ANALOG ACID, FM6 PAD (was DIGITAL PAD), LOFI PULSE LD (3: BYTE first), DRUM KIT; (JIANT 0.6) PHASE's first, WHEEL's first */
-static const uint8_t TRK_OLD[NPART][3] = {{ENGI_DRUM,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMAC,0,0},{ENGI_DRUMIND,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMAC,0,0}};
+static const uint8_t TRK_OLD[NPART][3] = {{ENGI_DRUM,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMIND,0,0},{ENGI_DRUMLAB,0,0},{ENGI_DRUMLAB,0,0}};
 static uint32_t trk_old_engine(uint32_t i) { return TRK_OLD[i % NPART][0]; }
 static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }

@@ -52,12 +52,6 @@ static uint32_t ud_random_eligible(uint32_t model,uint32_t kind)
         if(kind==DLAB_HAT_C||kind==DLAB_HAT_O||kind==DLAB_METAL||kind==DLAB_CRASH)return 0x238u;
         return 0x13cu;
     }
-    if(model==ENGI_DRUMAC){
-        if(kind==AC_KICK)return 0x2eu; /* damp, body, hit, bright */
-        if(kind==AC_SNARE||kind==AC_CLAP)return 0x3eu;
-        if(kind==AC_CRASH||kind==AC_HAT_C||kind==AC_HAT_O||kind==AC_RIDE_BELL||kind==AC_RIDE_SPLASH)return 0xeau;
-        return 0xaeu;
-    }
     if(model==ENGI_DRUMIND){
         if(kind==IND_WHISTLE||kind==IND_SCREECH||kind==IND_BUZZ)return 0xbau;
         return 0xfeu; /* decay, weight, strike, motion, air, crunch, tail */
