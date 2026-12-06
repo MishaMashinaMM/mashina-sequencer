@@ -491,7 +491,7 @@ static void sq_card(uint32_t k,const char *label,const char *value,uint32_t y,ui
     uint32_t x=3+(k&1u)*119u;uint16_t bg=RGB(36,36,36);
     cv_begin(115,h,bg);cv_rect(0,0,115,1,RGB(58,58,58));
     char b[5]={'K',(char)('1'+k),0};cv_text(4,3,&AF_X,b,T_VALUE);cv_text_fit(23,3,&AF_X,label,T_TEXT,bg,88);
-    cv_text_in(2,(int32_t)h/2-5,111,&AF_M,value,T_VALUE,bg);cv_blit(x,y+(k>>1)*(h+2));
+    if(h<40)cv_text_in(2,h-17,111,&AF_S,value,T_VALUE,bg);else cv_text_fit(4,h/2-5,&AF_M,value,T_VALUE,bg,107);cv_blit(x,y+(k>>1)*(h+2));
 }
 static void udg_draw(void)
 {
@@ -673,7 +673,7 @@ static int ud_ui_input(uint32_t pressed)
             uint32_t lock=irq_save();ud_device.bank_pick=UDP(B_OCTDN)?1:2;ud_bank_refresh(&ud_device);irq_restore(lock);ud_ui_dirty=1;
         }
     }
-    if(ud_ui_page==UDUI_GLO){udg_input();if(udg_page==UDG_MACROS){cm_ui_open=1;ui.force=1;}return 1;}
+    if(ud_ui_page==UDUI_GLO){udg_input();if(udg_page==UDG_MACROS&&cm_wait!=2){cm_ui_open=1;ui.force=1;}return 1;}
     if(ud_ui_page==UDUI_SAVE){
         static const char alphabet[]=" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_:";
         int32_t d=panel_enc(EN_SELECT);

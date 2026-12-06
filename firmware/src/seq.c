@@ -1086,7 +1086,7 @@ static void key_on(uint32_t k, track_t *t)
     (void)t;
     if(k<UD_PADS&&!ud_save_quiet){
         last_note=ud_track_kit(&ud_device,ud_device.selected)->pad[k].note;last_note_serial++;
-        ud_hit_pad(&ud_device,k,100);
+        sq_record_pad(k,100);ud_hit_pad(&ud_device,k,100);
     }
     kb_on[k]=kb_sn[k]=0;
     return;

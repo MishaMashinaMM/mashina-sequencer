@@ -2535,6 +2535,9 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
 #if FELUCCA_UNIFIED_DRUMS
     ud_apply_device_budget(load_tight);
 #endif
+#if FELUCCA_UNIFIED_DRUMS
+    sq_advance();
+#endif
     events_block(n);
 #if FELUCCA_UNIFIED_DRUMS
     sq_block(n);

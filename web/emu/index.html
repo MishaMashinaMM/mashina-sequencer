@@ -15,7 +15,7 @@
 @font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-subset.woff") format("woff"); font-display: swap; }
 :root { --bg: #8e8e93; --fg: #111; --dim: #2c2c2e; --rule: #5a5a5e;
         --body: #1d1d1f; --tray: #141415; --part: #2a2a2d; --edge: #3a3a3e; --label: #d6d6d8;
-        --lit: #f2420c; --green: #f2420c; color-scheme: light; }
+        --lit: #00c8e8; --green: #00c8e8; color-scheme: light; }
 html, body { background: var(--bg); }
 body { margin: 0; color: var(--fg); font: 13px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
 main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 32px; }
@@ -57,7 +57,7 @@ a { color: inherit; }
 .mid .slit { fill: #9a9a9e; }
 .dimlo .mid .slit { fill: #8a8a8e; }
 .held .face { stroke: var(--lit); stroke-width: 3; }
-.latched .face { stroke: #f2420c; stroke-width: 3; }
+.latched .face { stroke: #00c8e8; stroke-width: 3; }
 .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px;
          background: rgba(0, 0, 0, .5); border-radius: 4% / 6%; }
 .start[hidden] { display: none; }
@@ -190,7 +190,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 </main>
 
-<p class="legacy-audio-prototype"><a href="unified.html">MASHINA DRUMS — dual-layer audio prototype</a></p>
+<p class="legacy-audio-prototype"><a href="unified.html">MASHINA SEQUENCER — dual-layer audio prototype</a></p>
 <script type="module">
 import { readBackup } from "./fm1backup.js";
 import {encodeEmulatorFlash,decodeEmulatorFlash,restorePersistentEmulatorFlash} from "./emulator-flash-backup.mjs";
@@ -348,7 +348,7 @@ function build(name) {
   const button = ([x, y, w, h], n, sub) => {
     const g = el("g", {});
     el("rect", { x, y, width: w, height: h, rx: 8, fill: "var(--part)", stroke: "var(--edge)", "stroke-width": 1.5, class: "face btn" }, g);
-    const ink = n === "REC" ? "#f2420c" : undefined;
+    const ink = n === "REC" ? "#00c8e8" : undefined;
     if (sub) { label(g, x + w / 2, y + h / 2 - 2, n, 10.8, SANS, ink); label(g, x + w / 2, y + h / 2 + 11, sub, 9.9); }
     else label(g, x + w / 2, y + h / 2 + 4.5, n, 12.6, SANS, ink);
     buttons.push({ g, bit: B[n], name: sub ? `${n} / ${sub}` : n });

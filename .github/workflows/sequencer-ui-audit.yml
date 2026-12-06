@@ -114,6 +114,12 @@ jobs:
           node tests/sequencer_preview_wasm_test.mjs
           cp web/emu/drums-library-protocol.mjs web/drums-library-protocol.mjs
           node tests/expanded_sampler_wasm_test.mjs
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          for p in Path('build/emu/screens').glob('*.ppm'):
+              Image.open(p).save(p.with_suffix('.png')); p.unlink()
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: sequencer-emulator-preview
