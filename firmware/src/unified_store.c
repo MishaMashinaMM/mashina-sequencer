@@ -26,7 +26,8 @@ static void ud_store_request(uint32_t op)
 #define UDS_BASE 0xCC000u
 #define UDS_BANK 0x2000u
 #define UDS_META 32u
-#define UDS_BASE_BYTES (UD_TRACKS*(UD_KIT_WIRE+UDS_META)+8u)
+#define UDS_RECORD_SLOTS 4u /* legacy wire padding; only slot 0 is active */
+#define UDS_BASE_BYTES (UDS_RECORD_SLOTS*(UD_KIT_WIRE+UDS_META)+8u)
 #define UDS_CM_BYTES 228u
 #define UDS_BYTES (UDS_BASE_BYTES+UDS_CM_BYTES)
 #define UDS_MAGIC 0x31504655u
@@ -120,7 +121,7 @@ static int uds_fx_decode(const uint8_t *b,int apply){
 }
 static void uds_fx_current(uint8_t *wire,uint8_t *b,int write){
     uint32_t pos=0;
-    for(uint32_t t=0;t<UD_TRACKS;++t){uint8_t *p=wire+t*(UD_KIT_WIRE+UDS_META)+UD_KIT_WIRE+27;
+    for(uint32_t t=0;t<UDS_RECORD_SLOTS;++t){uint8_t *p=wire+t*(UD_KIT_WIRE+UDS_META)+UD_KIT_WIRE+27;
         for(uint32_t k=0;k<5;++k){if(write)p[k]=b[pos];else b[pos]=p[k];++pos;}}
     uint8_t *p=wire+UDS_BASE_BYTES-3;
     for(uint32_t k=0;k<3;++k){if(write)p[k]=b[pos];else b[pos]=p[k];++pos;}
@@ -149,6 +150,7 @@ static void uds_pack(void)
 #ifdef FL_LED_QUIET
     FL_LED_QUIET();
 #endif
+    memset(ud_store_wire,0,UDS_BYTES);
     for(uint32_t t=0;t<UD_TRACKS;++t){
         uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
         uds_snapshot_kits[t]=*ud_track_kit(&ud_device,t);

@@ -221,11 +221,11 @@ static int udl_slot_read(uint32_t slot,uint8_t *out)
  * Bytes 148..151 hold the optional EQ extension below. */
 static void udl_fx_read(const uint8_t *r,uint8_t *b){
     uint32_t pos=0;for(uint32_t i=5;i<8;++i)b[pos++]=r[i];
-    for(uint32_t t=0;t<UD_TRACKS;++t)for(uint32_t k=26;k<32&&pos<UDS_FX_BYTES;++k)b[pos++]=r[24+t*UDS_META+k];
+    for(uint32_t t=0;t<UDS_RECORD_SLOTS;++t)for(uint32_t k=26;k<32&&pos<UDS_FX_BYTES;++k)b[pos++]=r[24+t*UDS_META+k];
 }
 static void udl_fx_write(uint8_t *r,const uint8_t *b){
     uint32_t pos=0;for(uint32_t i=5;i<8;++i)r[i]=b[pos++];
-    for(uint32_t t=0;t<UD_TRACKS;++t)for(uint32_t k=26;k<32;++k)r[24+t*UDS_META+k]=pos<UDS_FX_BYTES?b[pos++]:0;
+    for(uint32_t t=0;t<UDS_RECORD_SLOTS;++t)for(uint32_t k=26;k<32;++k)r[24+t*UDS_META+k]=pos<UDS_FX_BYTES?b[pos++]:0;
 }
 /* Optional section EQ: zero means the original flat/on defaults.
  * Marker A0/A1 records the enable bit; gains use signed dB + 15.
@@ -252,7 +252,7 @@ static void udl_eq_apply(const uint8_t *p)
 static int udl_project_valid(const uint8_t *r)
 {
     if(!r[0]){for(uint32_t i=1;i<UDL_PROJ_REC;++i)if(r[i])return 0;return 1;}
-    if(r[0]!=1||!udl_name_valid(r+8))return 0;
+    if(r[0]!=1||!udl_name_valid(r+8)||r[2]!=255u||r[3]!=255u||r[4]!=255u)return 0;
     uint32_t assigned=0;
     for(uint32_t t=0;t<UD_TRACKS;++t){
         uint8_t m[UDS_META];memcpy(m,r+24+t*UDS_META,UDS_META);memset(m+26,0,6);
@@ -375,7 +375,7 @@ static int udl_capture_project(uint32_t project,uint32_t section)
         memset(udl_project,0,UDL_PROJ_REC);
         udl_project[8]='P';udl_project[9]='1'+project;udl_project[10]=':';udl_project[11]='A'+section;
     }
-    udl_project[0]=1;
+    udl_project[0]=1;udl_project[2]=udl_project[3]=udl_project[4]=255u;
     if(ud_store_name[0]){memset(udl_project+8,0,16);memcpy(udl_project+8,ud_store_name,16);}
     uint32_t assigned=0;
     for(uint32_t t=0;t<UD_TRACKS;++t){

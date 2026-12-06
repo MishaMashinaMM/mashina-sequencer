@@ -180,7 +180,7 @@ static void ud_cm_receive(uint32_t ch,uint32_t cc,uint32_t value){
     if(random){if(random==2)ud_ui_dirty=1;return;}
     /* Same direct-set semantics as MASHINA, on any input channel. */
     if(cc>=88u&&cc<=90u){
-        ud_device.live_rx[cc-88u]=(uint8_t)(value>=64u?1u:2u);
+        if(cc==88u)ud_device.live_rx[0]=(uint8_t)(value>=64u?1u:2u);
         ud_ui_dirty=1;return;
     }
     if(cm_wait==1&&ml_free_cc(cc)){cm_heard_cc=cc;cm_heard_ch=ch;cm_wait=2;cm_ui_open=0;ud_ui_dirty=1;ui.force=1;return;}
@@ -199,7 +199,7 @@ static void ud_cm_receive(uint32_t ch,uint32_t cc,uint32_t value){
         }else if(m==7){
             int32_t lo,hi;uint32_t f=r[3];if(!ud_cm_glo_range(f,&lo,&hi))continue;
             int32_t v=lo+((int32_t)out*(hi-lo)+63)/127;udg_track_t *t=&udg_tracks[r[1]>>4];
-            if(f==0){t->rx=v;uint32_t track=r[1]>>4;if(track<3u)ud_device.live_rx[track]=0;}else if(f==1)t->level=v;else if(f==2)t->pan=v;else if(f==3)t->trn=v;else if(f==4)t->fine=v;else if(f==5)t->delay=v;
+            if(f==0){t->rx=v;uint32_t track=r[1]>>4;if(track==0u)ud_device.live_rx[0]=0;}else if(f==1)t->level=v;else if(f==2)t->pan=v;else if(f==3)t->trn=v;else if(f==4)t->fine=v;else if(f==5)t->delay=v;
             else if(f<10)t->fx[f-6]=v;else if(f<26)t->pad[f-10]=v;else if(f<29)global_eq_gain[f-26]=v;else global_eq_on=v;
         }else{
             int32_t lo,hi;if(!ud_cm_range(m,r[3],&lo,&hi))continue;
@@ -308,7 +308,7 @@ static void udg_input(void)
     }
     d=panel_enc(EN_ALGO);
     if(d&&udg_page<=UDG_SEND){
-        udg_track=clamp((int32_t)udg_track+d,0,3);
+        udg_track=0;
         ud_ui_dirty=1;
     }
     if(d&&udg_page==UDG_BT){
@@ -341,7 +341,7 @@ static void udg_input(void)
         uint32_t lock=irq_save();
         switch(udg_page){
         case UDG_MIX:
-            if(k==0){t->rx=clamp((int32_t)t->rx+d,0,16);if(udg_track<3u)ud_device.live_rx[udg_track]=0;}
+            if(k==0){t->rx=clamp((int32_t)t->rx+d,0,16);ud_device.live_rx[0]=0;}
             if(k==1)t->level=clamp((int32_t)t->level+d,0,127);
             if(k==2)t->pan=clamp((int32_t)t->pan+d,-64,64);
             break;
@@ -377,10 +377,10 @@ static void udg_num(char *b,int32_t v,int sign)
 static void udg_footer(void)
 {
     static const char *const hint[]={
-        "ALGORITHM: TRACK / K: EDIT",
-        "ALGO: TRACK / PRESET: PADS / K: LEVEL",
-        "ALGORITHM: TRACK / K: TUNE",
-        "ALGORITHM: TRACK / K: SEND",
+        "K1 MIDI RX / K2 LEVEL / K3 PAN",
+        "PRESET: PADS / K: LEVEL",
+        "K1 TRANSPOSE / K2 FINE / K3 DELAY",
+        "K1-K4: EFFECT SENDS",
         "K1-3: GAIN / K4: EQ ON/OFF",
         "K1: LOAD / CPU & POLY: INFO",
         "ALGORITHM: DEVICE / K: RADIO, LINK"
@@ -409,7 +409,7 @@ static void udg_activity_draw(uint32_t rows)
 {
     uint32_t now=fm1_ticks();
     for(uint32_t c=0;c<16;++c){uint8_t v=ud_preview_rx[c];if(v!=udg_seen[c]){udg_seen[c]=v;udg_last[c]=now;}}
-    for(uint32_t i=0;i<4;++i){
+    for(uint32_t i=0;i<UD_TRACKS;++i){
         uint32_t active=0,rx=ud_effective_rx(&ud_device,i);
         for(uint32_t c=0;c<16;++c)if((!rx||rx==c+1)&&udg_last[c]&&(uint32_t)(now-udg_last[c])<180u)active=1;
         if((rows&(1u<<i))||active!=udg_activity[i])udg_dot(i,active);
@@ -543,7 +543,7 @@ static void udg_draw(void)
             for(uint32_t k=0;k<(tuning?3u:4u);++k)udg_text(tuning?108+k*44:108+k*33,32,tuning?44:33,&AF_S,tuning?tune[k]:mix[k],T_TEXT,T_BG);
         }
         uint32_t row_changed=0;
-        for(uint32_t j=0;j<4;++j){
+        for(uint32_t j=0;j<UD_TRACKS;++j){
             const udg_track_t *r=&udg_tracks[j];
             uint16_t bg=j==udg_track?T_VALUE:(j&1?RGB(23,23,23):RGB(36,36,36)),ink=j==udg_track?T_INK:T_TEXT;
             char name[24];ud_kit_label(name,j,sizeof name);
@@ -556,13 +556,13 @@ static void udg_draw(void)
             b[0]='T';b[1]='1'+j;b[2]=0;cv_text(4,10,&AF_S,b,ink);
             cv_clip_text(30,10,&AF_S,name,ink,bg,76);
             for(uint32_t k=0;k<3;++k){
-                if(!tuning&&!k&&!a)str_cpy(b,"ALL",4);
+                if(!tuning&&!k&&!a)str_cpy(b,"ANY",4);
                 else udg_num(b,k==0?a:k==1?v:c,tuning?k<2:k==2);
                 cv_text_in(tuning?108+k*44:108+k*33,8,tuning?44:33,&AF_M,b,ink,bg);
             }
             cv_blit(0,49+j*38);
         }
-        if(!tuning)udg_activity_draw(full?15u:row_changed);
+        if(!tuning)udg_activity_draw(full?1u:row_changed);
     }else{
         if(udg_page==UDG_PADS||udg_page==UDG_SEND){
             b[0]='T';b[1]='1'+udg_track;b[2]=' ';b[3]=0;ud_kit_label(b+3,udg_track,sizeof b-3);
@@ -684,7 +684,7 @@ static int ud_ui_input(uint32_t pressed)
             if(ud_store_status!=1){ud_store_status=0;ud_store_bad_track=0;}ud_ui_dirty=1;}
         d=panel_enc(EN_ALGO);
         if(d&&(ud_ui_save_mode==UDSV_USER||ud_ui_save_mode==UDSV_PRESETS)){
-            udg_track=clamp((int32_t)udg_track+d,0,3);
+            udg_track=0;
             if(ud_device.kit_ref[udg_track])ud_ui_browse=ud_device.kit_ref[udg_track]-1;
             ud_ui_allow=0;ud_ui_dirty=1;
         }
@@ -836,7 +836,7 @@ static void ud_sv_card(uint32_t k,const char *label,const char *value,int active
 }
 static uint32_t ud_sv_preview_ref(uint32_t track){
     uint32_t idx=ud_ui_project*4+ud_ui_section;
-    return track<4&&ud_ui_proj_used[idx]?ud_ui_proj_refs[idx][track]:0;
+    return track<UD_TRACKS&&ud_ui_proj_used[idx]?ud_ui_proj_refs[idx][track]:0;
 }
 static const char *ud_sv_preview_name(uint32_t track){
     uint32_t ref=ud_sv_preview_ref(track);
@@ -906,7 +906,7 @@ static void ud_ui_save_draw(int force){
             /* Preview the selected section, not the live kit assignments.
              * Browsing never recalls sounds or alters current track state. */
             cv_text_on(6,59,&AF_X,ud_ui_proj_used[idx]?"SECTION KITS":"SECTION KITS (EMPTY)",T_MID,T_BG);
-            for(uint32_t t=0;t<4;++t){
+            for(uint32_t t=0;t<UD_TRACKS;++t){
                 uint32_t y=74+t*15,ref=ud_sv_preview_ref(t);
                 b[0]='T';b[1]='1'+t;b[2]=0;
                 cv_text_on(6,y,&AF_X,b,T_VALUE,T_BG);

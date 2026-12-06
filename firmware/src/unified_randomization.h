@@ -3,7 +3,7 @@
  * No per-voice or per-sample work. State lives in the spare external RAM pool.
  * All mutations run on the MIDI consumer or under its existing IRQ lock.
  */
-#define UDR_TRACKS 3u
+#define UDR_TRACKS 1u
 static ud_patch_t ud_random_base[UDR_TRACKS][UD_PADS*UD_LAYERS] __attribute__((section(".pool"),aligned(4)));
 static ud_machine_t *ud_random_owner;
 static uint32_t ud_random_mask[UDR_TRACKS];
@@ -101,7 +101,7 @@ static void ud_random_apply(ud_machine_t *d,uint32_t t,uint32_t cmd)
 static int ud_random_receive(ud_machine_t *d,uint32_t ch,uint32_t cc,uint32_t value,uint32_t now)
 {
     if(cc<85u||cc>87u)return 0;
-    if(ch<12u||ch>14u)return 1;
+    if(ch!=12u)return 1;
     if(d!=ud_random_owner){ud_random_clear_all();ud_random_owner=d;}
     uint32_t t=ch-12u,cmd=cc-85u,bit=1u<<cmd;
     if(value<64u){ud_random_held[t]&=~bit;return 1;}

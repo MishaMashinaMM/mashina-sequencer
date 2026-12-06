@@ -428,7 +428,7 @@ EXPORT uint32_t web_ud_glo_state(uint32_t field,uint32_t track,uint32_t pad){
     if(field==0)return udg_page;
     if(field==1)return udg_track;
     if(field==2)return udg_group;
-    if(track>=4)return 0;
+    if(track>=UD_TRACKS)return 0;
     if(field==3)return ud_effective_rx(&ud_device,track);
     if(field==4)return udg_tracks[track].level;
     if(field==5&&pad<16)return udg_tracks[track].pad[pad];
@@ -438,7 +438,7 @@ EXPORT uint32_t web_ud_glo_state(uint32_t field,uint32_t track,uint32_t pad){
 }
 EXPORT uint32_t web_ud_track_set(uint32_t t,uint32_t p,uint32_t l,uint32_t f,int32_t v){return ud_set_track(&ud_device,t,p,l,f,v);}
 EXPORT int32_t web_ud_track_get(uint32_t t,uint32_t p,uint32_t l,uint32_t f){return ud_get_track(&ud_device,t,p,l,f);}
-EXPORT uint32_t web_ud_track_rx(uint32_t t,uint32_t rx){if(t>=UD_TRACKS||rx>16)return 1;ud_device.tracks[t].rx=rx;if(t<3u)ud_device.live_rx[t]=0;return 0;}
+EXPORT uint32_t web_ud_track_rx(uint32_t t,uint32_t rx){if(t>=UD_TRACKS||rx>16)return 1;ud_device.tracks[t].rx=rx;ud_device.live_rx[0]=0;return 0;}
 EXPORT uint32_t web_ud_random_mask(uint32_t t){return t<UDR_TRACKS?ud_random_mask[t]:0;}
 EXPORT uint32_t web_ud_saved_rx(uint32_t t){return t<UD_TRACKS?ud_device.tracks[t].rx:0;}
 EXPORT uint32_t web_ud_track_busy(uint32_t t){uint32_t n=0;for(uint32_t i=0;i<UD_VOICES;++i)n+=ud_device.voice[i].active&&ud_device.voice[i].track==t;return n;}

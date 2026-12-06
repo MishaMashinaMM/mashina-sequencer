@@ -77,7 +77,7 @@ static uint32_t ud_kind_count(uint32_t model){
 }
 #define UD_PADS 16u
 #define UD_LAYERS 2u
-#define UD_TRACKS 4u
+#define UD_TRACKS 1u
 #define UD_FADE_VOICES 4u
 _Static_assert(UD_VOICES>=12u&&UD_VOICES+UD_FADE_VOICES<=32u,"voice partition mask capacity");
 #define UD_ALL_MASK (0xffffffffu >> (32u-UD_VOICES-UD_FADE_VOICES))
@@ -126,7 +126,6 @@ typedef struct {
 typedef struct {uint8_t rx,level,delay,fx[4],pad[16];int8_t pan,trn,fine;} udg_track_t;
 typedef struct {
     ud_kit_t kit;
-    ud_kit_t extra[UD_TRACKS-1];
     udg_track_t tracks[UD_TRACKS];
     uint8_t multi,selected,kit_ref[UD_TRACKS]; /* 0 unassigned; 1..32 = slot */
     ud_voice_t voice[UD_VOICES];
@@ -136,13 +135,13 @@ typedef struct {
     uint8_t limit, tight; /* physical voice ceiling and fade policy */
     uint16_t cost_limit; /* zero = count-only standalone test mode */
     uint8_t bank_on,bank_pick; /* global live state: 0 neutral, 1 A, 2 B */
-    uint8_t live_rx[3]; /* CC88–90: 0=saved RX, 1/2=temporary channel */
+    uint8_t live_rx[1]; /* CC88: 0=saved RX, 1/2=temporary channel */
     uint16_t alt_phase[UD_TRACKS];
 } ud_machine_t;
 
 /* Preserve the configured receive channel for projects and snapshots. */
 static uint32_t ud_effective_rx(const ud_machine_t *d,uint32_t t)
-{return t<3u&&d->live_rx[t]?d->live_rx[t]:d->tracks[t].rx;}
+{return t==0u?(d->live_rx[0]?d->live_rx[0]:d->tracks[0].rx):0u;}
 
 #if FELUCCA_UNIFIED_DRUMS
 #include "unified_randomization.h"
@@ -154,7 +153,7 @@ static void ud_layer_init(ud_layer_t *l,uint32_t model,uint32_t kind)
     l->enabled=ud_is_smp(model);l->model=UD_SMP_MODEL;l->kind=kind%16u;
     l->level=100;l->vmin=1;l->vmax=127;l->human_depth=25;l->alt[0]=l->alt[1]=100;
 }
-static ud_kit_t *ud_track_kit(ud_machine_t *d,uint32_t t){return t?&d->extra[t-1]:&d->kit;}
+static ud_kit_t *ud_track_kit(ud_machine_t *d,uint32_t t){(void)t;return &d->kit;}
 static void ud_init_kit(ud_kit_t *kit,uint32_t model)
 {
     for(uint32_t p=0;p<UD_PADS;++p){
@@ -175,14 +174,12 @@ static void ud_init(ud_machine_t *d)
 }
 static void ud_enable_tracks(ud_machine_t *d)
 {
-    static const uint8_t channels[]={10,1,2,3};
     d->multi=1;
     for(uint32_t t=0;t<UD_TRACKS;++t){
         udg_track_t *r=&d->tracks[t];
-        memset(r,0,sizeof *r);r->rx=channels[t];r->level=100;
+        memset(r,0,sizeof *r);r->rx=0; /* ANY by default; selectable CH1–16 */r->level=100;
         r->fx[1]=r->fx[2]=r->fx[3]=100;
         memset(r->pad,100,sizeof r->pad);
-        if(t)ud_init_kit(ud_track_kit(d,t),UD_SMP_MODEL);
     }
 }
 static uint32_t ud_ratio(int32_t pitch16)
@@ -844,7 +841,7 @@ static uint32_t ud_set(ud_machine_t *d,uint32_t pad,uint32_t layer,uint32_t fiel
 static int32_t ud_get_track(const ud_machine_t *d,uint32_t track,uint32_t pad,uint32_t layer,uint32_t field)
 {
     if(track>=UD_TRACKS||pad>=UD_PADS||layer>=UD_LAYERS)return -1;
-    const ud_pad_t *p=&(track?&d->extra[track-1]:&d->kit)->pad[pad];const ud_layer_t *l=&p->layer[layer];
+    const ud_pad_t *p=&d->kit.pad[pad];const ud_layer_t *l=&p->layer[layer];
     switch(field){case 0:return p->note;case 1:return l->enabled;case 2:return l->model;case 3:return ud_sound_kind(l->model,l->kind);case 4:return l->level;case 5:return l->pan;case 6:return l->pitch;case 7:return l->delay;case 8:return l->curve;case 9:return l->vmin;case 10:return l->vmax;case 11:return p->enabled;default:break;}
     if(field==45)return p->channel;
     if(field==46)return p->choke;
