@@ -27,7 +27,12 @@ try{
   Object.defineProperty(navigator,'requestMIDIAccess',{value:async opts=>{
    if(!opts.sysex)throw Error('Missing SysEx permission');
    const {instance}=await WebAssembly.instantiate(await(await fetch('felucca.wasm')).arrayBuffer(),{}),e=instance.exports;
-   e._initialize();e.web_nor_erase();e.web_boot();for(let i=0;i<200;i++)e.web_render(1024);e.web_sq_test_init();
+   e._initialize();e.web_nor_erase();
+   const starter=new Uint8Array(await(await fetch('starter-samples.bin')).arrayBuffer());
+   if(starter[0]!==83||starter[1]!==77||starter[2]!==80||starter[3]!==51)throw Error('Missing starter bank fixture');
+   new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size()).set(starter,0x71000);
+   e.web_boot();for(let i=0;i<200;i++)e.web_render(1024);e.web_sq_test_init();
+   if(e.web_ud_library_read(0)!==0)throw Error('Missing starter kit');
    if(e.web_sq_seed_long()!==0)throw Error('Seed songs/patterns failed');
    const snapshot=new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size()).slice();
    const second=await WebAssembly.instantiate(await(await fetch('felucca.wasm')).arrayBuffer(),{}),f=second.instance.exports;
@@ -50,17 +55,19 @@ try{
  assert.equal(await page.locator('#kit-manual-controls').evaluate(e=>e.open),true);
  await tap('#connect');await waitText('#status','Connected:');
  await tap('[data-tab=user]');await noOverflow();
- await tap('#add-bank');assert.ok(await page.locator('.kit-check').count()>0);
+ await waitText('#summary','1 / 8 USER kits');
+ await tap('#add-bank');await page.locator('#kit-list .kit-check').first().waitFor({state:'visible'});assert.equal(await page.locator('.kit-check').count(),1);
  await page.locator('.kit-check').first().tap();assert.match(await page.locator('#kit-selected').textContent(),/1 selected/);
  await page.locator('#kit-list .touch-rename').first().tap();
  const rename=page.locator('#kit-list .inline-name input:not([type=checkbox])').first();
  await rename.fill('TOUCH KIT');await rename.press('Enter');
  assert.equal(await rename.inputValue(),'TOUCH KIT');
  await page.selectOption('#kit-target','1');await tap('#queue-kits');assert.match(await page.locator('#queue-count').textContent(),/1 changes/);
- await tap('#apply');await page.getByRole('button',{name:'Write to FM1',exact:true}).tap();await waitText('#status','All changes written and verified');
+ await tap('#apply');await page.locator('#modal').getByRole('button',{name:'Write to FM1',exact:true}).tap();await waitText('#status','All changes written and verified');
  await tap('[data-tab=samples]');await noOverflow();
  await tap('#sample-read');await waitText('#sample-status','Read and verified');
  assert.equal(await page.locator('#sample-rows tr').count(),16);
+ assert.match(await page.locator('#sample-count').textContent(),/16 \/ 16/);
  const previousCount=await page.locator('#sample-count').textContent();
  const wav=Buffer.alloc(44+1600);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(1600,40);for(let i=44;i<wav.length;i+=2)wav.writeInt16LE(1000,i);
  await page.selectOption('#sample-rate','8000');
@@ -85,4 +92,4 @@ try{
  await waitText('#status','FM1 disconnected');assert.equal(await page.locator('#sample-write').isDisabled(),true);
  assert.deepEqual(errors,[]);
  console.log('PASS: Android-sized touch layout, kit rename/selection/queue, sample file chooser, WAV conversion, JSON download, real WASM sample write/readback, song dependency export, wake lock and disconnect');
-}finally{await browser.close();server.close();}
+}catch(e){console.error('Mobile acceptance failed:',e);const pages=browser.contexts().flatMap(c=>c.pages());for(const p of pages){console.error(await p.locator('body').innerText());mkdirSync('build/mobile-screens',{recursive:true});await p.screenshot({path:'build/mobile-screens/failure.png',fullPage:true}).catch(()=>{});}throw e;}finally{await browser.close();server.close();}

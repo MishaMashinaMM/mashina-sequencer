@@ -146,7 +146,7 @@ jobs:
           mkdir -p build/starter-web-library
           cp web/drums-library* web/drums-sample-core.mjs web/sequencer-library-*.mjs build/starter-web-library/
           cp web/emu/drums-library-protocol.mjs build/starter-web-library/
-          cp build/emu/starter-samples.json build/emu/felucca.wasm build/starter-web-library/
+          cp build/emu/starter-samples.json build/emu/starter-samples.bin build/emu/felucca.wasm build/starter-web-library/
           cp web/drums-library.html build/starter-web-library/index.html
           cp web/mashina-nav.css web/mashina-nav.js web/mashina-manual-locale.js build/starter-web-library/
           mkdir -p build/starter-web-library/web-library
@@ -164,6 +164,7 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/sequencer_library_mobile_test.mjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: sequencer-mobile-web-library-screens
           path: build/mobile-screens/

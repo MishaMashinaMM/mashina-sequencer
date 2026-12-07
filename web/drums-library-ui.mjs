@@ -84,7 +84,7 @@ async function importList(kind,replace){
  status('Imported '+f.name);render();
  }catch(e){err(e);}
 }
-function addKits(items){kits.push(...items.map(x=>kitItem(x.data,x.origin,x.sourceSlot)));status(items.length+' kits added to collection');render();}
+function addKits(items){kits.push(...items.map(x=>kitItem(x.data,x.origin,x.sourceSlot)));status(items.length?items.length+' kits added to collection':'No saved kits in these slots. Save a kit on FM1 or import a kit collection first.');render();}
 function changeTab(t){if(t==='library'||t==='projects')return;tab=t;if(t==='user'&&kitSlot>=USER_COUNT)kitSlot=0;if(t==='library'&&kitSlot<USER_COUNT)kitSlot=USER_COUNT;render();}
 function inline(k,d,onchange,onselect){
  if(!d||!d[0])return el('span',d?'EMPTY':'—');
@@ -158,7 +158,7 @@ function renderDependency(){
 function buttons(){
  const blocked=busy||!validator,work=!!snapshot&&!!base,connected=!!device?.connected&&!offline,change=queueCount()>0;
  for(const id of ['kit-open','kit-import','project-open','project-import','add-factory','open-workspace','load-restore','connect'])disable(id,blocked||id==='connect'&&connected);
- disable('disconnect',busy||!connected);disable('refresh',blocked||!connected);
+ disable('select-filtered-kits',blocked||!visibleKits().length);disable('disconnect',busy||!connected);disable('refresh',blocked||!connected);
  for(const id of ['kit-save','remove-kits','queue-kits'])disable(id,blocked||(id==='kit-save'?!kits.length:id==='remove-kits'?!selected.size:!work||!selected.size));
  for(const id of ['add-slot','add-bank','clear-slot','reset-slot','undo-slot'])disable(id,blocked||!work||(id==='add-slot'||id==='clear-slot'? !snapshot?.kits[kitSlot]?.[0]:id==='undo-slot'?equal(snapshot.kits[kitSlot],base.kits[kitSlot]):false));
  for(const id of ['project-add','project-add-all','project-clear','project-undo','project-queue','project-save','project-remove','project-deps'])disable(id,true);
