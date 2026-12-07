@@ -120,3 +120,5 @@ static int sq_store_poll(void){
     if(ud_save_quiet==1u)ud_save_quiet=2u;
     return 1;
 }
+
+#include "sequencer_wire.h"

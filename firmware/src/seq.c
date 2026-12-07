@@ -1084,7 +1084,7 @@ static void key_on(uint32_t k, track_t *t)
 {
 #if FELUCCA_UNIFIED_DRUMS
     (void)t;
-    if(k<UD_PADS&&!ud_save_quiet){
+    if(k<UD_PADS&&!ud_save_quiet&&!sq_web_busy){
         last_note=ud_track_kit(&ud_device,ud_device.selected)->pad[k].note;last_note_serial++;
         sq_record_pad(k,100);ud_hit_pad(&ud_device,k,100);
     }
@@ -2498,12 +2498,12 @@ static void events_block(uint32_t n)
             ud_release_source(&ud_device,source,16);sq_sync_disconnect(source);continue;
         }
         if(status>=0x80u&&status<0xf0u)ud_preview_rx[ch]++;
-        if(st==0x90u){if(d2&&!ud_save_quiet&&!ud_smp_flash_busy){if(!sq_live_midi(d1,ch)){sq_record_note(d1,d2,ch);ud_hit_from(&ud_device,d1,d2,source,ch);}}continue;}
+        if(st==0x90u){if(d2&&!ud_save_quiet&&!ud_smp_flash_busy&&!sq_web_busy){if(!sq_live_midi(d1,ch)){sq_record_note(d1,d2,ch);ud_hit_from(&ud_device,d1,d2,source,ch);}}continue;}
         if(st==0x80u)continue;
         if(st==0xB0u&&(d1==120u||d1==123u)){
             ud_release_source(&ud_device,source,ch);continue;
         }
-        if(st==0xB0u){if(!ud_save_quiet&&!ud_smp_flash_busy)ud_cm_receive(ch,d1,d2);continue;}
+        if(st==0xB0u){if(!ud_save_quiet&&!ud_smp_flash_busy&&!sq_web_busy)ud_cm_receive(ch,d1,d2);continue;}
         /* Do not route unified MIDI into legacy melodic tracks. */
         if(status>=0xF8u&&(status==0xF8u||!ud_save_quiet))sq_sync_receive(source,status,ms);
         continue;

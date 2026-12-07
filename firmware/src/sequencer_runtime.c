@@ -21,6 +21,7 @@ static volatile uint8_t sq_cache_flags[SQ_CACHE_N];
 static uint32_t sq_cache_age[SQ_CACHE_N],sq_cache_clock;
 enum {SQ_CACHE_VALID=1,SQ_CACHE_DIRTY=2};
 static uint8_t sq_cache_live_pin,sq_prefetch_miss;
+static volatile uint8_t sq_web_busy;
 static uint16_t sq_p;
 static sqse_t sq_editor __attribute__((section(".pool"),aligned(4)));
 static uint16_t sq_s,sq_row;
@@ -212,7 +213,7 @@ static void sq_sync_receive(uint32_t source,uint32_t st,uint32_t ms){
         if(sq_running&&sq_sync_wait&&(sq_sync_wait==2||!sq_sync_grid)){sq_sync_wait=0;sq_sync_rendered=sq_sync_phase;}
         return;
     }
-    if(!sq_midi.transport_rx||!sq_init_done||ud_smp_flash_busy)return;
+    if(!sq_midi.transport_rx||!sq_init_done||ud_smp_flash_busy||sq_web_busy)return;
     if(st==0xfau){
         sq_sync_reset_grid();sq_sync_paused=0;sq_tx_flush=1;
         if(sq_live_on){

@@ -2279,6 +2279,7 @@ static void ui_input_frame(void)
     uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
     int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
 #if FELUCCA_UNIFIED_DRUMS
+    if(sq_web_busy){enc_drop();return;}
     /* HOME is exclusively the original system menu. Act on the press
      * edge, not btn_hold: release and extended hold do nothing.
      * Keep the last performance page so HOME can return to it. */
