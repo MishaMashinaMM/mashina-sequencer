@@ -1,7 +1,7 @@
-name: Sequencer regression and hardware-test installer
+name: Combined USB sample-bank sequencer regression and installer
 on:
   push:
-    branches: [sequencer-ui]
+    branches: [usb-sample-bank]
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,10 @@ jobs:
         run: |
           test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
           sh tools/fetch_ble_experiment.sh
+      - name: Validate USB bank filesystem and guarded import
+        run: |
+          cc -O2 -Wall -Wextra tests/sequencer_usb_bank_test.c -o /tmp/sq-usb-bank
+          /tmp/sq-usb-bank
       - name: Validate flash map
         run: |
           python3 tests/expanded_sampler_map_test.py
@@ -42,6 +46,9 @@ jobs:
           FELUCCA_FLASH_DIAG: "0"
           FELUCCA_FLASH: "1"
           FELUCCA_SQ_WRITE: "1"
+          FELUCCA_USB_BANK: "1"
+          FELUCCA_CDC: "0"
+          FELUCCA_CDC_DEFAULT: "0"
           FELUCCA_OTA: "1"
           FELUCCA_NO_SEQUENCER: "1"
           FELUCCA_UNIFIED_DRUMS: '1'
@@ -146,7 +153,7 @@ jobs:
           mkdir -p build/starter-web-library
           cp web/drums-library* web/drums-sample-core.mjs web/sequencer-library-*.mjs build/starter-web-library/
           cp web/emu/drums-library-protocol.mjs build/starter-web-library/
-          cp build/emu/starter-samples.json build/emu/felucca.wasm build/starter-web-library/
+          cp build/emu/starter-samples.json build/emu/starter-samples.bin build/emu/felucca.wasm build/starter-web-library/
           cp web/drums-library.html build/starter-web-library/index.html
           cp web/mashina-nav.css web/mashina-nav.js web/mashina-manual-locale.js build/starter-web-library/
           mkdir -p build/starter-web-library/web-library
@@ -164,6 +171,7 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/sequencer_library_mobile_test.mjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: sequencer-mobile-web-library-screens
           path: build/mobile-screens/
@@ -213,6 +221,9 @@ jobs:
       - run: python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
       - name: Build validated app, loader and firmware package
         env:
+          FELUCCA_USB_BANK: "1"
+          FELUCCA_CDC: "0"
+          FELUCCA_CDC_DEFAULT: "0"
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
           AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
         run: |

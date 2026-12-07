@@ -47,7 +47,10 @@ assert.equal(p.flashSize,0x93000);assert.equal(p.app.size,0x54A90);assert.equal(
 assert.ok(p.entries.some(e=>e.name==='ota.bin'));assert.equal(logicalImage(raw).length,raw.length-20);
 console.log('PASS: SEQUENCER FWSC identity, layout and OTA entry');
 """],cwd=out,check=True)
-(out/"READ-ME-FIRST.txt").write_text("""MASHINA SEQUENCER v0.1 — hardware test, not a public release.
+(out/"READ-ME-FIRST.txt").write_text("""MASHINA SEQUENCER v0.1 — EXPERIMENTAL USB SAMPLE BANK hardware test, not a public release.
+USB serial diagnostic console disabled; USB MIDI/audio retained.
+The USB host mode has NOT been verified on hardware. See USB-SAMPLE-BANK-EXPERIMENT.md.
+Never connect a computer in USB host mode. Use a compatible externally powered OTG adapter.
 IMPORTANT: Every installation resets saved patterns, songs, LIVE assignments
 and all sample audio to the starter collection. Stop playback, save edits,
 and use the included Web Library BACKUP > Read and save complete backup
@@ -66,3 +69,5 @@ Do not reflash to test persistence: power-cycle instead. Actual device
 performance and power-loss recovery have not yet been physically verified.
 """,encoding="utf-8")
 print("PASS: standalone sequencer installer, manifest and checksums")
+
+shutil.copy(root/'docs/USB-SAMPLE-BANK-EXPERIMENT.md',out/'USB-SAMPLE-BANK-EXPERIMENT.md')
