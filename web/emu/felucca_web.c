@@ -498,6 +498,25 @@ EXPORT int32_t web_sq_seed_banks(void){
     udl_io=0;return rc;
 }
 EXPORT uint32_t web_sq_bank_state(uint32_t field){return field==0?sq_live_bank:field==1?sq_live_dirty:field==2?sq_live_queue_pat+1u:field==3?sq_live_key_bank:field==4?sq_live_queue_bank:field==5?sq_live_pat[0]:field==6?sq_live_ch[0]:(uint32_t)(int32_t)sq_live_trn;}
+EXPORT int32_t web_sq_seed_browser(void){
+    sq_init();if(sq_running||!sq_store.ready)return -99;
+    sq_pat_t p;int rc=0;udl_io=5;
+    for(uint32_t j=1;j<=505&&!rc;j++){
+        memset(&p,0,sizeof p);p.used=1;p.len=j<=40?16:32;
+        if(j<=40){str_cpy(p.name,"C 000",17);uint32_t n=41u-j;p.name[2]='0'+n/100u;p.name[3]='0'+n/10u%10u;p.name[4]='0'+n%10u;
+            p.hit[0][0]=(sq_hit_t){100,0,0,1};p.hit[1][15]=(sq_hit_t){100,0,0,2};p.hit[2][31]=(sq_hit_t){100,0,0,1};
+        }else{str_cpy(p.name,"Z 000",17);p.name[2]='0'+j/100u;p.name[3]='0'+j/10u%10u;p.name[4]='0'+j%10u;
+            if(j%2)for(uint32_t k=0;k<32;k++)p.hit[0][k].vel=128;}
+        if(j==41)str_cpy(p.name,"a beta",17);if(j==42)str_cpy(p.name,"A ALPHA",17);
+        if(j==43)str_cpy(p.name,"9 DIGIT",17);if(j==44)str_cpy(p.name,"- SPECIAL",17);
+        if(j==45)str_cpy(p.name,"A ALPHA",17);
+        rc=sqob_pattern_save(&sq_store,j,&p,sq_code_buf,sizeof sq_code_buf);
+    }
+    sqob_live_t v;sqob_live_defaults(&v);v.pattern[0]=40;if(!rc)rc=sqob_live_save(&sq_store,16,&v);
+    udl_io=0;return rc;
+}
+EXPORT uint32_t web_sq_browser_state(uint32_t f){return f==0?sq_edit_page:f==1?sqb_filter:f==2?sqb_length:f==3?sqb_pads:f==4?sqb_total:f==5?sqb_pos:f==6?sqb_selected():f==7?sqb_first:f==8?sqb_count:sqb_confirm;}
+EXPORT uint32_t web_sq_browser_row(uint32_t k){return k<sqb_count?sqb_list[k].id+1u:0u;}
 EXPORT int32_t web_sq_store_result(void){return sq_store_result;}
 EXPORT uint32_t web_sq_store_busy(void){return sq_store_busy();}
 EXPORT uint32_t web_sq_store_count(uint32_t kind){uint32_t cursor=0,n=0;sqst_record_t r;while(!sqst_index_next(&sq_store,&cursor,SQOB_KIND,kind<<24,&r))n++;return n;}

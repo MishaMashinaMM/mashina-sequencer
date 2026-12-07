@@ -102,6 +102,7 @@ static int sq_live_input(uint32_t pressed){
     if(!sq_live_page&&(pressed&(1u<<panel.btn[B_OCTDN]))){if(sq_live_pat[sq_live_pick])sq_live_dirty=1;sq_live_pat[sq_live_pick]=0;ud_ui_dirty=1;}
     return 1;
 }
+#include "sequencer_browser.h"
 static int sq_panel_input(uint32_t pressed){
 #define SB(b) (pressed&(1u<<panel.btn[b]))
     sq_init();
@@ -112,9 +113,13 @@ static int sq_panel_input(uint32_t pressed){
     if(SB(B_SEQ)||SB(B_EDIT)||SB(B_LFO)){
         if(!sq_running)sq_mode=SB(B_LFO)?1:0;
         if(SB(B_LFO)&&ud_ui_page==UDUI_LFO)sq_page=(sq_page+1)%4;
+        if(SB(B_EDIT)&&ud_ui_page!=UDUI_EDIT)sq_edit_page=0;
+        sqb_confirm=0;
         ud_ui_page=SB(B_SEQ)?UDUI_SEQ:SB(B_EDIT)?UDUI_EDIT:UDUI_LFO;
         sq_modal=sq_confirm=sq_action=0;ud_ui_hot=255;sq_notice[0]=0;ud_ui_dirty=ui.force=1;
     }else if(SB(B_ENV)||SB(B_FX)||SB(B_ARP)){sq_modal=sq_confirm=0;return 0;}
+    if(ud_ui_page==UDUI_EDIT&&sq_edit_page)return sqb_input(pressed);
+    if(ud_ui_page==UDUI_EDIT&&!sq_modal&&!sq_confirm&&!sq_play_press){int32_t page=panel_enc(EN_SELECT);if(page>0){sq_edit_page=1;sq_notice[0]=0;sqb_reset();ud_ui_dirty=ui.force=1;return 1;}}
     if(SB(B_REC)&&ud_ui_page!=UDUI_SAVE)sq_rec_press=fm1_ms|1u;
     if(sq_rec_press&&!(fm1_in.buttons&(1u<<panel.btn[B_REC]))){
         uint32_t elapsed=fm1_ms-(sq_rec_press&~1u);sq_rec_press=0;
@@ -273,8 +278,48 @@ static int sq_live_draw(void){
     if(!sq_live_on){cv_begin(240,18,T_BG);cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"SEL",T_INK,T_VALUE);str_cpy(b,"BANK ",sizeof b);fmt_int(b+5,sq_live_bank+1u);str_cpy(b+str_len(b),"/16",4);if(sq_live_dirty)str_cpy(b+str_len(b)," *",3);cv_text(51,1,&AF_S,b,T_TEXT);fmt_int(b,sq_live_page+1);str_cpy(b+str_len(b),"/3",3);cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);cv_blit(0,222);}
     ui.force=0;return 1;
 }
+static int sqb_draw(void){
+    if(ud_ui_page!=UDUI_EDIT||!sq_edit_page)return 0;
+    static uint8_t last_running=255;if(last_running!=sq_running){last_running=sq_running;ud_ui_dirty=1;}
+    if(!ud_ui_dirty&&!ui.force)return 1;
+    ud_ui_dirty=0;ui.force=1;ud_ui_edit_signature=~0u;ud_glo_drawn=255;lcd_fill(0,0,240,240,T_BG);
+    char b[40],v[24];
+    draw_text_line(3,1,234,&AF_M,"PATTERN BROWSER",T_VALUE,T_BG,1);
+    cv_begin(240,17,T_BG);cv_text(3,2,&AF_X,"FILTER",T_MID);
+    const char *filter=sqb_filter==0?"ID":sqb_filter==1?"A-Z":sqb_filter==28?"0-9":sqb_filter==29?"#":v;
+    v[0]='A'+sqb_filter-2;v[1]=0;
+    cv_rect(49,0,42,16,T_VALUE);cv_text_in(49,1,42,&AF_S,filter,T_INK,T_VALUE);
+    fmt_int(b,sqb_total?sqb_pos+1u:0);str_cpy(b+str_len(b),"/",2);fmt_int(b+str_len(b),sqb_total);
+    cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);cv_blit(0,19);
+    for(uint32_t col=0;col<2;col++){
+        cv_begin(115,144,T_BG);
+        for(uint32_t row=0;row<8;row++){
+            uint32_t k=col*8u+row,y=row*18u;if(k>=sqb_count)break;
+            int selected=sqb_first+k==sqb_pos;
+            uint16_t bg=selected?T_VALUE:row&1?RGB(23,23,23):RGB(36,36,36),ink=selected?T_INK:T_TEXT;
+            cv_rect(0,y,115,17,bg);sq_format_ref(b,sqb_list[k].id+1u);
+            uint32_t n=str_len(b);b[n++]=' ';str_cpy(b+n,sqb_list[k].name,17);
+            cv_text_fit(3,y+CAP_IN(X,17),&AF_X,b,ink,bg,109);
+        }cv_blit(3+col*119,37);
+    }
+    if(!sqb_count)draw_text_line(3,88,234,&AF_S,"NO MATCHING SAVED PATTERNS",T_MID,T_BG,1);
+    fmt_int(b,sqb_total?sqb_first/16u+1u:0);str_cpy(b+str_len(b),"/",2);fmt_int(b+str_len(b),(sqb_total+15u)/16u);sq_inline(0,"PAGE",b,183);
+    sq_inline(1,"END","FIRST/LAST",183);
+    fmt_int(b,sqb_length);sq_inline(2,"LENGTH",sqb_length?b:"ALL",183);
+    fmt_int(b,sqb_pads?sqb_pads-1u:0u);sq_inline(3,"PADS",sqb_pads?b:"ALL",183);
+    draw_text_line(3,205,234,&AF_X,sq_notice[0]?sq_notice:"ALGO: FILTER / PRESET: BROWSE",T_TEXT,T_BG,0);
+    draw_text_line(3,214,234,&AF_X,"OCT+: SELECT / OCT-: DELETE / PLAY",T_MID,T_BG,0);
+    cv_begin(240,18,T_BG);cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"EDIT",T_INK,T_VALUE);cv_text(51,1,&AF_S,"PATTERN BROWSER",T_TEXT);cv_text_r(237,1,&AF_S,"2/2",T_VALUE,T_BG);cv_blit(0,222);
+    if(sqb_confirm){
+        uint32_t id=sqb_selected();sq_live_label(b,id==SQ_NO_PAT?0:id+1u);
+        cv_begin(220,74,RGB(25,25,25));cv_rect(0,0,220,2,T_VALUE);cv_text_in(0,10,220,&AF_M,"DELETE PATTERN?",T_VALUE,RGB(25,25,25));
+        cv_text_in(0,31,220,&AF_S,b,T_TEXT,RGB(25,25,25));cv_text_in(0,53,220,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));cv_blit(10,81);
+    }
+    ui.force=0;return 1;
+}
 static int sq_panel_draw(void){
     if(sq_live_draw())return 1;
+    if(sqb_draw())return 1;
     if(!sq_is_page())return 0;
     /* Snapshot transport fields together; never move the edit cursor in
      * response to audio playback. Repeated pattern IDs can be distinct rows. */
@@ -352,7 +397,7 @@ static int sq_panel_draw(void){
         sq_format_ref(b,ref);uint32_t n=str_len(b);b[n++]=' ';str_cpy(b+n,ud_ui_page==UDUI_LFO?s->name:p->name,17);
         uint32_t x=52+gw;cv_text_fit(x,CAP_IN(X,18),&AF_X,b,T_VALUE,T_BG,207-x);
     }
-    if(ud_ui_page==UDUI_LFO){fmt_int(v,sq_page+1);str_cpy(v+str_len(v),"/4",3);}else if(ud_ui_page==UDUI_SEQ&&p->len>16u)str_cpy(v,sq_step>=16u?"2/2":"1/2",4);else str_cpy(v,"1/1",4);
+    if(ud_ui_page==UDUI_LFO){fmt_int(v,sq_page+1);str_cpy(v+str_len(v),"/4",3);}else if(ud_ui_page==UDUI_SEQ&&p->len>16u)str_cpy(v,sq_step>=16u?"2/2":"1/2",4);else str_cpy(v,ud_ui_page==UDUI_EDIT?"1/2":"1/1",4);
     cv_text_r(237,1,&AF_S,v,T_VALUE,T_BG);cv_blit(0,222);
     if(sq_modal){cv_begin(232,84,RGB(25,25,25));cv_rect(0,0,232,2,T_VALUE);cv_text_in(0,8,232,&AF_M,"SAVE NAME",T_VALUE,RGB(25,25,25));for(uint32_t j=0;j<16;j++){char c[2]={sq_name[j],0};uint16_t bg=j==sq_pos?T_VALUE:RGB(45,45,45);cv_rect(4+j*14,33,13,22,bg);cv_text_in(4+j*14,36,13,&AF_S,c,j==sq_pos?T_INK:T_TEXT,bg);}cv_text_in(0,65,232,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));cv_blit(4,77);}
     if(sq_confirm){cv_begin(220,74,RGB(25,25,25));cv_rect(0,0,220,2,T_VALUE);cv_text_in(0,10,220,&AF_M,sq_confirm==6?"CLEAR FOR RECORD?":sq_confirm==1?"CLEAR HITS?":sq_confirm==2?"DELETE PATTERN?":sq_confirm==3?"CLEAR SONG?":sq_confirm==4?"DELETE SONG?":"REMOVE ENTRY?",T_VALUE,RGB(25,25,25));if(sq_confirm<=2){fmt_int(b,sq_refs(sq_p));str_cpy(b+str_len(b)," REFERENCES",12);cv_text_in(0,31,220,&AF_S,b,T_TEXT,RGB(25,25,25));}cv_text_in(0,53,220,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));cv_blit(10,81);}

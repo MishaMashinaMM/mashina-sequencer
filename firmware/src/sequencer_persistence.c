@@ -89,9 +89,9 @@ static void sq_store_request(uint32_t op,uint32_t slot){
 }
 static void sq_store_remove_pattern(uint32_t id){
     uint32_t k=sq_cache_find(id);if(k<SQ_CACHE_N)sq_cache_flags[k]=0;
-    uint32_t next=sq_pattern_neighbor(SQ_NO_PAT,1);sq_p=next==SQ_NO_PAT?0:next;
-    if(!sq_cache_get(sq_p,1))sq_msg("SAVE A PATTERN FIRST");
-    sq_step=0;
+    if(sq_p==id){uint32_t next=sq_pattern_neighbor(SQ_NO_PAT,1);sq_p=next==SQ_NO_PAT?0:next;
+        if(!sq_cache_get(sq_p,1))sq_msg("SAVE A PATTERN FIRST");sq_step=0;}
+    if(ud_ui_page==UDUI_EDIT&&sq_edit_page)sqb_refresh_pending=1;
 }
 static void sq_store_remove_song(uint32_t slot){
     (void)slot;uint32_t id=sq_song_neighbor(SQ_NO_PAT,1);sq_s=id==SQ_NO_PAT?0:id;
