@@ -14,15 +14,15 @@ async function boot(snapshot){
  e._initialize();e.web_nor_erase();
  if(snapshot)new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size()).set(snapshot);
  e.web_boot();for(let i=0;i<200;i++)e.web_render(1024);e.web_sq_test_init();
- let now=0,link=1;
+ let link=1;
  const exchange=a=>{
   new Uint8Array(e.memory.buffer,e.web_ud_wire_in(),a.length).set(a);
-  const n=e.web_ud_wire_call(a.length,++now,link);
+  const n=e.web_ud_wire_call(a.length,e.web_now_ms(),link);
   const reply=new Uint8Array(e.memory.buffer,e.web_ud_wire_out(),n).slice();
   e.web_render(128);return reply;
  };
  const p=new DrumLibraryProtocol(exchange);await p.connect();
- return {e,p,s:new SequenceProtocol(p),snapshot:()=>new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size()).slice(),disconnect:()=>{link++;now+=16000;}};
+ return {e,p,s:new SequenceProtocol(p),snapshot:()=>new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size()).slice(),disconnect:()=>{link++;}};
 }
 const sameMap=(a,b)=>{assert.equal(a.size,b.size);for(const [k,d] of a)assert.deepEqual(b.get(k),d,'record '+k.toString(16));};
 let source=await boot();

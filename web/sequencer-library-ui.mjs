@@ -130,11 +130,11 @@ export function initSequences(bridge){
     }
     const kits=await capture(p,bridge.validate(),bridge.progress);
     if(kits.kits.some((d,i)=>!equal(d,desired.kits.kits[i])))throw Error('Kit verification failed');
-    // Current performance is intentionally RAM-only in existing protocol.
-    // LIVE global filter shares a current-performance field; the persistent
-    // LIVE value is authoritative if restored records disagree.
+    // LIVE global filter also belongs to the current performance; when
+    // the saved LIVE record differs, the restored LIVE setting wins.
+    await new SequenceProtocol(p).saveCurrent(kits.current);
     bridge.setWorkspace(kits,false);set(result);
-    bridge.status('Complete backup restored and verified. Use SAVE ALL on FM1 to persist current performance.');
+    bridge.status('Complete backup restored, verified and saved on FM1.');
    }catch(e){base=null;bridge.disconnect('Restore stopped. Reconnect and inspect actual data before retrying.');throw e;}
   });
  });

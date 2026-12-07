@@ -91,7 +91,7 @@ static uint32_t udw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
     out[0]=(uint8_t)op;out[1]=UDL_INVALID;
     for(uint32_t i=0;i<n;++i)if(a[i]&128u){udw_close();return 2;}
     if(udw.mode&&((int32_t)(now-udw.deadline)>=0||udw.link!=link))udw_close();
-    if(op>=14u&&op<=20u)return sqw_reply(a,n,out,now,link);
+    if(op>=14u&&op<=21u)return sqw_reply(a,n,out,now,link);
     if(op==UDW_CAP&&n==1){
         out[1]=UDL_OK;out[2]='D';out[3]='R';out[4]=6;
         out[5]=UDL_USER;out[6]=UDL_LIBRARY;out[7]=0;out[8]=0;

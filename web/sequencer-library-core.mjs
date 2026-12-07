@@ -110,6 +110,7 @@ export class SequenceProtocol {
    const done=await this.p.req([20,...p14(token),0x59]);token=0;assert(done.length===7&&u32(done,2)===crc32(data),'Commit checksum mismatch');assert(same(await this.read(key),data),'STOP: object readback mismatch');
   }finally{if(token)try{await this.p.req([6,...p14(token)]);}catch{}}
  }
+ async saveCurrent(data){const crc=crc32(data),r=await this.p.req([21,...p32(crc),0x59]);assert(r.length===7&&u32(r,2)===crc,'Current performance SAVE verification failed');}
  async restore(before,after,progress=()=>{}){
   const actual=await this.capture(progress);assert(actual.size===before.size&&[...before].every(([k,d])=>actual.has(k)&&same(d,actual.get(k))),'Device changed; read again before writing');
   const steps=planRestore(before,after);let done=0;

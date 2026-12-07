@@ -27,7 +27,7 @@ export async function openMidi(access,pair,{onDisconnect=()=>{},timeout=5000,com
   if(closed||input.state==='disconnected'||out.state==='disconnected')return Promise.reject(Error('USB MIDI disconnected'));
   if(pending)return Promise.reject(Error('Another MIDI request is active'));
   return new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>{rejectPending(Error('FM1 timed out on operation '+args[0]+'; no automatic retry'));},(args[0]===5||args[0]===8||args[0]===10||args[0]===12||args[0]===16||args[0]===18||args[0]===19||args[0]===20)?commitTimeout:timeout);
+   const timer=setTimeout(()=>{rejectPending(Error('FM1 timed out on operation '+args[0]+'; no automatic retry'));},(args[0]===5||args[0]===8||args[0]===10||args[0]===12||args[0]===16||args[0]===18||args[0]===19||args[0]===20||args[0]===21)?commitTimeout:timeout);
    pending={args,timer,resolve,reject};
    try{out.send([240,125,70,76,CMD,...args,247]);}catch(e){rejectPending(e);}
   });

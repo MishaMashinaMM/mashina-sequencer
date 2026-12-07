@@ -4,7 +4,7 @@
  * into the inactive bank and publish only after CRC/reference validation.
  * Reuse the existing Web Library transfer buffers; no full-song RAM copy.
  */
-enum {SQW_CAP=14,SQW_LIST,SQW_READ,SQW_GET,SQW_PREP,SQW_PUT,SQW_COMMIT};
+enum {SQW_CAP=14,SQW_LIST,SQW_READ,SQW_GET,SQW_PREP,SQW_PUT,SQW_COMMIT,SQW_SAVE_CURRENT};
 enum {SQW_READ_MODE=5,SQW_WRITE_MODE=6,SQW_FULL=10,SQW_DIRTY=11};
 static struct {
     uint32_t key,generation,crc,chunk_pos;
@@ -163,6 +163,20 @@ static int sqw_publish(void){
 }
 static uint32_t sqw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,uint32_t link){
     uint32_t op=a[0];int rc=0;
+    if(op==SQW_SAVE_CURRENT&&n==7&&a[5]<=15&&a[6]==0x59){
+        udw_close();
+        uint32_t f=irq_save();
+        if(!sqw_guard()||!udl_write_enabled()||ud_save_quiet){irq_restore(f);out[1]=UDL_LOCKED;return 2;}
+        sq_web_busy=ud_save_quiet=1;irq_restore(f);
+        uds_pack();uint32_t crc=ud_crc(ud_store_wire,UDS_BYTES);
+        if(crc!=udw_u32(a+1)){out[1]=UDW_STALE;goto save_done;}
+        ud_store_save();
+        if(ud_store_status!=UDS_SAVED){out[1]=UDL_IO;goto save_done;}
+        out[1]=UDL_OK;udw_p32(out+2,crc);
+save_done:
+        sq_web_busy=0;ud_save_quiet=2;ui.force=ud_ui_dirty=1;
+        return out[1]?2:7;
+    }
     if(op==SQW_CAP&&n==1){
         sq_init();out[1]=UDL_OK;out[2]=1;out[3]=sq_store.ready;
         out[4]=sqw_dirty();out[5]=sq_running||sq_live_on;
@@ -198,10 +212,12 @@ static uint32_t sqw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
             if(desired&&(kind==SQOB_SONG?(desired<SQOB_MANIFEST||desired>SQOB_MANIFEST+4u*SQOB_MAX_ROWS||(desired-SQOB_MANIFEST)%4u):
                 kind==SQOB_PAT?desired>SQ_CODE_MAX:kind==SQOB_LIVE?desired!=72u:desired!=9u))return 2;
         }
+        uint32_t f=irq_save();
+        if(!sqw_guard()||(op==SQW_PREP&&(!udl_write_enabled()||ud_save_quiet))){irq_restore(f);out[1]=UDL_LOCKED;return 2;}
+        sq_web_busy=1;if(op==SQW_PREP)ud_save_quiet=1;irq_restore(f);
         sqw.key=key;sqw.generation=sq_store.generation;sqw.chunk_pos=0;sqw.crc=~0u;
         uint32_t token=udw_open(op==SQW_READ?SQW_READ_MODE:SQW_WRITE_MODE,0,0,now,link);
         udw.len=desired;udw.expected=crc;udw.desired=op==SQW_PREP?udw_u32(a+16):crc;
-        uint32_t f=irq_save();sq_web_busy=1;if(op==SQW_PREP)ud_save_quiet=1;irq_restore(f);
         out[1]=UDL_OK;udw_p14(out+2,token);udw_p32(out+4,desired);udw_p32(out+9,crc);return 14;
     }
     if(n<3||udw_u14(a+1)!=udw.token||(udw.mode!=SQW_READ_MODE&&udw.mode!=SQW_WRITE_MODE)){out[1]=UDW_SESSION;return 2;}
