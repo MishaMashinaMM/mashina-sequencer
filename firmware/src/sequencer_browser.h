@@ -134,7 +134,7 @@ static int sqb_input(uint32_t pressed){
         else if(SBB(B_OCTUP)){
             uint32_t id=sqb_selected();sqb_confirm=0;
             if(sq_running)sq_msg("STOP TO DELETE");
-            else if(id!=SQ_NO_PAT){if(sq_refs(id))sq_msg("PATTERN REFERENCED");else sq_store_request(4,id);}
+            else if(id!=SQ_NO_PAT)sq_store_request(4,id);
             ud_ui_dirty=1;
         }return 1;
     }

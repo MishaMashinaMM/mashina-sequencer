@@ -93,7 +93,7 @@ static void sq_store_request(uint32_t op,uint32_t slot){
 static void sq_store_remove_pattern(uint32_t id){
     uint32_t k=sq_cache_find(id);if(k<SQ_CACHE_N)sq_cache_flags[k]=0;
     if(sq_p==id){uint32_t next=sq_pattern_neighbor(SQ_NO_PAT,1);sq_p=next==SQ_NO_PAT?0:next;
-        if(!sq_cache_get(sq_p,1))sq_msg("SAVE A PATTERN FIRST");sq_step=0;}
+        if(!sq_cache_get(sq_p,1))sq_msg("SAVE A PATTERN FIRST");else if(next==SQ_NO_PAT)sq_cache_flags[sq_cache_find(sq_p)]&=(uint8_t)~SQ_CACHE_DIRTY;sq_step=0;}
     if(ud_ui_page==UDUI_EDIT&&sq_edit_page)sqb_refresh_pending=1;
 }
 static void sq_store_remove_song(uint32_t slot){
@@ -102,21 +102,66 @@ static void sq_store_remove_song(uint32_t slot){
 }
 /* Called only from the existing quiet foreground store service, after
  * panic has drained notes, voices and the MIDI queue. */
+/* Save dialog commits only after confirmation. A cancelled dialog never
+ * allocates a cache entry or changes the selected ID. On failure the
+ * original editing state remains available for retry. */
+static int sq_store_pattern_named(uint32_t id){
+    uint32_t src=sq_p;int fresh=sq_save_mode!=SQ_SAVE_OVERWRITE;
+    sq_pat_t *p=sq_pat_cached(src);if(!p)return SQST_INVALID;
+    if(fresh&&id!=src){
+        if(sq_pattern_new_id()!=id)return SQST_INVALID;
+        sq_pat_t *dst=sq_cache_get(id,1);if(!dst)return SQST_SMALL;
+        if(sq_save_mode==SQ_SAVE_COPY)*dst=*p;
+        p=dst;
+    }
+    char old[17];memcpy(old,p->name,17);
+    /* NEW at the pristine initial placeholder is safe to reset in place. */
+    if(sq_save_mode==SQ_SAVE_NEW){memset(p,0,sizeof *p);p->used=1;p->len=16;}
+    str_cpy(p->name,sq_name,17);
+    int rc=sqob_pattern_save(&sq_store,id+1u,p,sq_code_buf,sizeof sq_code_buf);
+    uint32_t k=sq_cache_find(id);
+    if(rc){if(id!=src)sq_cache_flags[k]=0;else memcpy(p->name,old,17);return rc;}
+    sq_cache_flags[k]&=(uint8_t)~SQ_CACHE_DIRTY;
+    if(fresh&&id!=src){
+        /* SAVE AS NEW forks the edited contents, then reloads the original
+         * committed pattern on demand. Preserve unsaved source drafts. */
+        if(sqob_pattern_exists(&sq_store,src+1u)==1||!(sq_cache_flags[sq_cache_find(src)]&SQ_CACHE_DIRTY))
+            sq_cache_flags[sq_cache_find(src)]=0;
+        sq_p=id;sq_step=0;
+    }
+    sqb_refresh_pending=1;return SQST_OK;
+}
+static int sq_store_song_named(uint32_t id){
+    if(sq_save_mode!=SQ_SAVE_OVERWRITE&&sq_song_new_id()!=id)return SQST_INVALID;
+    if(sq_save_mode==SQ_SAVE_NEW){
+        if(sq_editor.dirty)return SQST_INVALID;
+        sqob_song_t v={0};str_cpy(v.name,sq_name,17);v.bpm=120;v.kit=1;v.repeat=1;v.level=100;v.count=1;
+        int rc=sqob_song_save(&sq_store,id+1u,&v,0,0,sq_code_buf,sizeof sq_code_buf);if(rc)return rc;
+        rc=sqse_open(&sq_editor,&sq_store,id+1u);if(!rc){sq_s=id;sq_row=0;}return rc;
+    }
+    char old[17];memcpy(old,sq_editor.meta.name,17);uint16_t oldid=sq_editor.id;
+    sq_editor.id=id+1u;str_cpy(sq_editor.meta.name,sq_name,17);
+    int rc=sqse_save(&sq_editor,&sq_store,sq_code_buf,sizeof sq_code_buf);
+    if(rc){sq_editor.id=oldid;memcpy(sq_editor.meta.name,old,17);return rc;}
+    if(sq_s!=id){sq_s=id;sq_row=0;}return SQST_OK;
+}
 static int sq_store_poll(void){
     if(!sq_store_req)return 0;
     if(sq_running||sq_live_on||ud_smp_flash_busy||udw_auto_busy())return 1;
-    uint32_t op=sq_store_req,i=sq_store_slot;int rc=SQST_INVALID;udl_io=5;
+    uint32_t op=sq_store_req,i=sq_store_slot;int rc=SQST_INVALID;uint8_t reason=0;udl_io=5;
     if(op==1&&i<SQ_ID_LIMIT){sq_pat_t *p=sq_pat_cached(i);if(p){rc=sqob_pattern_save(&sq_store,i+1u,p,sq_code_buf,sizeof sq_code_buf);if(!rc)sq_cache_flags[sq_cache_find(i)]&=(uint8_t)~SQ_CACHE_DIRTY;}}
     else if(op==2&&i==sq_s)rc=sqse_save(&sq_editor,&sq_store,sq_code_buf,sizeof sq_code_buf);
     else if(op==3&&i==sq_live_bank){sqob_live_t v;sq_store_live_from_ram(&v);rc=sqob_live_save(&sq_store,i+1u,&v);if(!rc){sq_live_dirty=0;rc=sqob_live_global_save(&sq_store,&v);}}
-    else if(op==4&&i<SQ_ID_LIMIT){rc=sq_refs(i)?SQOB_REFERENCED:sqob_pattern_delete(&sq_store,i+1u);if(!rc)sq_store_remove_pattern(i);}
+    else if(op==4&&i<SQ_ID_LIMIT){reason=sq_ref_reason(i);rc=reason?SQOB_REFERENCED:sqob_pattern_delete_reason(&sq_store,i+1u,&reason);if(!rc)sq_store_remove_pattern(i);}
     else if(op==5&&i==sq_s){rc=sqob_song_delete(&sq_store,i+1u);if(!rc)sq_store_remove_song(i);}
     else if(op==6){uint8_t raw[9]={1};memcpy(raw+1,&sq_midi,sizeof sq_midi);rc=sqst_put(&sq_store,SQ_SYNC_KEY,raw,sizeof raw);}
+    else if(op==7&&i<SQ_ID_LIMIT)rc=sq_store_pattern_named(i);
+    else if(op==8&&i<SQ_ID_LIMIT)rc=sq_store_song_named(i);
     /* Manifest commit is final even if optional orphan cleanup fails. */
-    if(!rc&&(op==2||op==5))(void)sqob_sweep(&sq_store);
+    if(!rc&&(op==2||op==5||op==8))(void)sqob_sweep(&sq_store);
     udl_io=0;sq_store_result=rc;sq_store_req=0;
     if(!sq_store.ready)(void)sq_store_mount();
-    sq_msg(!rc?(op==4||op==5?"DELETED":"SAVED"):rc==SQOB_REFERENCED?"PATTERN REFERENCED":rc==SQST_FULL?"STORAGE FULL":rc==SQST_INVALID?"SAVE REFERENCED PATTERNS FIRST":"STORAGE ERROR");
+    sq_msg(!rc?(op==4||op==5?"DELETED":"SAVED"):rc==SQOB_REFERENCED?sq_ref_message(reason):rc==SQST_SMALL?"SAVE PATTERNS FIRST":rc==SQST_FULL?"STORAGE FULL":rc==SQST_INVALID?"SAVE REFERENCED PATTERNS FIRST":"STORAGE ERROR");
     if(ud_save_quiet==1u)ud_save_quiet=2u;
     return 1;
 }

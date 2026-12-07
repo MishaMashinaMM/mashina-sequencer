@@ -77,17 +77,20 @@ static uint32_t sq_pattern_neighbor(uint32_t id,int direction){
     return best;
 }
 static uint32_t sq_pattern_turn(uint32_t id,int32_t delta,int create){
+    (void)create;
     while(delta){
         int dir=delta>0?1:-1;uint32_t next=sq_pattern_neighbor(id,dir);
-        if(next==SQ_NO_PAT){if(create&&dir>0&&id+1u<SQ_ID_LIMIT)return id+1u;break;}
+        if(next==SQ_NO_PAT)break;
         id=next;delta-=dir;
     }return id;
 }
 static uint32_t sq_pattern_new_id(void){
-    uint32_t last=sq_pattern_neighbor(SQ_NO_PAT,-1);
-    if(last==SQ_NO_PAT)return 0;
-    if(last+1u<SQ_ID_LIMIT)return last+1u;
-    for(uint32_t k=0;k<SQ_ID_LIMIT;k++)if(!sq_pattern_exists(k))return k;
+    if(!sq_store.ready)return SQ_NO_PAT;
+    for(uint32_t k=0;k<SQ_ID_LIMIT;k++){
+        int exists=sqob_pattern_exists(&sq_store,k+1u);if(exists<0)return SQ_NO_PAT;
+        uint32_t c=sq_cache_find(k);
+        if(!exists&&(c==SQ_CACHE_N||!(sq_cache_flags[c]&SQ_CACHE_DIRTY)))return k;
+    }
     return SQ_NO_PAT;
 }
 static int sq_pattern_name(uint32_t id,char *name){
@@ -129,17 +132,17 @@ static uint32_t sq_song_neighbor(uint32_t id,int direction){
     return SQ_NO_PAT;
 }
 static uint32_t sq_song_new_id(void){
-    uint32_t id=sq_song_neighbor(SQ_NO_PAT,-1);
-    if(id==SQ_NO_PAT)return sq_s==0?1u:0u;
-    if(id<sq_s)id=sq_s;
-    if(id+1u<SQ_ID_LIMIT)return id+1u;
-    for(uint32_t k=0;k<SQ_ID_LIMIT;k++)if(k!=sq_s&&sqob_exists(&sq_store,SQOB_SONG|(k+1u))==0)return k;
+    if(!sq_store.ready)return SQ_NO_PAT;
+    for(uint32_t k=0;k<SQ_ID_LIMIT;k++){
+        int exists=sqob_exists(&sq_store,SQOB_SONG|(k+1u));if(exists<0)return SQ_NO_PAT;
+        if(!exists&&(k!=sq_s||!sq_editor.dirty))return k;
+    }
     return SQ_NO_PAT;
 }
 static uint32_t sq_song_turn(uint32_t id,int32_t delta){
     while(delta){
         int dir=delta>0?1:-1;uint32_t next=sq_song_neighbor(id,dir);
-        if(next==SQ_NO_PAT){if(dir>0&&id+1u<SQ_ID_LIMIT)return id+1u;break;}
+        if(next==SQ_NO_PAT)break;
         id=next;delta-=dir;
     }return id;
 }

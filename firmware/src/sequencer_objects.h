@@ -195,7 +195,8 @@ static inline int sqob_live_delete(sqst_t *s,uint16_t id){
 /* Check every published song and LIVE map before deleting a pattern.
  * Never treat a read or validation failure as absence of references.
  */
-static inline int sqob_pattern_delete(sqst_t *s,uint16_t id){
+enum {SQ_REF_LIVE=1,SQ_REF_SONG,SQ_REF_COUNT};
+static inline int sqob_pattern_delete_reason(sqst_t *s,uint16_t id,uint8_t *reason){
     if(!id||!s->ready)return SQST_INVALID;
     for(uint32_t k=0;k<SQST_SECTORS;k++){
         uint32_t base=k*SQST_SECTOR;
@@ -208,23 +209,24 @@ static inline int sqob_pattern_delete(sqst_t *s,uint16_t id){
             uint16_t obj=(uint16_t)r.key;
             if(kind==SQOB_LIVE){
                 sqob_live_t v;int rc=sqob_live_load(s,obj,&v);if(rc)return rc;
-                for(uint32_t j=0;j<16;j++)if(v.pattern[j]==id)return SQOB_REFERENCED;
+                for(uint32_t j=0;j<16;j++)if(v.pattern[j]==id){if(reason)*reason=SQ_REF_LIVE;return SQOB_REFERENCED;}
             }else{
                 sqob_song_t v;int rc=sqob_song_load(s,obj,&v);if(rc)return rc;
-                if(v.countpat==id)return SQOB_REFERENCED;
+                if(v.countpat==id){if(reason)*reason=SQ_REF_COUNT;return SQOB_REFERENCED;}
                 for(uint32_t ch=0;ch<sqob_chunks(v.rows);ch++){
                     sqst_record_t cr;rc=sqob_chunk_find(s,obj,&v,ch,&cr);if(rc)return rc;
                     for(uint32_t j=0;j<cr.len;j+=4u){
                         uint8_t b[4];sqob_row_t row;
                         if(sqst_read(s,cr.off+SQST_HEADER+j,b,4u))return SQST_IO;
                         if(sqob_row_decode(&row,b))return SQST_INVALID;
-                        if(row.pattern==id)return SQOB_REFERENCED;
+                        if(row.pattern==id){if(reason)*reason=SQ_REF_SONG;return SQOB_REFERENCED;}
                     }
                 }
             }
         }
     }return sqst_delete(s,sqob_key(SQOB_PAT,id));
 }
+static inline int sqob_pattern_delete(sqst_t *s,uint16_t id){return sqob_pattern_delete_reason(s,id,0);}
 /* Remove chunks not referenced by the currently published manifest.
  * Foreground maintenance only, never during song_save or playback.
  * Restart the scan after each mutation because GC can move records.
