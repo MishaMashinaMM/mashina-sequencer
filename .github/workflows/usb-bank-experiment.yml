@@ -75,3 +75,11 @@ jobs:
           name: sampler-only-measurements
           path: measurements/
           if-no-files-found: warn
+
+  native-usb-bank:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cc -O2 -Wall -Wextra tests/sequencer_usb_bank_test.c -o /tmp/sq-usb-bank
+          /tmp/sq-usb-bank

@@ -5,7 +5,7 @@
 #ifndef SQ_USB_FAT_H
 #define SQ_USB_FAT_H
 #include <stdint.h>
-#ifndef SMP_FREESTANDING
+#if !defined(FELUCCA_UNIFIED_DRUMS)
 #include <string.h>
 #endif
 typedef struct {uint32_t blocks,fat,data,spc,root,max,fatsz;uint8_t *sec;int (*read)(void *,uint32_t);void *ctx;} sqfat_t;
@@ -21,7 +21,8 @@ static int sf_boot(sqfat_t *f,uint32_t part){
     if(!spc||spc>128||(spc&(spc-1))||!reserved||!nf||nf>2||!fat||!total||total>f->blocks-part||reserved>=total||fat>(total-reserved)/nf)return -1;
     uint32_t rel=reserved+nf*fat,clusters=(total-rel)/spc;
     if(clusters<65525||clusters>0x0fffffed||fat<=((clusters+1)/128))return -1;
-    f->spc=spc;f->fat=part+reserved;f->data=part+rel;f->fatsz=fat;f->max=clusters+1;f->root=sf_le(b+44,4)&0x0fffffff;
+    uint32_t flags=sf_le(b+40,2),active=(flags&128)?flags&15:0;if(active>=nf)return -1;
+    f->spc=spc;f->fat=part+reserved+active*fat;f->data=part+rel;f->fatsz=fat;f->max=clusters+1;f->root=sf_le(b+44,4)&0x0fffffff;
     return sf_cluster(f,f->root)?0:-1;
 }
 static int sf_mount(sqfat_t *f){
