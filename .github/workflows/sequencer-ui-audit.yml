@@ -134,6 +134,7 @@ jobs:
           node tests/sequencer_starter_wasm_test.mjs
           cp web/emu/drums-library-protocol.mjs web/drums-library-protocol.mjs
           node tests/expanded_sampler_wasm_test.mjs
+          node tests/sequencer_library_wasm_test.mjs
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
@@ -143,7 +144,7 @@ jobs:
       - name: Prepare Web Library starter collection
         run: |
           mkdir -p build/starter-web-library
-          cp web/drums-library* web/drums-sample-core.mjs build/starter-web-library/
+          cp web/drums-library* web/drums-sample-core.mjs web/sequencer-library-*.mjs build/starter-web-library/
           cp web/emu/drums-library-protocol.mjs build/starter-web-library/
           cp build/emu/starter-samples.json build/emu/felucca.wasm build/starter-web-library/
           cp web/drums-library.html build/starter-web-library/index.html

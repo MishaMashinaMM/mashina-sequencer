@@ -3,11 +3,13 @@ import {KIND,SIZE,USER_COUNT,KIT_COUNT,SNAPSHOT_COUNT,label,nameOf,renamed,zero,
 import {midiPorts,openMidi} from './drums-library-midi.mjs';
 import {createValidator} from './drums-library-validator.mjs';
 import {initSamples} from './drums-library-samples.mjs';
+import {initSequences} from './sequencer-library-ui.mjs';
 const sampleWorkspace=initSamples({connection:()=>{if(!device?.connected)throw Error('Connect FM1 first');return device;},task,question,progress});
 const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 let validator=null,device=null,snapshot=null,base=null,restoreFile=null,restoreCurrent=false,offline=false,busy=false,tab='backup',kitSlot=0,projectSlot=0;
 let kits=[],projects=[],selected=new Set(),anchor=-1,projectSelected=-1,kitPage=0,fileResolve=null,dragIds=null;
 const status=s=>$('status').textContent=s;
+const sequenceWorkspace=initSequences({connection:()=>{if(!device?.connected)throw Error('Connect FM1 first');return device;},busy:()=>busy,connected:()=>!!device?.connected&&!offline,validate:()=>validator.validate,task,question,progress,readFile,download,error:err,disconnect,setWorkspace,status});
 const show=(id,on)=>$(id).hidden=!on;
 const disable=(id,on)=>$(id).disabled=!!on;
 const name=(k,d)=>d?nameOf(k,d):'—';
@@ -39,7 +41,7 @@ async function task(title,fn){
 function queueCount(){if(!base||!snapshot)return 0;return snapshot.kits.filter((d,i)=>!equal(d,base.kits[i])).length+snapshot.projects.filter((d,i)=>!equal(d,base.projects[i])).length+(restoreCurrent&&!equal(snapshot.current,base.current)?1:0);}
 function setWorkspace(s,isOffline=false){base=cloneSnapshot(s);snapshot=cloneSnapshot(s);offline=isOffline;restoreCurrent=false;}
 function disconnect(message='Disconnected. Collections remain available offline.'){
- device?.close();device=null;sampleWorkspace.setCapability(null);offline=!!snapshot;status(message);render();
+ device?.close();device=null;sampleWorkspace.setCapability(null);offline=!!snapshot;sequenceWorkspace.reset();status(message);render();
 }
 async function connect(){
  if(!validator||busy)return;
@@ -47,10 +49,10 @@ async function connect(){
  let ports,pair;
  try{ports=await midiPorts();pair=ports.pairs.length===1?ports.pairs[0]:await selectPort(ports.pairs);if(!pair)return;}catch(e){err(e);return;}
  await task('Connect FM1',async()=>{
-  device?.close();device=null;sampleWorkspace.setCapability(null);
+  device?.close();device=null;sampleWorkspace.setCapability(null);sequenceWorkspace.reset();
   let lost=false;
-  const link=await openMidi(ports.access,pair,{onDisconnect:()=>{lost=true;device=null;sampleWorkspace.setCapability(null);offline=!!snapshot;status('FM1 disconnected. Refresh before any further writes.');if(!busy)render();}});
-  try{progress('Checking MASHINA DRUMS protocol…',0,SNAPSHOT_COUNT);const cap=await link.protocol.connect();if(!cap.ready)throw Error('DRUMS storage not ready. No changes made.');
+  const link=await openMidi(ports.access,pair,{onDisconnect:()=>{lost=true;device=null;sampleWorkspace.setCapability(null);sequenceWorkspace.reset();offline=!!snapshot;status('FM1 disconnected. Refresh before any further writes.');if(!busy)render();}});
+  try{progress('Checking MASHINA SEQUENCER protocol…',0,SNAPSHOT_COUNT);const cap=await link.protocol.connect();if(!cap.ready)throw Error('SEQUENCER storage not ready. No changes made.');
    const sampleCap=await link.protocol.sampleCapability();
    const s=await capture(link.protocol,validator.validate,progress);
    if(lost||!link.connected)throw Error('FM1 disconnected during inspection');
@@ -163,17 +165,17 @@ function buttons(){
 function render(){
  $('connection').textContent=device?.connected&&!offline?'Connected · '+device.name:offline?'Offline workspace':'Offline';
  for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',String(b.dataset.tab===tab));
- show('tab-backup',tab==='backup');show('tab-kits',tab==='user'||tab==='library');show('tab-projects',tab==='projects');show('tab-samples',tab==='samples');
+ show('tab-backup',tab==='backup');show('tab-kits',tab==='user'||tab==='library');show('tab-projects',tab==='projects');show('tab-samples',tab==='samples');show('tab-sequences',tab==='sequences');
  $(tab==='backup'?'backup-queue':tab==='projects'?'project-queue-host':'kit-queue-host').append($('queue-panel'));$('queue-title').textContent=tab==='backup'?'Write queue':tab.toUpperCase()+' write queue';$('write-state').textContent=device?.connected&&!offline?'Verified device data':offline?'Offline workspace':'No verified device data';$('write-state').dataset.ready=String(!!device?.connected&&!offline);
  if(tab==='user'||tab==='library'){renderSlots();renderCollection();}if(tab==='projects')renderProjects();
  $('summary').textContent=base?base.kits.slice(0,USER_COUNT).filter(d=>d[0]).length+' / 8 USER kits': 'No device or offline snapshot.';
- buttons();
+ buttons();sequenceWorkspace.render();
 }
 const action=(id,fn)=>$(id).onclick=async()=>{if(busy)return;try{await fn();}catch(e){err(e);}};
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(!busy)changeTab(b.dataset.tab);};
 action('connect',connect);action('disconnect',()=>disconnect());action('refresh',refresh);
 action('kit-open',()=>importList('kits',true));action('kit-import',()=>importList('kits',false));
-action('kit-save',()=>download(collectionJSON(kits),'mashina-drums-collection.json'));
+action('kit-save',()=>download(collectionJSON(kits),'mashina-sequencer-kits.json'));
 action('add-factory',()=>addKits(validator.factory));action('add-slot',()=>addKits([kitItem(snapshot.kits[kitSlot],label(KIND.KIT,kitSlot),kitSlot)]));
 action('add-bank',()=>{const start=tab==='library'?USER_COUNT:0;addKits(snapshot.kits.slice(start,start+USER_COUNT).flatMap((d,i)=>d[0]?[kitItem(d,label(KIND.KIT,start+i),start+i)]:[]));});
 action('remove-kits',()=>{kits=kits.filter((_,i)=>!selected.has(i));selected.clear();anchor=-1;render();});
@@ -193,10 +195,10 @@ action('project-clear',()=>{snapshot.projects[projectSlot]=zero(KIND.PROJECT);re
 action('project-undo',()=>{snapshot.projects[projectSlot]=copy(base.projects[projectSlot]);render();});
 action('project-queue',()=>{const x=projects[projectSelected],slots=Array.from({length:4},(_,t)=>+$('dep-'+t).value);snapshot.projects[projectSlot]=remapProject(x,slots,snapshot,validator.validate);render();status('Section queued for '+label(KIND.PROJECT,projectSlot));});
 $('project-target').onchange=e=>selectProjectSlot(+e.target.value);$('project-search').oninput=renderProjects;
-action('save-backup',()=>download(backupJSON(base),'mashina-drums-backup.json'));
-action('save-workspace',()=>{planChanges(base,snapshot,validator.validate,{restoreCurrent});download(backupJSON(snapshot),'mashina-drums-performance.json');});
+action('save-backup',()=>download(backupJSON(base),'mashina-sequencer-kits-backup.json'));
+action('save-workspace',()=>{planChanges(base,snapshot,validator.validate,{restoreCurrent});download(backupJSON(snapshot),'mashina-sequencer-performance.json');});
 action('factory-export',()=>download(factoryExport(base),'mashina-drums-refined-factory-kits.json'));
-action('open-workspace',async()=>{const f=await readFile();if(!f)return;const s=importBackup(f.json,validator.validate);if((device||queueCount())&&!(await question('Open offline workspace?','Disconnect FM1 and replace the staged workspace with this backup.','Open offline')))return;device?.close();device=null;setWorkspace(s,true);status('Offline workspace: '+f.name);render();});
+action('open-workspace',async()=>{const f=await readFile();if(!f)return;const s=importBackup(f.json,validator.validate);if((device||queueCount())&&!(await question('Open offline workspace?','Disconnect FM1 and replace the staged workspace with this backup.','Open offline')))return;device?.close();device=null;sequenceWorkspace.reset();setWorkspace(s,true);status('Offline workspace: '+f.name);render();});
 action('load-restore',async()=>{const f=await readFile();if(!f)return;restoreFile=importBackup(f.json,validator.validate);$('restore-info').textContent=f.name+' · validated complete backup';render();});
 action('stage-restore',async()=>{if(queueCount()&&!(await question('Replace queue?','The complete backup will replace all currently staged changes.','Stage backup')))return;snapshot=cloneSnapshot(restoreFile);restoreCurrent=true;render();status('Complete backup staged. Review changes before writing.');});
 action('clear-queue',async()=>{if(await question('Discard queue?','All staged changes will be discarded. Your offline collections are retained.','Discard')){snapshot=cloneSnapshot(base);restoreCurrent=false;render();}});
@@ -204,7 +206,7 @@ action('apply',async()=>{
  const steps=planChanges(base,snapshot,validator.validate,{restoreCurrent});if(!steps.length)return;
  const affected=steps.filter(s=>s.refs.length&&s.to[0]);const info=steps.map(s=>label(s.kind,s.id)+': '+nameOf(s.kind,s.from)+' → '+nameOf(s.kind,s.to)+(s.refs.length?' (references '+s.refs.map(p=>label(KIND.PROJECT,p)).join(', ')+')':'')).join('\n');
  if(!(await question('Write '+steps.length+' verified changes?','Stop playing and do not operate FM1 during transfer. Save a backup first if needed. Writes are individually verified, not one atomic transaction. '+(affected.length?'Replacing shared kits affects existing project sections.\n':'')+'\n'+info,'Write to FM1')))return;
- await task('Writing DRUMS library',async()=>{
+ await task('Writing SEQUENCER kits',async()=>{
   const link=device;
   try{await applyChanges(link.protocol,base,snapshot,validator.validate,{restoreCurrent,allowReferenced:!!affected.length,progress});
    const sampleCap=await link.protocol.sampleCapability();
