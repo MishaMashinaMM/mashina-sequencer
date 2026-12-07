@@ -11,7 +11,11 @@
 #define SQ_CODE_HEADER 8u
 #define SQ_CODE_MAX (SQ_CODE_HEADER+SQ_NAME_MAX+SQ_PADS*SQ_STEPS*4u)
 enum {SQ_CODE_SPARSE=0,SQ_CODE_MAP16=1,SQ_CODE_MAP32=2};
-typedef struct {uint8_t vel;int8_t timing,pitch;uint8_t layer;} sq_hit_t;
+/* RAM only: pitch -24..24 fits a signed six-bit field, layer 0..2
+ * fits two bits. Keep velocity and timing byte-addressable. The portable
+ * flash codec below is unchanged; bitfield layout is never serialized. */
+typedef struct {uint8_t vel;int8_t timing;int8_t pitch:6;uint8_t layer:2;} sq_hit_t;
+_Static_assert(sizeof(sq_hit_t)==3u,"decoded hit must occupy three bytes");
 typedef struct {char name[SQ_NAME_MAX+1];uint8_t used,len;sq_hit_t hit[SQ_PADS][SQ_STEPS];} sq_pat_t;
 typedef struct {uint16_t bytes,count;uint8_t mode,name_len;} sq_code_plan_t;
 static inline int sq_code_default(const sq_hit_t *h)
