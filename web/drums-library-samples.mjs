@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {SAMPLE_SLOTS,SAMPLE_RATES,emptySamples,stageSample,sampleBudget,encodeSampleBank,decodeSampleBank} from './drums-sample-core.mjs';
+import {downloadJSON} from './drums-library-mobile.mjs';
 const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n;};
 const $=id=>document.getElementById(id);
 const bytes=n=>n.toLocaleString('en-US')+' B';
@@ -7,9 +8,11 @@ const kib=n=>(n/1024).toFixed(2)+' KiB';
 const PLANNING_CAPACITY=392704; // Not a device-reported capacity; never used to authorize writes.
 let audio=null;
 async function decode(file,rate){
+  if(file.size>32*1024*1024)throw Error('Audio file exceeds 32 MiB. Trim it to a short sample before importing.');
   audio??=new AudioContext();
   const original=await audio.decodeAudioData(await file.arrayBuffer());
   const length=Math.max(1,Math.round(original.duration*rate));
+  if(length>PLANNING_CAPACITY)throw Error('This sample is too long for the entire FM1 sample bank. Trim it or choose a lower sample rate.');
   const offline=new OfflineAudioContext(1,length,rate);
   const src=offline.createBufferSource();
   src.buffer=original;src.connect(offline.destination);src.start();
@@ -25,6 +28,7 @@ function fromJSON(j){
   for(let i=0;i<SAMPLE_SLOTS;i++){
     const s=j.slots[i];if(s===null)continue;
     if(!s||typeof s.pcm!=='string')throw Error('Invalid sample data');
+    if(s.pcm.length>Math.ceil(PLANNING_CAPACITY/3)*4)throw Error('Sample exceeds maximum bank size');
     const raw=atob(s.pcm),pcm=Int8Array.from(raw,c=>c.charCodeAt(0));
     result=stageSample(result,i,{name:s.name,rate:s.rate,pcm});
   }
@@ -62,7 +66,7 @@ export function initSamples(bridge){
         preview=audio.createBufferSource();preview.buffer=buffer;preview.connect(audio.destination);preview.start();
       }catch(e){status(e.message);}},!s);
       button('Clear',()=>{slots=stageSample(slots,i,null);render();},!s);
-      actions.append(row);tr.append(actions);rows.append(tr);
+      actions.append(row);tr.append(actions);Array.from(tr.cells).forEach((cell,j)=>cell.dataset.label=['Slot','Name','Rate','Duration','Size','Actions'][j]);rows.append(tr);
     }
     for(const id of ['sample-add','sample-open','sample-save','sample-factory','sample-clear','sample-rate'])$(id).disabled=working||externalBusy;
     $('sample-read').disabled=working||externalBusy||!deviceCap;
@@ -82,7 +86,7 @@ export function initSamples(bridge){
   });};
   $('sample-open').onclick=()=>$('sample-collection').click();
   $('sample-collection').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;task(async()=>{const next=fromJSON(JSON.parse(await file.text()));if(slots.some(Boolean)&&!confirm('Replace the offline sample collection?'))return;slots=next;status('Collection loaded. No device changes.');});};
-  $('sample-save').onclick=()=>{try{const j=toJSON(slots);const url=URL.createObjectURL(new Blob([JSON.stringify(j)],{type:'application/json'}));const a=el('a');a.href=url;a.download='mashina-sequencer-samples.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Sample collection saved.');}catch(e){status(e.message);}};
+  $('sample-save').onclick=()=>{try{const j=toJSON(slots);downloadJSON(j,'mashina-sequencer-samples.json');status('Sample collection download requested.');}catch(e){status(e.message);}};
   $('sample-factory').onclick=()=>task(async()=>{
     if(slots.some(Boolean)&&!confirm('Replace staged samples with the starter collection? Save your current collection first. FM1 is not changed until Write to FM1.'))return;
     const response=await fetch('starter-samples.json',{cache:'no-cache'});if(!response.ok)throw Error('Starter collection unavailable: '+response.status);
@@ -102,7 +106,7 @@ export function initSamples(bridge){
   $('sample-write').onclick=async()=>{
     if(!deviceCap?.writable||working||externalBusy)return;
     const data=encodeSampleBank(slots,capacity);
-    if(!(await bridge.question('Replace FM1 sample bank?','All 16 sample slots will be replaced by this collection, including empty slots. Existing kits keep their slot numbers but may sound different. Save the original samples first using Read FM1 and Save collection. Stop external sequencers and automated playback before writing. FM1 enters PANIC and ignores notes during the transfer. This overwrites the only sample bank; an interrupted transfer can erase your collection. Save your new collection as well before writing. Keep FM1 powered and connected.','Write samples')))return;
+    if(!(await bridge.question('Replace FM1 sample bank?','All 16 sample slots will be replaced by this collection, including empty slots. Existing kits keep their slot numbers but may sound different. Save the original samples first using Read FM1 and Save collection. Stop external sequencers and automated playback before writing. FM1 enters PANIC and ignores notes during the transfer. This overwrites the only sample bank; an interrupted transfer can erase your collection. Save your new collection as well before writing. Keep FM1 powered and connected. On a phone, keep Chrome visible and the screen awake.','Write samples')))return;
     await bridge.task('Write FM1 samples',async()=>{
       const link=bridge.connection();
       try{

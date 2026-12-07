@@ -74,7 +74,7 @@ export function initSequences(bridge){
     const input=el('input');input.value=x.name;input.maxLength=16;input.disabled=busy;input.setAttribute('aria-label','Rename '+x.name);
     input.onchange=()=>{try{staged.set(x.key,renameObject(x.key,staged.get(x.key),input.value));render();status('Name changed in the staged collection.');}catch(e){input.value=x.name;status(e.message);}};n.append(input);
    }else n.textContent=x.name;
-   tr.append(td,el('td',x.kind),el('td',String(x.id)),n,el('td',x.detail),el('td',!base?'Offline':!base.has(x.key)?'New':equal(staged.get(x.key),base.get(x.key))?'Saved':'Changed'));body.append(tr);
+   tr.append(td,el('td',x.kind),el('td',String(x.id)),n,el('td',x.detail),el('td',!base?'Offline':!base.has(x.key)?'New':equal(staged.get(x.key),base.get(x.key))?'Saved':'Changed'));Array.from(tr.cells).forEach((cell,j)=>cell.dataset.label=['Select','Type','ID','Name','Contents','Status'][j]);body.append(tr);
   }
   for(const [id,disabled] of Object.entries({'seq-read':!online,'seq-open':false,'seq-merge':!loaded,'seq-save':!loaded,'seq-export':!selected.size,'seq-select-all':!all.length,'seq-delete':!selected.size,'seq-undo':!base||!pending,'seq-write':!online||!base||!pending,'full-save':!online,'full-open':!bridge.ready(),'full-write':!online||!full}))$(id).disabled=busy||disabled;
   $('full-info').textContent=full?sourceName+' · '+full.sequences.size+' sequencer records · '+full.kits.kits.filter(d=>d[0]).length+' kits · '+(full.samples.length-512)+' audio bytes':'No complete backup selected.';

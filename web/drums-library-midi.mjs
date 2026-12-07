@@ -1,10 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 import {CMD,u14,DrumLibraryProtocol} from './drums-library-protocol.mjs';
 export async function midiPorts(nav=navigator){
- if(!nav.requestMIDIAccess)throw Error('Use Chrome or Edge over HTTPS or localhost with USB MIDI SysEx permission.');
- const access=await nav.requestMIDIAccess({sysex:true});
+ if(globalThis.isSecureContext===false)throw Error('Open Web Library over HTTPS (or localhost on the same device). An HTTP LAN address cannot access Web MIDI.');
+ if(!nav.requestMIDIAccess)throw Error('Web MIDI is unavailable. On Android, open this page in the full Chrome browser, not an in-app browser. Use HTTPS.');
+ let access;
+ try{access=await nav.requestMIDIAccess({sysex:true});}
+ catch(e){throw Error('MIDI/SysEx access denied or unavailable. Allow MIDI access in Chrome site settings, connect FM1 using a USB data/OTG cable, then try again. '+(e.name||''));}
+ if(access.sysexEnabled===false)throw Error('SysEx permission is required to transfer FM1 data. Allow MIDI/SysEx access in Chrome site settings.');
  const ins=[...access.inputs.values()].filter(p=>p.state!=='disconnected'),outs=[...access.outputs.values()].filter(p=>p.state!=='disconnected');
- if(!ins.length||!outs.length)throw Error('Connect the FM1 by USB; no MIDI input/output pair was found.');
+ if(!ins.length||!outs.length)throw Error('No USB MIDI input/output pair found. On Android, unlock the phone, check USB host/OTG support, use a data cable, and allow the USB device if prompted. If needed, use a powered USB hub. Reconnect and tap Connect FM1.');
  const pairs=[];for(const out of outs)for(const input of ins)pairs.push({out,input,name:(out.name||out.id)+' ↔ '+(input.name||input.id),rank:(out.name===input.name?4:0)+(/fm.?1|mashina|jiant|felucca|m.vave/i.test(out.name||'')?2:0)+(/fm.?1|mashina|jiant|felucca|m.vave/i.test(input.name||'')?1:0)});
  pairs.sort((a,b)=>b.rank-a.rank);return {access,pairs};
 }

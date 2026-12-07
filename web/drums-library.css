@@ -205,3 +205,55 @@ dialog[data-state=error]{border-color:#df694d}dialog[data-state=error] h2{color:
 .sample-budget{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0}.sample-budget progress{flex:1;min-width:160px;accent-color:var(--orange)}.sample-budget strong{font-variant-numeric:tabular-nums}.sample-budget.over{color:#ff906d}.sample-tools{margin:8px 0}.sample-tools label{display:flex;align-items:center;gap:6px}.sample-table{width:100%;border-collapse:collapse}.sample-table td,.sample-table th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}.sample-table input{width:100%;min-width:95px;background:#272727;color:#eee;border:1px solid #555;border-radius:4px;padding:5px}.sample-table td:nth-child(4),.sample-table td:nth-child(5){font-variant-numeric:tabular-nums}.sample-table .row{flex-wrap:nowrap}.sample-table th:last-child{min-width:180px}
 
 #tab-sequences .sample-table input:not([type=checkbox]){width:100%;min-width:130px}#tab-sequences td:first-child{width:40px}#tab-sequences .panel{margin-bottom:12px}#full-info{overflow-wrap:anywhere}
+
+/* Mobile controls are real buttons/checkboxes, not simulated drag gestures. */
+.connection-help{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.connection-help summary{cursor:pointer;color:var(--orange)}
+.connection-help p{max-width:85ch;margin:8px 0;overflow-wrap:anywhere}
+@media(min-width:1180px) and (min-height:660px){main{grid-template-rows:auto auto auto minmax(0,1fr) auto}nav,section[id^=tab-]{grid-row:4}}
+.touch-rename{display:none}
+.kit-check{flex:none;width:18px;height:18px}
+@media(pointer:coarse),(max-width:700px){
+ main{padding:10px;gap:10px;max-width:100%;height:auto;min-height:100dvh}
+ header h1{font-size:22px;overflow-wrap:anywhere}
+ header>.row{width:100%}
+ #connection,#write-state{overflow-wrap:anywhere;min-width:0}
+ nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ nav button{font-size:11px;min-height:44px;padding:5px 2px;overflow-wrap:normal;letter-spacing:0}
+ button,select,.collection-tools button,.collection-pager button,.collection-filters input,.collection-filters select,.queue-panel button,.sample-table input:not([type=checkbox]){min-height:44px;font-size:14px}
+ input:not([type=checkbox]){font-size:16px;max-width:100%}
+ .row>*{min-width:0;max-width:100%}
+ .row button{white-space:normal}
+ .workspace,.backup-grid,.side{grid-template-columns:minmax(0,1fr)}
+ .slot-panel{order:0}.side{order:1}
+ .panel{padding:10px}
+ .sample-budget progress{min-width:100px;width:100%}
+ .sample-tools button{flex:1 1 135px}
+ #seq-search{width:100%}
+ .sample-table,.sample-table tbody,.sample-table tr,.sample-table td{display:block;width:100%;min-width:0}
+ .sample-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .sample-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:10px;margin:0;border-bottom:1px solid var(--line)}
+ .sample-table td{height:auto;border:0;padding:2px 0;overflow-wrap:anywhere}
+ .sample-table td::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+ .sample-table td:nth-child(2),.sample-table td:last-child{grid-column:1/-1}
+ .sample-table td:last-child .row{flex-wrap:wrap}
+ .sample-table td:last-child button{flex:1 1 80px}
+ #tab-sequences .sample-table td:first-child{width:auto}
+ #tab-sequences .sample-table td:nth-child(2){grid-column:auto}
+ #tab-sequences .sample-table td:nth-child(4),#tab-sequences .sample-table td:nth-child(5){grid-column:1/-1}
+ #tab-sequences .sample-table input[type=checkbox]{width:24px;height:24px;min-width:0}
+ .sample-table input:not([type=checkbox]){min-width:0!important;width:100%}
+ .kit-check{width:24px;height:24px}
+ .inline-name{display:flex;align-items:center;gap:6px;cursor:default}
+ .inline-name input{min-height:44px;height:auto;line-height:1.4;font-size:14px}
+ .touch-rename{display:block;flex:none;min-height:44px!important;font-size:12px!important;padding:4px!important}
+ .inline-name[data-editing=true] .touch-rename{display:none}
+ .slots th:first-child{width:36px}.slots th:nth-child(2){width:65%}
+ .slots td{min-height:44px}
+ .collection-item{min-height:50px;flex-wrap:wrap}
+ .collection-item .inline-name{flex:1 1 160px}
+ .op-actions{flex-wrap:wrap}
+ .op-actions button{flex:1 1 110px}
+ dialog{padding:14px;width:min(520px,calc(100vw - 20px));max-height:calc(100dvh - 20px)}
+ #screen-status{color:#ffba79;margin-top:6px}
+}

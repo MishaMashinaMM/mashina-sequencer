@@ -4,11 +4,14 @@ import {midiPorts,openMidi} from './drums-library-midi.mjs';
 import {createValidator} from './drums-library-validator.mjs';
 import {initSamples} from './drums-library-samples.mjs';
 import {initSequences} from './sequencer-library-ui.mjs';
+import {transferScreen,downloadJSON} from './drums-library-mobile.mjs';
 const sampleWorkspace=initSamples({connection:()=>{if(!device?.connected)throw Error('Connect FM1 first');return device;},task,question,progress});
 const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 let validator=null,device=null,snapshot=null,base=null,restoreFile=null,restoreCurrent=false,offline=false,busy=false,tab='backup',kitSlot=0,projectSlot=0;
 let kits=[],projects=[],selected=new Set(),anchor=-1,projectSelected=-1,kitPage=0,fileResolve=null,dragIds=null;
 const status=s=>$('status').textContent=s;
+const screen=transferScreen(navigator,document,message=>{$('screen-status').textContent=message;});
+const touch=matchMedia('(pointer: coarse)').matches;
 const sequenceWorkspace=initSequences({connection:()=>{if(!device?.connected)throw Error('Connect FM1 first');return device;},busy:()=>busy,ready:()=>!!validator,kitPending:queueCount,connected:()=>!!device?.connected&&!offline,validate:()=>validator.validate,task,question,progress,readFile,download,error:err,disconnect,setWorkspace,status});
 const show=(id,on)=>$(id).hidden=!on;
 const disable=(id,on)=>$(id).disabled=!!on;
@@ -36,7 +39,8 @@ function selectPort(pairs){return new Promise(resolve=>{
 function err(e){status(e.message||String(e));showModal('Operation stopped',e.message||String(e),[{label:'Close',run:closeModal}]);}
 async function task(title,fn){
  if(busy)return;busy=true;sampleWorkspace.setBusy(true);render();showModal(title,'Preparing…',[],true);
- try{await fn();closeModal();}catch(e){err(e);}finally{busy=false;sampleWorkspace.setBusy(false);render();}
+ screen.start();
+ try{await fn();closeModal();}catch(e){err(e);}finally{screen.stop();busy=false;sampleWorkspace.setBusy(false);render();}
 }
 function queueCount(){if(!base||!snapshot)return 0;return snapshot.kits.filter((d,i)=>!equal(d,base.kits[i])).length+snapshot.projects.filter((d,i)=>!equal(d,base.projects[i])).length+(restoreCurrent&&!equal(snapshot.current,base.current)?1:0);}
 function setWorkspace(s,isOffline=false){base=cloneSnapshot(s);snapshot=cloneSnapshot(s);offline=isOffline;restoreCurrent=false;}
@@ -65,8 +69,8 @@ async function refresh(){
  await task('Refresh device',async()=>{const s=await capture(device.protocol,validator.validate,progress);setWorkspace(s,false);status('Device snapshot refreshed and verified.');});
 }
 function download(j,defaultName){
- const wrap=el('div'),input=el('input');input.value=defaultName;input.setAttribute('aria-label','JSON filename');input.style.width='100%';wrap.append(el('p','Choose a filename. Data stays on your computer.'),input);
- showModal('Save JSON',wrap,[{label:'Cancel',run:closeModal},{label:'Save',primary:true,run:()=>{let n=input.value.trim();if(!n||/[\\/:*?"<>|]/.test(n)){input.focus();return;}if(!n.toLowerCase().endsWith('.json'))n+='.json';const url=URL.createObjectURL(new Blob([JSON.stringify(j,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);closeModal();status('Saved '+n);}}]);input.select();
+ const wrap=el('div'),input=el('input');input.value=defaultName;input.setAttribute('aria-label','JSON filename');input.style.width='100%';wrap.append(el('p','Choose a filename. The JSON is downloaded to this device (usually Downloads on Android).'),input);
+ showModal('Save JSON',wrap,[{label:'Cancel',run:closeModal},{label:'Save',primary:true,run:()=>{let n=input.value.trim();if(!n||/[\\/:*?"<>|]/.test(n)){input.focus();return;}if(!n.toLowerCase().endsWith('.json'))n+='.json';downloadJSON(j,n,true);closeModal();status('Download requested: '+n);}}]);input.select();
 }
 function readFile(){return new Promise((resolve,reject)=>{fileResolve={resolve,reject};$('file').value='';$('file').click();});}
 $('file').onchange=async()=>{const f=$('file').files[0],p=fileResolve;fileResolve=null;if(!p)return;if(!f){p.resolve(null);return;}try{if(f.size>32*1024*1024)throw Error('JSON exceeds the 32 MiB limit');p.resolve({json:JSON.parse(await f.text()),name:f.name});}catch(e){p.reject(e);}};
@@ -88,6 +92,7 @@ function inline(k,d,onchange,onselect){
  const n=el('input');n.value=nameOf(k,d);n.maxLength=16;n.readOnly=true;n.setAttribute('aria-label','Rename '+n.value);wrap.title='Double-click to edit name';wrap.append(n);
  const begin=e=>{if(busy)return;e?.stopPropagation();n.readOnly=false;wrap.dataset.editing='true';n.focus();n.select();};
  const finish=()=>{n.readOnly=true;delete wrap.dataset.editing;};
+ const edit=el('button','Rename');edit.type='button';edit.className='touch-rename';edit.disabled=busy;edit.setAttribute('aria-label','Edit name '+n.value);edit.onclick=begin;wrap.append(edit);
  wrap.ondblclick=begin;wrap.onkeydown=e=>{if(e.key==='F2'){e.preventDefault();begin(e);}};
  n.addEventListener('click',e=>e.stopPropagation());
  n.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();n.blur();}if(e.key==='Escape'){n.value=nameOf(k,d);n.blur();}e.stopPropagation();});
@@ -103,7 +108,7 @@ function renderSlots(){
   const tr=el('tr'),d=snapshot?.kits[i],b=base?.kits[i];tr.dataset.slot=i;tr.dataset.selected=String(i===kitSlot);tr.tabIndex=0;
   const changed=!!d&&!equal(b,d);tr.dataset.pending=String(changed);
   const cells=[el('td',pad(i)),el('td'),el('td',snapshot?String(references(snapshot,i).length):'—')];cells[1].append(inline(KIND.KIT,d,v=>{snapshot.kits[i]=v;render();},()=>selectKitSlot(i)));cells[1].title=changed?'Pending: '+name(KIND.KIT,b)+' → '+name(KIND.KIT,d):name(KIND.KIT,d);tr.append(...cells);tr.onclick=()=>selectKitSlot(i);tr.onkeydown=e=>{if(e.key==='Enter')selectKitSlot(i);};
-  tr.draggable=!!d?.[0]&&!busy;tr.ondragstart=e=>{e.dataTransfer.setData('application/x-drums-device',String(i));e.dataTransfer.effectAllowed='copy';};
+  tr.draggable=!!d?.[0]&&!busy&&!touch;tr.ondragstart=e=>{e.dataTransfer.setData('application/x-drums-device',String(i));e.dataTransfer.effectAllowed='copy';};
   tr.ondragover=e=>{if(snapshot&&!busy&&(e.dataTransfer.types.includes('application/x-drums-kits')||e.dataTransfer.types.includes('application/x-drums-device'))){e.preventDefault();tr.classList.add('drop-over');}};tr.ondragleave=()=>tr.classList.remove('drop-over');
   tr.ondrop=e=>{e.preventDefault();tr.classList.remove('drop-over');if(!snapshot||busy)return;try{const ds=e.dataTransfer.getData('application/x-drums-device');if(ds!==''){const id=Number(ds);if(!Number.isInteger(id)||!snapshot.kits[id]?.[0])throw Error('Invalid kit source');queueItems([kitItem(snapshot.kits[id])],i);}else{const ids=JSON.parse(e.dataTransfer.getData('application/x-drums-kits'));queueItems(ids.map(id=>kits[id]),i);}}catch(e){err(e);}};
   (i<start+USER_COUNT/2?body:second).append(tr);
@@ -116,13 +121,14 @@ function pickKit(i,e){
  if(e.shiftKey&&anchor>=0){const ids=visibleKits().map(x=>x.i),a=ids.indexOf(anchor),b=ids.indexOf(i);if(a>=0&&b>=0){if(!(e.ctrlKey||e.metaKey))selected.clear();ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>selected.add(x));}else selected=new Set([i]);}
  else if(e.ctrlKey||e.metaKey){if(selected.has(i))selected.delete(i);else selected.add(i);anchor=i;}
  else{selected=new Set([i]);anchor=i;}
- for(const row of $('kit-list').children)row.dataset.selected=String(selected.has(+row.dataset.id));buttons();
+ for(const row of $('kit-list').children){row.dataset.selected=String(selected.has(+row.dataset.id));const check=row.querySelector('input[type=checkbox]');if(check)check.checked=selected.has(+row.dataset.id);}buttons();
 }
 function renderCollection(){
  $('kit-count').textContent=kits.length;const list=$('kit-list'),scroll=list.scrollTop;list.replaceChildren();
  const visible=visibleKits(),pages=Math.max(1,Math.ceil(visible.length/32));kitPage=Math.min(kitPage,pages-1);$('kit-page').textContent=(kitPage+1)+' / '+pages;$('kit-prev').disabled=kitPage===0;$('kit-next').disabled=kitPage+1>=pages;
  for(const {x,i} of visible.slice(kitPage*32,(kitPage+1)*32)){
-  const row=el('div');row.className='collection-item item';row.dataset.id=i;row.dataset.selected=String(selected.has(i));row.draggable=!busy;row.tabIndex=0;
+  const row=el('div');row.className='collection-item item';row.dataset.id=i;row.dataset.selected=String(selected.has(i));row.draggable=!busy&&!touch;row.tabIndex=0;
+  const check=el('input');check.type='checkbox';check.className='kit-check';check.checked=selected.has(i);check.disabled=busy;check.setAttribute('aria-label','Select '+nameOf(KIND.KIT,x.data));check.onclick=e=>{e.stopPropagation();pickKit(i,{ctrlKey:true});};row.append(check);
   row.append(inline(KIND.KIT,x.data,d=>{x.data=d;render();},e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||!selected.has(i))pickKit(i,e);}),Object.assign(el('span',x.origin),{className:'item-meta'}));
   row.onclick=e=>pickKit(i,e);row.onkeydown=e=>{if(e.key==='Enter')pickKit(i,e);};row.ondragstart=e=>{if(!selected.has(i))pickKit(i,{});dragIds=[...selected].sort((a,b)=>a-b);e.dataTransfer.setData('application/x-drums-kits',JSON.stringify(dragIds));e.dataTransfer.effectAllowed='copy';};list.append(row);
  }
@@ -178,6 +184,7 @@ action('kit-open',()=>importList('kits',true));action('kit-import',()=>importLis
 action('kit-save',()=>download(collectionJSON(kits),'mashina-sequencer-kits.json'));
 action('add-factory',()=>addKits(validator.factory));action('add-slot',()=>addKits([kitItem(snapshot.kits[kitSlot],label(KIND.KIT,kitSlot),kitSlot)]));
 action('add-bank',()=>{const start=tab==='library'?USER_COUNT:0;addKits(snapshot.kits.slice(start,start+USER_COUNT).flatMap((d,i)=>d[0]?[kitItem(d,label(KIND.KIT,start+i),start+i)]:[]));});
+action('select-filtered-kits',()=>{selected=new Set(visibleKits().map(x=>x.i));renderCollection();buttons();});
 action('remove-kits',()=>{kits=kits.filter((_,i)=>!selected.has(i));selected.clear();anchor=-1;render();});
 action('queue-kits',()=>queueItems([...selected].sort((a,b)=>a-b).map(i=>kits[i]),+$('kit-target').value));
 action('clear-slot',()=>{snapshot.kits[kitSlot]=zero(KIND.KIT);render();});
@@ -220,4 +227,5 @@ async function init(){
  catch(e){status('Unable to start Web Library: '+e.message);render();}
 }
 $('library-guide-language').onchange=e=>{$('library-guide').href='guide.html?lang='+encodeURIComponent(e.target.value);};
+if(touch)$('kit-manual-controls').open=true;
 render();init();
