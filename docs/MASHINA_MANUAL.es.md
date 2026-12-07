@@ -1,127 +1,98 @@
-# MASHINA DRUMS — Manual de usuario
+# MASHINA SEQUENCER — Manual de usuario
 
-Firmware dedicado a la percusión y al finger drumming en el M-VAVE FM1. Cuatro pistas MIDI, 16 pads por pista y dos capas independientes por pad. Sin secuenciador de canciones ni sintetizadores melódicos.
+Caja de ritmos por muestras y secuenciador MIDI para M-VAVE FM1: una pista, 16 pads de dos capas, 16 posiciones de muestras compartidas y ocho kits USER. Versión de prueba de hardware; la temporización MIDI física aún no se ha verificado.
 
-## 1. Inicio y controles
+## 1. Primeros pasos
 
-Conectá un controlador MIDI por TRS o USB MIDI mediante un host. Las notas corresponden a asignaciones exactas, sin repetición por octavas. Al iniciar se abre GLO → MIXER. ALGORITHM elige pista, K1 RX canal 1–16 o ANY, K2 volumen y K3 panorama. Las pistas con el mismo canal pueden sonar juntas. El círculo indica actividad MIDI.
+**Cada instalación del firmware borra las muestras, patrones, canciones, asignaciones LIVE y ajustes globales del secuenciador.** Guarda las muestras por separado en la Web Library correspondiente y recárgalas después. Todavía no hay copia de patrones, canciones ni LIVE. Usa datos de prueba prescindibles.
 
-En las páginas de pads, PRESET elige pad 1–16, ALGORITHM capa A/B, SELECT página y K1–K4 editan las tarjetas. Se puede editar una capa apagada. HOME abre/cierra el menú de sistema; GLO + OCT− es pánico.
+Carga USER 01 STARTER KIT. En SEQ, elige pad 1 con ALGORITHM y paso 1 con SELECT; gira K1 de OFF a ON. Añade golpes en 5, 9 y 13 y en otro pad. PLAY inicia/detiene; mantenlo pulsado durante la reproducción para reiniciar. SAVE abre el nombre: SELECT posición, K1 carácter, OCT+ confirma, OCT− cancela. GLO + OCT− es pánico. Detén antes de editar estructuras o guardar.
 
-| Botón | Función |
+## 2. Muestras y kits
+
+ENV: SELECT recorre cuatro páginas; PRESET elige pad 1–16 y ALGORITHM capa A/B. PAD MAP: MIDI NOTE, PAD ON, SAMPLE. MIX: LAYER ON, LEVEL, PAN, PITCH. VELOCITY: límites, curva y desplazamiento temporal. PERFORMANCE: retrigger y choke. El kit asigna sonidos y notas; los patrones solo usan números de pad, independientemente del kit. FX y ARP ofrecen efectos, humanización, alternancia y bancos de capas.
+
+GLO MIXER: MIDI RX ANY/CH1–16, LEVEL, PAN, DJ FILTER. GLO BLUETOOTH conecta hasta dos controladores compatibles. Para guardar/cargar kits, pulsa ENV y SAVE; en USER elige posición con PRESET/K1, gira K4 (SAVE) o K2 (LOAD) y confirma OCT+. K3 selecciona ERASE. Conserva los números de muestra al transferir kits.
+
+## 3. Patrones, grabación y búsqueda
+
+SEQ: PRESET patrón, ALGORITHM pad, SELECT paso; K1 OFF/ON (velocity 100)/1–127, K2 tiempo ±50% de paso, K3 altura ±24 semitonos, K4 BOTH/A/B. EDIT 1/2 K1 longitud 1–32; acortar oculta golpes posteriores sin borrarlos. K2 DUPLICATE, K3 CLEAR, K4 DELETE, gira y confirma OCT+. SAVE guarda.
+
+REC breve arma/desarma; REC largo abre cuantización, velocidad INPUT o fija 1–127, OVERDUB/REPLACE y capa. Toca mientras suena el patrón. REPLACE borra los golpes al iniciar una grabación nueva, previa confirmación.
+
+EDIT 2/2 (SELECT) muestra 16 patrones guardados en dos columnas. ALGORITHM: ID (orden numérico), A–Z (todos alfabéticamente), A…Z, 0–9, #. Se saltan grupos vacíos. PRESET un patrón, K1 ±16, K2 primero/último, K3 ALL o longitud exacta 1–32, K4 ALL o cantidad de pads distintos usados 0–16. Combina filtros: C / 16 / 2 muestra patrones C de 16 pasos con exactamente dos pads. No cuentan golpes fuera de la longitud. PLAY escucha; OCT+ selecciona y vuelve a SEQ; OCT− solicita borrar (OCT+ confirma, OCT− cancela). No se pueden borrar patrones referenciados.
+
+## 4. Canciones
+
+LFO, SELECT para páginas, PRESET para canción. Guarda antes de cambiar.
+
+| Página | K1 / K2 / K3 / K4 |
 | --- | --- |
-| SEL | Nota, pad, motor y sonido |
-| EDIT | Parámetros del motor |
-| ENV | Mezcla, velocidad y articulación |
-| FX | Envíos de capa y efectos compartidos |
-| LFO | Modulación de capa |
-| ARP | HUMANIZE y ALTERNATE |
-| SEQ | Pertenencia a bancos |
-| PLAY | Cambio de banco en directo |
-| REC | Macros CC y recuperación de secciones |
-| GLO | Mezclador y ajustes globales |
-| SAVE | Kits, proyectos y estado actual |
-| HOME | Menú de sistema |
+| ARRANGE 1/4 | Patrón / repeticiones / BPM (DEF) / mover fila |
+| SETTINGS 2/4 | BPM / USER KIT / repeticiones (LOOP) / nivel |
+| TOOLS 3/4 | Duplicar / vaciar arreglo / borrar canción / — |
+| PERFORMANCE 4/4 | Transposición / repeticiones de count-in / patrón de count-in / azar |
 
-## 2. Crear un kit
+ALGORITHM elige fila; OCT+ inserta el patrón actual de SEQ, OCT− elimina una fila con confirmación. Asigna un kit USER guardado. Guarda los patrones antes de guardar la canción. PLAY reproduce y la fila cian sigue la reproducción real. El reloj externo prevalece sobre el BPM de canción y filas.
 
-SEL → PAD MAP: K1 MIDI NOTE 0–127, K2 PAD ON (ambas capas), K3 ENGINE, K4 SOUND de la capa. Varios pads pueden compartir una nota. ENV → MIX: K1 LAYER ON, K2 LEVEL 0–127, K3 PAN −64 a +64, K4 PITCH ±24 semitonos. Un banco no habilita capas o pads apagados.
+## 5. LIVE PERFORMANCE
 
-Cada capa puede usar cualquiera de los siete motores. EDIT muestra parámetros de síntesis; SELECT cambia de página.
+SEL: SELECT PATTERNS/SETTINGS/MIDI MAP, PRESET banco 01–16, ALGORITHM una de 16 teclas. PATTERNS K1 asigna patrón guardado, K2 mueve, OCT− elimina asignación. MIDI MAP K1 canal, K2 nota (CH16, 36–51 por defecto). SETTINGS BPM, LEVEL, DJ FILTER, TRANSPOSE comunes a todos los bancos. SAVE detenido guarda el banco y ajustes comunes; guarda cambios de asignación antes de cambiar banco.
 
-| Motor | Sonidos |
+Mantén SEL para armar LIVE. Tecla blanca o nota MIDI asignada inicia/encola un patrón. El cambio se hace al final del patrón actual. PRESET cambia banco sin alterar el patrón en curso ni en cola. SEL detiene al final (inmediatamente si espera reloj o está en pausa). START externo no elige un patrón si LIVE está armado sin reproducir: pulsa una tecla o envía su nota.
+
+## 6. Reloj MIDI y salida MIDI
+
+El reloj sincroniza el ritmo; el transporte controla Start/Stop/Continue; las notas hacen sonar otro instrumento. Son funciones independientes. GLO, SELECT hasta 9/10, pasando CC MACROS. Cambia ajustes con reproducción detenida.
+
+| Control | SYNC 9/10 |
 | --- | --- |
-| DRUM-X | 8 electrónicos; morph, afinación, tono, decay, ruido, FM y filtros |
-| DRUM-LAB | 12 sintéticos; pitch, sweep, body, snap, noise, tone, drive, wires, weight, metal |
-| DRUM-AC | 12 de estilo acústico; tune, damp, body, hit, wires, bright, metal, ring |
-| DRUM-IND | 12 industriales; grain, decay, weight, strike, motion, air, crunch, tail |
-| DRUM-808 | 16 sonidos electrónicos clásicos |
-| DRUM-909 | 16 sonidos clásicos, incluidos platos |
-| DRUM-SMP | 16 muestras de usuario reemplazables y compartidas |
+| K1 CLOCK IN | INT, USB, TRS, BT1, BT2: reloj interno o fuente externa seleccionada |
+| K2 CLOCK OUT | OFF/USB: 24 pulsos por negra en INT, incluso detenido; inactivo con reloj externo |
+| K3 TRANSPORT RX | OFF/ON: acepta Start/Stop/Continue de la fuente elegida |
+| K4 TRANSPORT TX | OFF/ON: envía Start/Stop por USB en INT; PLAY largo envía nuevo Start |
 
-Los dos clásicos ofrecen TUNE, DECAY, ATTACK, TONE, BODY, SNAP, DRIVE y GRAIN. No importan muestras de usuario.
+El reloj externo sustituye todos los BPM locales. PLAY local o primer lanzamiento LIVE espera el siguiente límite de paso (6 pulsos). RX ON: START inicia/reinicia; STOP pausa; CONTINUE reanuda. PLAY local detiene el transporte pausado. Para iniciar una canción en el primer pulso, selecciónala en LFO y pulsa PLAY para prepararla antes de arrancar el maestro; de otro modo la carga puede retrasarla al siguiente paso. Pérdida de reloj de unos 0,5 s o desconexión BT seleccionada detiene.
 
-En SEL elegí DRUM-SMP con K3 y la posición de muestra con K4. Combiná una muestra con un sonido sintetizado u otra muestra. ENV, FX, zonas de velocidad, choke, retrigger, tiempo, BANK MODE, HUMANIZE (excepto TONE) y ALTERNATE funcionan normalmente. EDIT, LFO y V>S no están disponibles para DRUM-SMP. Las posiciones vacías no suenan.
+| Control | MIDI OUT 10/10 |
+| --- | --- |
+| K1 OUTPUT | OFF/USB: notas secuenciadas |
+| K2 CHANNEL | 1–16, canal común de salida |
+| K3 LOCAL AUDIO | OFF/ON: muestras internas de la secuencia, no ejecución manual |
+| K4 NOTE GATE | 5–200 ms: duración de nota |
 
-## 3. Velocidad, tiempo y articulación
+Usa MIDI NOTE del pad en el kit activo, velocity (ON=100) y tiempo del golpe. Un golpe = una nota incluso con dos capas; pitch, capas y efectos internos no se transmiten aparte. Note-off automático y antes de repetir una nota; Stop/pánico liberan notas. No reenvía notas de entrada. SAVE en cualquiera de estas páginas guarda ambas globalmente. Predeterminado: INT, CLOCK OUT OFF, RX ON, TX OFF, OUTPUT OFF, CH10, LOCAL AUDIO ON, GATE 20 ms.
 
-ENV → VELOCITY: K1 VEL MIN, K2 VEL MAX (1–127 inclusive), K3 CURVE (LINEAR, SOFT, HARD, FIXED), K4 OFFSET (0–100 ms por capa). Las zonas superpuestas permiten capas; las separadas seleccionan sonidos por intensidad. El retardo de pista (0–50 ms) se suma.
+### Ejemplo A — Ordenador / DAW
 
-ENV → PERFORMANCE: K1 CHOKE (OFF o grupo 1–7 por pad/pista), K2 RETRIGGER (OVERLAP/RESTART por pad), K3 V>S (0–127, cambio tímbrico según velocidad por capa), K4 CHANNEL (ANY o 1–16 por pad, además del RX de pista). CHOKE corta golpes previos del grupo; RESTART retira golpes previos del mismo pad.
+Conecta por USB. Activa salida de reloj y transporte al puerto FM1 en el DAW. FM1: CLOCK IN USB, CLOCK OUT OFF, RX ON, TX OFF. Elige patrón o prepara canción. Start del DAW inicia FM1 al mismo BPM, Stop pausa. Con RX OFF puedes lanzar LIVE independientemente mientras el DAW envía reloj. El audio se enruta por separado.
 
-## 4. Modulación y variaciones en directo
+### Ejemplo B — Dos FM1
 
-LFO → MODULATION: K1 DESTINATION (LEVEL, PAN, PITCH, TONE, DIST, CHORUS, DELAY, REVERB), K2 WAVE / MODE (seno, triángulo, cuadrada, sierra, aleatoria; FREE o TRIG), K3 RATE 0,1–16 Hz, K4 DEPTH OFF–100%. FREE no depende del golpe; TRIG reinicia al sonar. En 808/909 PITCH se aplica al inicio; los otros destinos modulan durante el sonido.
+Conecta ambos a un ordenador o host/router USB MIDI compatible (un cable USB directo no basta). Enruta salida A a entrada B sin retorno. A: INT, CLOCK OUT USB, TX ON. B: USB, RX ON, CLOCK OUT OFF, TX OFF. Prepara patrones; PLAY de A inicia ambos. Para lanzamientos independientes, TX OFF en A y RX OFF en B. Kits y longitudes pueden diferir.
 
-ARP → HUMANIZE 1/2: K1 ON/OFF, K2 DEPTH 1–100%, K3 TARGET (ALL, PITCH, VELOCITY, TIMING, TONE). Variación independiente por golpe sin modificar el kit. Al 100%: aproximadamente ±1 semitono, ±20% de velocidad, 0–20 ms adicionales y ±32 unidades de tono. Las zonas usan velocidad original. Por defecto OFF, 25%.
+### Ejemplo C — Secuenciador o caja de ritmos externa
 
-ARP → ALTERNATE 2/2: K1 HIT 1 A, K2 HIT 1 B, K3 HIT 2 A, K4 HIT 2 B, 0–100% de ganancia original. Todos al 100% por defecto. 100/0 y 0/100 alternan capas; 100/25 y 25/100 alternan mezclas. Es por pad, no por capa seleccionada. Cada pad tiene su contador, reiniciado al cargar kit/proyecto. Cero omite la capa; un golpe silencioso puede avanzar el contador.
+Conecta su MIDI OUT al TRS MIDI IN del FM1 con cable/adaptador correcto. Activa reloj en el maestro; CLOCK IN TRS y RX ON/OFF según necesites. USB mediante host es alternativa. El TRS del FM1 es solo entrada.
 
-SEQ → BANK MODE: K1 MODE, K2 BANK A, K3 BANK B ON/OFF por capa. MODE OFF ignora bancos; MODE ON limita a los bancos habilitados. PLAY activa sin seleccionar banco; OCT− selecciona A, OCT+ B; solo se ilumina el OCT elegido. PLAY OFF vuelve al sonido original. Cambian las cuatro pistas; se respetan capas apagadas y zonas. Las voces silenciadas se atenúan o se cancelan si están pendientes. Pertenencias guardadas en kit; PLAY OFF al arrancar. SAVE, REC y diálogos conservan sus atajos.
+### Ejemplo D — Tocar un sintetizador o teclado externo
 
-## 5. Mezclador, efectos y conexión
+Enruta el USB MIDI del FM1 al instrumento mediante ordenador/host USB. OUTPUT USB, CHANNEL igual al canal receptor, LOCAL AUDIO OFF para solo el instrumento u ON para combinar sonidos. En ENV PAD MAP asigna MIDI NOTE (36 bombo, 38 caja, o 60/64/67 para sintetizador). GATE 20 ms para percusión o 100 ms para notas más largas. PLAY. Puedes seguir reloj externo y enviar notas simultáneamente. Desactiva el eco MIDI hacia FM1.
 
-GLO tiene MIXER (RX, LEVEL, PAN, actividad), PAD MIXER (16 niveles, grupos de cuatro con PRESET), TUNING (±36 semitonos, ±50 cents, 0–50 ms), SENDS (chorus, delay, reverb, dist), EQ (tres bandas ±15 dB y ON/OFF), SYSTEM (carga, CPU, voces), BLUETOOTH. Polifonía dinámica compartida; reducí la carga si hay cortes.
+### Ejemplo E — Teclado o controlador JP-1 / SMC-PAD
 
-La polifonía compartida de las cuatro pistas se adapta a la complejidad de sonidos y efectos. Para kits de muchas capas se recomiendan dos núcleos a 320 MHz. Las colas largas de platos pueden cortarse para dar paso a nuevos golpes. SYSTEM muestra carga y voces; reducí LOAD si hace falta.
+MIDI OUT del teclado → TRS IN, o empareja Bluetooth en GLO BLUETOOTH; controlador USB requiere host. Ajusta MIDI RX y PAD MAP. REC graba golpes; CH16 notas 36–51 (o tu MIDI MAP) lanza patrones LIVE. Puedes recibir reloj por USB desde el DAW y tocar vía BT/TRS. Para sincronizar desde el controlador debe enviar F8 continuamente; Note Repeat/tap tempo no lo garantiza. Selecciona su CLOCK IN. Dos FM1 solo pueden seguirlo si transmite el mismo reloj a ambos; no verificado en JP-1/SMC-PAD de fábrica. Sin conexión directa FM1–FM1 Bluetooth ni salida MIDI/clock por Bluetooth en esta versión.
 
-FX → PAD FX ajusta chorus, delay, reverb, dist por capa 0–100%. Las demás páginas editan procesadores compartidos. SELECT cambia página; ALGORITHM cambia grupo de efectos.
+WAITING CLOCK: comprueba fuente, ranura BT, cables y rutas. INT para tocar sin reloj externo. Mismo BPM pero distinto inicio: usa START común y prepara canciones. Evita dos maestros y bucles MIDI. Falta comprobar temporización física.
 
-GLO → BLUETOOTH admite hasta dos controladores: K1 RADIO, K2 SCAN, ALGORITHM elige dispositivo, K4 derecha conecta/izquierda desconecta. Esperá LINKED. También se puede usar MIDI cableado. El emulador simula Bluetooth.
+## 7. Guardado, Web Library e instalación
 
-## 6. Macros MIDI y recuperación
+SAVE en SEQ/EDIT 1/2 o LFO nombra y guarda con OCT+. En SEL y páginas MIDI guarda banco/ajustes globales. Guarda patrones antes de referenciarlos. Reinicia apagando/encendiendo para probar persistencia, no reinstales.
 
-REC corto abre/cierra 32 macros CC. OCT+ prepara captura; enviá CC, navegá a un parámetro compatible y girá su control. SELECT elige macro, ALGORITHM activa/desactiva, K1 continuo/conmutador, K2/K3 límites, K4 inversión. OCT− solicita borrar, OCT+ confirma, OCT− cancela. Macros guardadas con proyecto y estado actual.
+Descarga sequencer-starter-web-library de una prueba correcta, descomprime y sirve localmente. Chrome/Edge y USB. USER gestiona ocho kits; BACKUP → Save complete backup guarda kits y performance actual en JSON. SAMPLES → Read FM1 → Save collection guarda muestras aparte. Add audio files, elige 8/11.025/16/22.05/32 kHz, comprueba memoria compartida, asigna posiciones y Write to FM1. Muestras mono. Después de instalar: Open collection → Write to FM1. Espera a que finalice y sigue el aviso de reinicio. La copia no incluye patrones, canciones, LIVE, ajustes MIDI del secuenciador ni emparejamientos BT.
 
-Mantené REC para Live Recall: FX, SEL, ENV, LFO recuperan A, B, C, D del proyecto seleccionado. Mantené REC otra vez para salir. Una sección vacía puede silenciar hasta recuperar una válida.
+**Cada instalación borra las muestras y secuencias.** Usa datos prescindibles. Copias antiguas MASHINA/DRUMS incompatibles. Descarga el instalador de prueba correspondiente, descomprime, ejecuta py -m http.server 8000 y abre http://localhost:8000 en Chrome/Edge. Lee READ-ME-FIRST.txt, conecta un solo FM1 compatible y prepara firmware de recuperación. No interrumpas la escritura.
 
-### Variación de kits y cambio de canal MIDI en directo (CC85–90)
+## 8. Créditos
 
-Estos seis CC están reservados y no se pueden asignar a macros REC.
-
-| MIDI CC | Comando | Canal |
-| --- | --- | --- |
-| CC85 | Variación leve del kit (10–30%) | CH13 → T1, CH14 → T2, CH15 → T3 |
-| CC86 | Variación intensa del kit (30–60%) | CH13 → T1, CH14 → T2, CH15 → T3 |
-| CC87 | Restaurar el sonido original | CH13 → T1, CH14 → T2, CH15 → T3 |
-| CC88 | T1: 127 → CH1, 0 → CH2 | Cualquiera |
-| CC89 | T2: 127 → CH1, 0 → CH2 | Cualquiera |
-| CC90 | T3: 127 → CH1, 0 → CH2 | Cualquiera |
-
-Para CC85–87, usá botones momentáneos (127 al pulsar, 0 al soltar). Los valores 64–127 activan el comando y 0–63 lo rearman. Se aceptan valores altos repetidos sin soltar a intervalos de al menos 120 ms. Cada variación parte del sonido original, no de la anterior. La leve cambia dos parámetros EDIT aptos por capa sintetizada activa; la intensa, hasta cuatro. Los porcentajes se refieren al rango completo del parámetro, redondeado a pasos válidos. Se conservan afinación, selectores, activación de pads y capas, nivel, panorama, FX, asignaciones MIDI, DRUM-SMP y los demás ajustes de interpretación. Las colas existentes siguen sonando; los nuevos golpes usan la variación. HUMANIZE funciona independientemente. Las ediciones manuales también actualizan el original. CC87 restaura el sonido original; cargar un kit o proyecto elimina la variación. RESTORE LAST, SAVE ALL, la copia de la interpretación actual y el guardado de proyectos conservan el original. Guardá deliberadamente el kit variado en USER para convertirlo en el nuevo original.
-
-Para CC88–90, usá botones toggle: 64–127 establece CH1 y 0–63 CH2, sin alternancia relativa. El canal del comando es independiente del canal de interpretación. GLO > MIXER muestra el RX efectivo; se respetan los canales individuales de los pads (ALL sigue el RX de la pista). Las colas existentes siguen sonando. El cambio de canal es temporal: recuperar un proyecto o interpretación restablece los canales guardados; cambiar RX manualmente en GLO cancela el cambio temporal de esa pista. Ninguno de los seis comandos afecta T4.
-
-## 7. Kits, proyectos y Web Library
-
-16 USER (001–016), 16 LIBRARY (017–032), ocho proyectos A–D. Kit: 16 pads × dos capas con todos sus parámetros. Una sección referencia de uno a cuatro kits guardados y conserva mezcla, efectos y macros. Reemplazar un kit compartido cambia todas sus secciones.
-
-SAVE → USER: ALGORITHM pista, PRESET/K1 posición, K2 LOAD, K3 ERASE, K4 SAVE; OCT+ confirma. Seguí confirmación y nombre: SELECT/ALGORITHM cursor, PRESET/K carácter, OCT+ acepta, OCT− cancela. SAVE → PRESETS recorre ambos bancos; K3 LOAD y OCT+. Los kits editados se guardan en USER desde el panel.
-
-Cada sección conserva mezcla, EQ global, FX globales y macros junto a las referencias de kits. SAVE, LOAD y ERASE confirmados detienen las voces antes de operar; los kits referenciados siguen protegidos. La lista de caracteres del nombre recorre el alfabeto circularmente en ambos sentidos, incluido el espacio.
-
-SAVE → PROJECTS elige proyecto/sección; SECTIONS elige A–D. K3 LOAD, K4 SAVE y OCT+. Guardá primero cada kit que quieras incluir en USER. Las pistas sin asignar quedan en silencio al cargar; guardá los cambios de los kits asignados antes de guardar la sección. TOOLS guarda/restaura el estado actual.
-
-HOME → CONTROLS → RESTORE LAST (ON por defecto) guarda automáticamente el estado después de al menos 10 segundos sin cambios ni sonido, como máximo una escritura automática por minuto tras un guardado correcto. Al iniciar lo restaura, incluidos cambios de kits sin guardar. Esperá el guardado antes de apagar o usá SAVE ALL. OFF desactiva el guardado y la restauración automáticos; LOAD ALL sigue disponible. SAVE ALL y el autoguardado comparten la misma instantánea. La pantalla no se suspende. Dejá HOME cerrado mientras esperás el autoguardado.
-
-HOME → CONTROLS → AUDIO OUT (K2) selecciona STEREO (por defecto) o MONO. MONO combina ambos canales al 50 % y envía la misma señal a las dos salidas analógicas. El audio USB sigue en estéreo. El ajuste se guarda globalmente, independientemente de kits y proyectos. El brillo LED es fijo en HIGH.
-
-HOME → CONTROLS → KNOB SPEEDUP (K4, ON por defecto) acelera los giros rápidos en rangos amplios: mezcla, afinación, envíos y EQ en GLO, SEL, ENV, EDIT, FX, LFO, ARP, rangos de REC y listas largas de SAVE. Los giros lentos son precisos; OFF da un paso por punto de giro. Los interruptores y listas cortas conservan su precisión.
-
-Para una entrada de mezclador en MONO usá un cable estéreo TRS a dos TS y conectá cualquiera de las ramas; no cortocircuites la otra salida con un conector mono.
-
-[DRUMS Web Library](https://mishamashinamm.github.io/mashina-drums-fw/web-library/). CONNECT FM1 verifica la lectura por USB MIDI. USER/LIBRARY permite colecciones JSON, edición de nombres, selección múltiple, arrastrar y asignar kits a cualquier posición, restaurar kits de fábrica y confirmar la cola de escritura. PROJECTS permite colecciones de secciones con sus kits dependientes; reasigná las referencias antes de escribir. BACKUP guarda/restaura una copia completa, permite preparar cambios sin conexión y exportar USER 001–016 para integrar los kits de fábrica. Cada escritura se verifica; no se escribe hasta confirmar. La copia no incluye emparejamientos Bluetooth ni todos los ajustes del sistema. No uses el gestor de 96 LIBRARY ni el Web Editor de MASHINA. Hacé copia antes de actualizar.
-
-**SAMPLES:** 16 posiciones compartidas, 228.864 bytes (223,5 KiB) de audio mono de 8 bits. Elegí 8, 11,025, 16, 22,05 o 32 kHz al importar; las tasas bajas permiten muestras más largas (hasta 28,61 s a 8 kHz o 20,76 s a 11,025 kHz en total). Add audio files permite importar; reemplazá, escuchá, renombrá o borrá muestras. Los números de posición son fijos en todos los kits. Open collection y Save collection abren y guardan colecciones JSON. Read FM1 lee las muestras. Antes de Write to FM1, detené secuenciadores externos y la reproducción. FM1 entra en PANIC MODE, ignora notas, escribe y verifica la colección y la activa al instante sin reiniciar. Una interrupción puede borrar la colección; guardá la anterior y la nueva antes de escribir. BACKUP no incluye muestras. Antes de actualizar, guardalas por separado con la Web Library anterior y volvé a importarlas si es necesario. Importá copias 32+32 como colecciones portátiles, no como restauración directa; exportá las muestras de la versión anterior de doble banco antes de actualizar.
-
-## 8. Emulador e instalación
-
-Abrí el [emulador](https://mishamashinamm.github.io/mashina-drums-fw/emu/) en el navegador. Switch on, usá el panel MIDI o un controlador. Exportá los datos antes de cambiar de versión.
-
-Usá el [instalador web](https://mishamashinamm.github.io/mashina-drums-fw/webapp/installer/) con Chrome o Edge. Guardá kits, proyectos y muestras con las herramientas del firmware anterior. Conectá un solo FM1 por USB; no desconectes ni apagues durante la instalación. Los datos incompatibles se borran. Separá las copias DRUMS y MASHINA.
-
-## 9. Créditos
-
-MASHINA DRUMS de Misha Mashina, basado en JIANT de Juan Ignacio Antonucci (Juan Jiant) y Felucca de Hügelton Instruments. Motores clásicos adaptados de X0X de Charles Vestal; Bluetooth MIDI basado en Melodee / Optimist. GPL-3.0-only; se conservan las licencias y créditos originales.
-
-**Reloj de CPU:** Las instalaciones nuevas usan 320 MHz. La opción de 360 MHz puede ser inestable en algunas unidades FM1, especialmente con dos núcleos y Bluetooth. Si se producen fallos, use 320 MHz o un núcleo. Se conservan las preferencias guardadas; el cambio requiere apagar y encender el dispositivo. Se mantiene la recuperación automática con un núcleo.
+Basado en MASHINA DRUMS, Jiant y Felucca. Licencias y avisos en el repositorio.
