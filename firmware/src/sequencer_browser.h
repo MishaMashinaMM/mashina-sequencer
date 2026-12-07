@@ -153,7 +153,7 @@ static int sqb_input(uint32_t pressed){
     }else if(SBB(B_OCTUP)&&id!=SQ_NO_PAT){
         if(!sq_cache_get(id,0))sq_msg("SAVE PATTERNS FIRST");
         else{uint32_t f=irq_save();sq_p=id;sq_step=0;if(!sq_running)sq_mode=0;else if(!sq_run_mode)sq_pending_pattern=id;irq_restore(f);
-            ud_ui_page=UDUI_SEQ;sq_edit_page=0;sq_notice[0]=0;ud_ui_dirty=ui.force=1;}
+            ud_ui_page=UDUI_SEQ;sq_notice[0]=0;ud_ui_dirty=ui.force=1;}
     }else if(SBB(B_PLAY)){
         if(sq_running){uint32_t f=irq_save();sq_stop();irq_restore(f);sq_msg("STOPPED");}
         else if(id!=SQ_NO_PAT){

@@ -68,7 +68,7 @@ static int sq_live_input(uint32_t pressed){
     uint32_t mask=1u<<panel.btn[B_SCL],held=fm1_in.buttons&mask;
     if(pressed&mask){
         if(sq_live_on){uint32_t irq=irq_save();sq_live_request_stop();irq_restore(irq);ud_ui_dirty=ui.force=1;return 1;}
-        if(ud_ui_page!=UDUI_LIVE){ud_ui_page=UDUI_LIVE;sq_live_page=0;sq_modal=sq_confirm=0;ud_ui_dirty=ui.force=1;}
+        if(ud_ui_page!=UDUI_LIVE){ud_ui_page=UDUI_LIVE;sq_modal=sq_confirm=0;ud_ui_dirty=ui.force=1;}
         sq_sel_press=fm1_ms|1u;sq_sel_long=0;return 1;
     }
     if(sq_sel_press){
@@ -126,7 +126,9 @@ static int sq_panel_input(uint32_t pressed){
     if(SB(B_SEQ)||SB(B_EDIT)||SB(B_LFO)){
         if(!sq_running)sq_mode=SB(B_LFO)?1:0;
         if(SB(B_LFO)&&ud_ui_page==UDUI_LFO)sq_page=(sq_page+1)%4;
-        if(SB(B_EDIT)&&ud_ui_page!=UDUI_EDIT)sq_edit_page=0;
+        /* Each section owns its last subpage. Refresh a retained browser
+         * window on entry, since patterns may have changed elsewhere. */
+        if(SB(B_EDIT)&&ud_ui_page!=UDUI_EDIT&&sq_edit_page)sqb_refresh_pending=1;
         sqb_confirm=0;
         ud_ui_page=SB(B_SEQ)?UDUI_SEQ:SB(B_EDIT)?UDUI_EDIT:UDUI_LFO;
         sq_modal=sq_confirm=sq_action=0;ud_ui_hot=255;sq_notice[0]=0;ud_ui_dirty=ui.force=1;

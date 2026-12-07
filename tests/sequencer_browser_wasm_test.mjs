@@ -39,7 +39,7 @@ const pix=new Uint16Array(e.memory.buffer,e.web_screen(),240*240),rgb=new Uint8A
 for(let i=0;i<pix.length;i++){let v=pix[i];rgb[i*3]=Math.round(((v>>11)&31)*255/31);rgb[i*3+1]=Math.round(((v>>5)&63)*255/63);rgb[i*3+2]=Math.round((v&31)*255/31);}
 writeFileSync('build/emu/screens/19-pattern-browser.ppm',Buffer.concat([Buffer.from('P6\n240 240\n255\n'),Buffer.from(rgb)]));
 press(13);assert.equal(e.web_ud_ui_state(0),12);assert.equal(e.web_sq_live_state(13),37);
-press(4);turn(0,1);assert.equal(s(1),4);assert.equal(s(2),16);assert.equal(s(3),3);
+press(4);assert.equal(s(0),1,'EDIT returns directly to browser after selecting a pattern');assert.equal(s(1),4);assert.equal(s(2),16);assert.equal(s(3),3);
 turn(1,-3);turn(5,-16);turn(6,-3);assert.equal(s(1),0);assert.equal(s(4),504);
 turn(6,1);assert.equal(s(3),1);assert.equal(s(4),232);
 turn(6,1);assert.equal(s(3),2);assert.equal(s(4),233);

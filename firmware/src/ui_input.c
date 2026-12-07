@@ -2202,7 +2202,7 @@ static int udl_project_recall(uint32_t project,uint32_t section);
 static int ud_cm_input(uint32_t *edges,uint32_t sections){
     uint32_t pressed=*edges;int32_t s;
     if(!cm_ui_open)return 0;
-    if(pressed&(1u<<panel.btn[B_GLO])){cm_ui_open=0;udg_page=UDG_MIX;ud_ui_dirty=1;ui.force=1;return 0;}
+    if(pressed&(1u<<panel.btn[B_GLO])){cm_ui_open=0;cm_delete=0;if(cm_wait==1)cm_wait=0;ud_ui_dirty=1;ui.force=1;return 0;}
     if(pressed&sections){cm_ui_open=0;cm_delete=0;if(cm_wait==1)cm_wait=0;ui.force=1;ud_ui_dirty=1;}
     *edges=pressed;
     if (cm_ui_open && !ui.menu) {

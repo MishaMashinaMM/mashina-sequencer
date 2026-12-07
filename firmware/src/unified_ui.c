@@ -692,7 +692,7 @@ static int ud_ui_input(uint32_t pressed)
 {
 #define UDP(b) (pressed&(1u<<panel.btn[b]))
     if((fm1_in.buttons&(1u<<panel.btn[B_GLO]))&&UDP(B_OCTDN)){panic_all_req=1;ud_ui_dirty=1;return 1;}
-    if(UDP(B_GLO)&&!sq_live_on){ud_ui_active=1;ud_ui_page=UDUI_GLO;if(udg_page==UDG_MACROS)udg_page=UDG_MIX;udg_enter();return 1;}
+    if(UDP(B_GLO)&&!sq_live_on){ud_ui_active=1;ud_ui_page=UDUI_GLO;udg_enter();if(udg_page==UDG_MACROS&&cm_wait!=2)cm_ui_open=1;return 1;}
     if(ud_ui_page==UDUI_GLO&&udg_page>=UDG_SYNC&&UDP(B_SAVE)){sq_store_request(6,0);return 1;}
     if(sq_panel_input(pressed))return 1;
     if(!ud_ui_active&&!UDP(B_SCL))return 0;
@@ -702,7 +702,7 @@ static int ud_ui_input(uint32_t pressed)
         else if(UDP(B_LFO)){ud_ui_page=UDUI_LFO;}
         else if(UDP(B_SEQ)){ud_ui_page=UDUI_BANK;}
         else if(UDP(B_ARP)){if(was&&(ud_ui_arp()||ud_ui_page==UDUI_BANK))ud_arp_page=(ud_arp_page+1)%3;ud_ui_page=ud_arp_page==2?UDUI_BANK:ud_arp_page?UDUI_ALT:UDUI_HUMAN;}
-        else if(UDP(B_ENV)){if(was&&ud_ui_env())ud_env_page=(ud_env_page+1)%4;else ud_env_page=0;ud_ui_page=ud_ui_env_page(ud_env_page);}
+        else if(UDP(B_ENV)){if(was&&ud_ui_env())ud_env_page=(ud_env_page+1)%4;ud_ui_page=ud_ui_env_page(ud_env_page);}
         else if(UDP(B_FX)){if(was&&ud_ui_page==UDUI_FX)ud_fx_page=(ud_fx_page+1)%UD_FX_PAGES;ud_ui_page=UDUI_FX;}
         else if(UDP(B_SAVE)){if(ud_ui_page!=UDUI_SAVE){ud_ui_name_on=0;ud_ui_allow=0;}ud_ui_page=UDUI_SAVE;}
         else{
