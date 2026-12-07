@@ -5,6 +5,6 @@
    if(article.dataset.manualLang===lang) article.setAttribute("data-active","");
    else article.removeAttribute("data-active");
  const names={en:"User manual",es:"Manual de usuario",ja:"ユーザーマニュアル",ru:"Руководство пользователя",sr:"Корисничко упутство",hi:"उपयोगकर्ता मार्गदर्शिका"};
- if(location.pathname.includes("/manual/"))document.title="MASHINA DRUMS — "+(names[lang]||names.en);
+ if(location.pathname.includes("/manual/"))document.title="MASHINA SEQUENCER — "+(names[lang]||names.en);
  document.documentElement.lang=lang==="sr"?"sr-Cyrl":lang;
 })();

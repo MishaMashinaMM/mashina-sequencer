@@ -1,127 +1,98 @@
-# MASHINA DRUMS — ユーザーマニュアル
+# MASHINA SEQUENCER — ユーザーマニュアル
 
-M-VAVE FM1 をフィンガードラムとライブ打楽器演奏に特化させるファームウェア。4 MIDI トラック、各16パッド、各パッドに独立した2レイヤー。ソングシーケンサーやメロディーシンセはありません。
+M-VAVE FM1用のサンプルベースのドラムマシン／MIDIシーケンサーです。1トラック、2レイヤーの16パッド、共用サンプルスロット16個、USERキット8個を備えます。ハードウェアテスト版であり、実機でのMIDIタイミングは未検証です。
 
-## 1. 接続と操作
+## 1. はじめに
 
-TRS MIDI またはホスト経由の USB MIDI でコントローラーを接続します。パッドは指定ノートで鳴り、オクターブごとには繰り返しません。起動時は GLO → MIXER。ALGORITHM でトラック、K1 RX でチャンネル1–16または ANY、K2 音量、K3 パン。同じチャンネルのトラックは同時に鳴ります。丸印は MIDI 受信表示です。
+**ファームウェアをインストールするたびに、サンプル、パターン、ソング、LIVEの割り当て、シーケンサーのグローバル設定が消去されます。** 対応するWeb Libraryでサンプルを別に保存し、インストール後に書き戻してください。パターン、ソング、LIVEのバックアップにはまだ対応していません。失ってもよいテストデータを使用してください。
 
-パッド画面では PRESET がパッド1–16、ALGORITHM がレイヤー A/B、SELECT がページ、K1–K4 が表示項目です。OFF のレイヤーも編集できます。HOME 短押しでシステムメニュー開閉。GLO + OCT− はパニック停止。
+USER 01 STARTER KITを読み込みます。SEQでALGORITHMを回してパッド1、SELECTでステップ1を選び、K1をOFFからONにします。ステップ5、9、13や別のパッドにも入力します。PLAYで再生／停止、再生中の長押しで先頭から再生します。SAVEで名前入力：SELECTで位置、K1で文字、OCT+で確定、OCT−で取消。GLO + OCT−はパニック停止です。構造の変更や保存は停止中に行います。
 
-| ボタン | 機能 |
+## 2. サンプルとキット
+
+ENV：SELECTで4ページ、PRESETでパッド1–16、ALGORITHMでレイヤーA/Bを選択。PAD MAP：MIDI NOTE、PAD ON、SAMPLE。MIX：LAYER ON、LEVEL、PAN、PITCH。VELOCITY：ベロシティ範囲、カーブ、時間オフセット。PERFORMANCE：リトリガーとチョーク。キットが音色とMIDIノートを決め、パターンはパッド番号だけを使うため、別のキットでも再生できます。FXとARPはエフェクト、ヒューマナイズ、交互発音、レイヤーバンク用です。
+
+GLO MIXER：MIDI RX（ANYまたはCH1–16）、LEVEL、PAN、DJ FILTER。GLO BLUETOOTHでは対応するコントローラーを2台まで接続できます。キットの保存／読込はENVからSAVEを押し、USERでPRESET/K1によりスロットを選び、K4（SAVE）またはK2（LOAD）を回してOCT+で確定します。K3はERASEです。キットを移す際はサンプルのスロット番号を合わせてください。
+
+## 3. パターン、録音、検索
+
+SEQ：PRESETでパターン、ALGORITHMでパッド、SELECTでステップ。K1はOFF、ON（velocity 100）、1–127。K2はステップの±50%の時間ずれ、K3は±24半音、K4はBOTH/A/B。EDIT 1/2のK1で長さ1–32。短くしても後半のヒットは消去されず、非表示になります。K2 DUPLICATE、K3 CLEAR、K4 DELETEは回して選択しOCT+で確定。SAVEで保存します。
+
+REC短押しで録音待機ON/OFF。長押しでクオンタイズ、INPUTまたは固定velocity 1–127、OVERDUB/REPLACE、レイヤーを設定。ループ中に演奏します。REPLACEは新規録音開始時に確認のうえ既存ヒットを消去します。
+
+EDIT 2/2（SELECT）は保存済みパターンを8個ずつ2列に表示します。ALGORITHM：ID（番号順）、A–Z（全件アルファベット順）、A…Z、0–9、#。空の文字グループはスキップします。PRESETで1件、K1で±16件、K2で先頭／末尾、K3でALLまたは長さ1–32、K4でALLまたは使用パッドの種類数0–16。C / 16 / 2はCで始まり16ステップ、使用パッドがちょうど2種類のパターンです。長さ外のヒットは数えません。PLAYで試聴、OCT+で選択してSEQに戻り、OCT−で削除確認（OCT+確定、OCT−取消）。ソングやLIVEが参照しているパターンは削除できません。
+
+## 4. ソング
+
+LFO、SELECTでページ、PRESETでソングを選択。変更を保存してから切り替えます。
+
+| ページ | K1 / K2 / K3 / K4 |
 | --- | --- |
-| SEL | ノート、パッド、エンジン、音色 |
-| EDIT | エンジン別パラメーター |
-| ENV | ミックス、ベロシティ、演奏設定 |
-| FX | レイヤー送信量と共通エフェクト |
-| LFO | レイヤー変調 |
-| ARP | HUMANIZE と ALTERNATE |
-| SEQ | バンク所属設定 |
-| PLAY | ライブバンク切替 |
-| REC | CC マクロとセクション呼出 |
-| GLO | ミキサー・全体設定 |
-| SAVE | キット・プロジェクト・現在状態 |
-| HOME | システムメニュー |
+| ARRANGE 1/4 | パターン / 繰り返し / BPM（DEF） / 行移動 |
+| SETTINGS 2/4 | BPM / USER KIT / ソング繰り返し（LOOP） / 音量 |
+| TOOLS 3/4 | 複製 / アレンジ消去 / ソング削除 / — |
+| PERFORMANCE 4/4 | 移調 / カウントイン回数 / カウントインパターン / ランダム |
 
-## 2. キット作成
+ALGORITHMで行を選び、OCT+で現在のSEQパターンを挿入、OCT−で確認後に行削除。保存済みUSERキットを指定し、パターンを先に保存します。PLAYで再生、シアン色の行が実際の再生位置を示します。外部クロックはソングや各行のBPMに優先します。
 
-SEL → PAD MAP：K1 MIDI NOTE 0–127、K2 PAD ON（両レイヤー）、K3 ENGINE、K4 SOUND（選択レイヤー）。複数パッドに同一ノートを割り当てられます。ENV → MIX：K1 LAYER ON、K2 LEVEL 0–127、K3 PAN −64～+64、K4 PITCH ±24半音。バンク切替で OFF のパッドやレイヤーが有効になることはありません。
+## 5. LIVE PERFORMANCE
 
-各レイヤーに7種類のエンジンを独立して選択できます。EDIT で合成パラメーター、SELECT でページを選びます。
+SEL：SELECTでPATTERNS/SETTINGS/MIDI MAP、PRESETでバンク01–16、ALGORITHMで16キーから選択。PATTERNSのK1で保存済みパターンを割り当て、K2で移動、OCT−で解除。MIDI MAPのK1でチャンネル、K2でノート（初期値CH16、36–51）。SETTINGSのBPM、LEVEL、DJ FILTER、TRANSPOSEは全バンク共通。停止中にSAVEでバンクと共通設定を保存します。割り当て変更後は保存してからバンクを切り替えます。
 
-| エンジン | 音色 |
+SEL長押しでLIVE待機。白鍵または割り当てたMIDIノートで再生／予約します。現在のパターンの終端で切り替わります。PRESETでバンクを変えても再生中・予約済みパターンは変わりません。SELで終端停止（クロック待機中・一時停止中は即時停止）。LIVEでまだパターンを選んでいない場合、外部STARTだけでは選択されません。キーまたはノートが必要です。
+
+## 6. MIDIクロック同期とMIDI OUT
+
+クロックはリズムを合わせ、トランスポートはStart/Stop/Continueを制御し、ノートは外部楽器を鳴らします。それぞれ独立した機能です。GLOのSELECTをCC MACROSの先、9/10まで回します。停止中に設定します。
+
+| ノブ | SYNC 9/10 |
 | --- | --- |
-| DRUM-X | 電子的な8音、モーフ、チューン、トーン、ディケイ、ノイズ、FM、フィルター |
-| DRUM-LAB | 合成打楽器12音、pitch、sweep、body、snap、noise、tone、drive、wires、weight、metal |
-| DRUM-AC | アコースティック風12音、tune、damp、body、hit、wires、bright、metal、ring |
-| DRUM-IND | インダストリアル12音、grain、decay、weight、strike、motion、air、crunch、tail |
-| DRUM-808 | クラシック電子打楽器16音 |
-| DRUM-909 | シンバルなどを含むクラシック16音 |
-| DRUM-SMP | 全トラック共通の交換可能なユーザーサンプル16スロット |
+| K1 CLOCK IN | INT、USB、TRS、BT1、BT2：内蔵クロックまたは外部ソース1つ |
+| K2 CLOCK OUT | OFF/USB：INT時に4分音符あたり24パルスを停止中も送信。外部クロック時は無効 |
+| K3 TRANSPORT RX | OFF/ON：選択したソースからStart/Stop/Continueを受信 |
+| K4 TRANSPORT TX | OFF/ON：INT時にUSBでStart/Stop送信。PLAY長押しで新しいStart |
 
-両クラシックエンジンは TUNE、DECAY、ATTACK、TONE、BODY、SNAP、DRIVE、GRAIN を備えます。ユーザーサンプルの読み込み機能ではありません。
+外部クロックがローカルBPMすべてに優先します。ローカルPLAYや最初のLIVE起動は次のステップ境界（6パルス）を待ちます。RX ON時、STARTで開始／再開始、STOPで一時停止、CONTINUEで再開。ローカルPLAYで停止できます。ソングを最初のパルスから同期させるには、LFOで選んでPLAYで準備してからマスターを開始します。未準備の場合、キット／パターン読込のため次のステップ境界まで遅れることがあります。約0.5秒クロックが途絶える、または選択したBT接続が切れると停止します。
 
-SEL の K3 で DRUM-SMP、K4 でサンプルスロットを選びます。サンプルと合成音、または別のサンプルを重ねられます。ENV、FX、ベロシティ範囲、チョーク、リトリガー、タイミング、BANK MODE、HUMANIZE（TONE を除く）、ALTERNATE は通常どおり使用できます。DRUM-SMP では EDIT、LFO、V>S は使用できません。空のスロットは無音です。
+| ノブ | MIDI OUT 10/10 |
+| --- | --- |
+| K1 OUTPUT | OFF/USB：シーケンスのMIDIノート送信 |
+| K2 CHANNEL | 1–16：共通の送信チャンネル |
+| K3 LOCAL AUDIO | OFF/ON：シーケンスの内蔵サンプル発音。手動演奏とは別 |
+| K4 NOTE GATE | 5–200 ms：ノートの長さ |
 
-## 3. ベロシティ・タイミング・奏法
+アクティブキットのMIDI NOTE、ヒットのvelocity（ON=100）とタイミングを使用。2レイヤーでも1ヒットは1ノート。内部ピッチ、レイヤー、エフェクトは個別送信されません。自動note-offと同音再発音前のnote-off、停止／パニック時の解放があります。受信ノートのエコーはしません。どちらかのMIDIページでSAVEすると両ページの設定を共通設定として保存します。初期値：INT、CLOCK OUT OFF、RX ON、TX OFF、OUTPUT OFF、CH10、LOCAL AUDIO ON、GATE 20 ms。
 
-ENV → VELOCITY：K1 VEL MIN、K2 VEL MAX（1–127、両端を含む）、K3 CURVE（LINEAR、SOFT、HARD、FIXED）、K4 OFFSET（レイヤーごと0–100 ms）。範囲を分けると強弱で切替、重ねると同時発音。トラック遅延0–50 ms が加算されます。
+### 例 A — PC / DAWと同期
 
-ENV → PERFORMANCE：K1 CHOKE（パッド・トラックごと OFF または1–7）、K2 RETRIGGER（パッドごと OVERLAP/RESTART）、K3 V>S（レイヤーごと0–127、強弱による音色変化）、K4 CHANNEL（トラック RX に加えてパッドごと ANY または1–16）。CHOKE は同グループの先行音を停止、RESTART は同パッドの先行音を停止します。
+USBでFM1をPCに接続。DAWでFM1ポートへのクロック／トランスポート送信を有効にします。FM1はCLOCK IN USB、CLOCK OUT OFF、RX ON、TX OFF。パターンを選ぶかソングを準備。DAWのStartで同じテンポで開始、Stopで一時停止。RX OFFならDAWのクロックを受けながら独立してLIVE起動できます。音声ルーティングは別途行います。
 
-## 4. 変調とライブバリエーション
+### 例 B — FM1を2台同期
 
-LFO → MODULATION：K1 DESTINATION（LEVEL、PAN、PITCH、TONE、DIST、CHORUS、DELAY、REVERB）、K2 WAVE / MODE（正弦、三角、矩形、のこぎり、ランダム、FREE または TRIG）、K3 RATE 0.1–16 Hz、K4 DEPTH OFF–100%。FREE は連続、TRIG は打撃で再始動。808/909 の PITCH は発音時に適用され、他の対象は発音中に変調します。
+2台をPCまたは対応USB MIDIホスト／ルーターに接続します。USBケーブルで直接つなぐだけでは動作しません。Aの出力をBの入力に一方向でルーティング。A：INT、CLOCK OUT USB、TX ON。B：USB、RX ON、CLOCK OUT OFF、TX OFF。パターンを準備しAのPLAYで両方を開始。独立起動ならAのTX OFF、BのRX OFF。キットとパターン長は別々で構いません。
 
-ARP → HUMANIZE 1/2：K1 ON/OFF、K2 DEPTH 1–100%、K3 TARGET（ALL、PITCH、VELOCITY、TIMING、TONE）。保存値を変更せず各打撃をランダムに変化させます。100% で約 ±1半音、±20% ベロシティ、0–20 ms 追加遅延、±32トーン値。ゾーン判定は元のベロシティ。初期値 OFF、25%。
+### 例 C — 外部ハードウェアシーケンサー／ドラムマシン
 
-ARP → ALTERNATE 2/2：K1 HIT 1 A、K2 HIT 1 B、K3 HIT 2 A、K4 HIT 2 B。元のレイヤーゲインの0–100%、初期値は全て100%。100/0 と0/100 で交互、100/25 と25/100 で混合比を交互に変更。パッド単位の設定で選択レイヤーには依存しません。カウンターはパッドごと、キット/プロジェクト呼出で1打目に戻ります。0はレイヤーを発音させず、無音の打撃も進む場合があります。
+適切なケーブル／アダプターでマスターのMIDI OUTをFM1のTRS MIDI INにつなぎ、マスターのクロック出力を有効にします。CLOCK IN TRS、RX ON/OFFは用途に応じて設定。USBホスト経由も可能。FM1のTRSは入力専用です。
 
-SEQ → BANK MODE：K1 MODE、K2 BANK A、K3 BANK B、各レイヤー ON/OFF。MODE OFF はバンク無視、MODE ON は有効なバンクのみ発音。PLAY ON 直後は未選択、OCT− で A、OCT+ で B、選択した OCT のみ点灯。PLAY OFF で元に戻ります。4トラックを同時切替、OFF のレイヤーとゾーンは尊重。ミュートされた発音は短くフェードし、待機中の打撃は取り消します。所属はキットに保存、再起動時 PLAY OFF。SAVE、REC、ダイアログの専用操作は維持されます。
+### 例 D — 外部シンセ／キーボードを演奏
 
-## 5. ミキサー、FX、接続
+PCまたはUSB MIDIホスト経由でFM1のUSB MIDIを楽器へルーティング。OUTPUT USB、CHANNELは受信楽器と同じにし、LOCAL AUDIO OFFで外部音のみ、ONで内蔵音と重ねます。ENV PAD MAPでMIDI NOTEを指定（キック36、スネア38、シンセなら60/64/67など）。打楽器はGATE 20 ms、長めの音なら100 ms。PLAYで再生。外部クロックに同期しながらノート送信も可能です。FM1へのMIDIエコーは無効にします。
 
-GLO は MIXER（RX、LEVEL、PAN、受信）、PAD MIXER（16音量、PRESET で4つずつ）、TUNING（±36半音、±50セント、0–50 ms）、SENDS（chorus、delay、reverb、dist）、EQ（3バンド ±15 dB、ON/OFF）、SYSTEM（負荷、CPU、発音数）、BLUETOOTH。ポリフォニーは全トラック共有で動的。音切れ時は負荷設定を下げてください。
+### 例 E — キーボード、JP-1 / SMC-PAD
 
-4トラックの共有ポリフォニーは音色やエフェクトの負荷に応じて変化します。多層キットでは320 MHz、2コアを推奨します。新しい打音のために長いシンバルの余韻が打ち切られる場合があります。SYSTEM の負荷と発音数を確認し、必要に応じて LOAD を下げてください。
+キーボードのMIDI OUT → TRS IN、またはGLO BLUETOOTHでペアリング。USBコントローラーにはホストが必要。MIDI RXとPAD MAPを合わせます。RECで打音を録音、CH16の36–51（または独自のSEL MIDI MAP）でLIVEパターンを起動。DAWからUSBクロックを受けながらBT/TRSで演奏できます。コントローラーをマスターにするには継続してF8を送信できる必要があります。Note Repeat/tap tempoだけでは不十分。対応していれば接続先をCLOCK INに設定します。2台同期には同じクロックを両方に送れる必要があり、純正JP-1/SMC-PADでは未確認です。この版はFM1同士の直接Bluetooth接続やBluetooth MIDI/クロック出力に非対応です。
 
-FX → PAD FX でレイヤー別 chorus、delay、reverb、dist 0–100%。他の FX ページは共通プロセッサー。SELECT でページ、ALGORITHM でエフェクトグループ。
+WAITING CLOCKの場合はソース、BTスロット、ケーブル、ルーティングを確認。手動演奏はINT。テンポが同じで開始位置が違う場合は共通STARTを使い、ソングを準備します。クロックマスターの重複とMIDIループを避けてください。実機のタイミングは今後のテストが必要です。
 
-GLO → BLUETOOTH：最大2コントローラー。K1 RADIO、K2 SCAN、ALGORITHM で選択、K4 右で接続、左で切断。LINKED を確認します。有線 MIDI も併用可能。エミュレーターは模擬接続です。
+## 7. 保存、Web Library、インストール
 
-## 6. MIDI マクロとセクション呼出
+SEQ/EDIT 1/2またはLFOでSAVE、名前を入力しOCT+。SELやMIDIページではバンク／グローバル設定を保存します。参照するパターンを先に保存してください。保存確認は再インストールではなく電源再投入で行います。
 
-REC 短押しで32 CC マクロを開閉。OCT+ でキャプチャ待機、コントローラーから CC を送り、対応するパラメーターへ移動してノブを回します。SELECT でマクロ選択、ALGORITHM で有効化、K1 連続/トグル、K2/K3 範囲、K4 反転。OCT− 削除要求、OCT+ 確定、OCT− 取消。プロジェクトと現在状態に保存。
+成功したテストビルドから対応するsequencer-starter-web-libraryを取得し展開、ローカルHTTPサーバーで起動。Chrome/EdgeでUSB接続します。USERは8キット、BACKUP → Save complete backupでキットと現在のperformanceをJSON保存。SAMPLES → Read FM1 → Save collectionでサンプルを別保存。Add audio filesで追加、8/11.025/16/22.05/32 kHzを選び、共用メモリー量とスロットを確認しWrite to FM1。モノラルです。インストール後はOpen collection → Write to FM1。書込み完了と再起動指示を待ちます。バックアップにパターン、ソング、LIVE、シーケンサーMIDI設定、BTペアリングは含まれません。
 
-REC 長押しで Live Recall。FX/SEL/ENV/LFO が選択中プロジェクトの A/B/C/D を呼び出します。再度長押しで終了。空セクションを選ぶと有効なセクションを呼ぶまで無音になる場合があります。
+**インストールのたびにサンプルとシーケンスが消去されます。** テストデータを使用してください。旧MASHINA/DRUMSバックアップは非互換。対応hardware-test installerを展開、py -m http.server 8000を実行してChrome/Edgeでhttp://localhost:8000を開き、READ-ME-FIRST.txtを読みます。対応確認済みFM1を1台のみ接続し復旧用ファームウェアを用意。書込みを中断しないでください。
 
-### ライブキット変化と MIDI チャンネル切替（CC85–90）
+## 8. クレジット
 
-この6つの CC は専用コマンドとして予約され、REC マクロには割り当てられません。
-
-| MIDI CC | コマンド | チャンネル |
-| --- | --- | --- |
-| CC85 | 軽いキット変化（10–30%） | CH13 → T1、CH14 → T2、CH15 → T3 |
-| CC86 | 大きなキット変化（30–60%） | CH13 → T1、CH14 → T2、CH15 → T3 |
-| CC87 | 元の音色に戻す | CH13 → T1、CH14 → T2、CH15 → T3 |
-| CC88 | T1：127 → CH1、0 → CH2 | 任意 |
-| CC89 | T2：127 → CH1、0 → CH2 | 任意 |
-| CC90 | T3：127 → CH1、0 → CH2 | 任意 |
-
-CC85–87 にはモーメンタリーボタン（押すと127、離すと0）を使います。64–127 で実行し、0–63 で次の入力を受け付けます。リリースなしの高い値の連続入力は120 ms以上の間隔で受理されます。毎回元の音色から新しい変化を作り、変化を累積させません。軽い変化は有効な合成音レイヤーごとに対象 EDIT パラメーター2個、大きな変化は最大4個を変更します。割合はパラメーターの全範囲に対する値で、有効な刻みに丸めます。チューニング、セレクター、パッド・レイヤーの有効状態、音量、パン、FX、MIDI マッピング、DRUM-SMP、その他の演奏設定は変更しません。発音中の余韻は残り、次の打音から変化します。HUMANIZE は独立して動作します。手動 EDIT は元の値にも反映されます。CC87 で元に戻り、キットやプロジェクトの呼出で変化は解除されます。RESTORE LAST、SAVE ALL、現在の演奏設定のバックアップ、プロジェクト保存には一時的な変化ではなく元の音色が使われます。変化を残したいときは USER に明示的にキットを保存してください。
-
-CC88–90 にはトグルボタンを使います。64–127 は CH1、0–63 は CH2 を直接設定します。コマンドの送信チャンネルと演奏チャンネルは独立しています。GLO > MIXER に有効な RX が表示され、パッド個別のチャンネル制限も維持されます（ALL はトラック RX に従います）。発音中の余韻はそのままです。一時的な RX 切替はプロジェクトや演奏設定の呼出で解除され、GLO で手動設定するとそのトラックの一時設定が解除されます。6つのコマンドは T4 に影響しません。
-
-## 7. キット、プロジェクト、Web Library
-
-16 USER（001–016）、16 LIBRARY（017–032）、8プロジェクト各 A–D。キットには16パッド×2レイヤーの設定を保存。セクションは1〜4キットのスロットを参照し、ミキサー、FX、マクロを別途保存。共有キットの変更は参照する全セクションに反映されます。
-
-SAVE → USER：ALGORITHM トラック、PRESET/K1 スロット、K2 LOAD、K3 ERASE、K4 SAVE、OCT+ 確定。上書き確認と命名に従い、SELECT/ALGORITHM カーソル、PRESET/K 文字、OCT+ 確定、OCT− 取消。SAVE → PRESETS で両バンク選択、K3 LOAD、OCT+。パネルからは編集済みキットを USER に保存。
-
-プロジェクトセクションはキット参照に加え、ミキサー、グローバル EQ、FX、マクロを保存します。確定した SAVE、LOAD、ERASE は処理前に発音を停止し、参照されているキットを保護します。命名時の文字選択は空白を含めて両方向に循環します。
-
-SAVE → PROJECTS でプロジェクト/セクション、SECTIONS で A–D。K3 LOAD、K4 SAVE、OCT+。使用するキットは先に USER に保存。未割当トラックは呼び出し時に無音となります。割当済みキットの変更はセクション保存前に保存してください。TOOLS は現在状態の保存/復元。
-
-HOME → CONTROLS → RESTORE LAST（初期値 ON）は変更も発音もない状態が10秒以上続くと現在の演奏設定を自動保存します。成功した保存後の自動書込みは1分に1回までです。起動時は未保存のキット変更も復元します。電源を切る前に自動保存を待つか SAVE ALL を使用してください。OFF は自動保存・復元を無効にし、LOAD ALL は利用できます。SAVE ALL と自動保存は同じスナップショットを共有します。画面はスリープしません。 自動保存を待つ間は HOME を閉じてください。
-
-HOME → CONTROLS → AUDIO OUT（K2）で STEREO（初期値）または MONO を選択します。MONO は左右の信号をそれぞれ半分のゲインで合成し、両方のアナログ出力に同じ信号を送ります。USB オーディオはステレオのままです。設定はキットやプロジェクトとは独立して保存されます。LED の明るさは HIGH 固定です。
-
-HOME → CONTROLS → KNOB SPEEDUP（K4、初期値 ON）は広い数値範囲で速く回すと変化量を増やします。GLO のミキサー、チューニング、センド、EQ、SEL、ENV、EDIT、FX、LFO、ARP、REC の範囲設定、SAVE の長いリストに対応。ゆっくり回すと細かく調整でき、OFF は1クリック1ステップです。スイッチや短い選択リストは精密なままです。
-
-MONO でミキサーの1入力を使用する場合はステレオ TRS から2本の TS に分岐するケーブルの片側を接続します。モノプラグで他方の出力を短絡しないでください。
-
-[DRUMS Web Library](https://mishamashinamm.github.io/mashina-drums-fw/web-library/). CONNECT FM1 は USB MIDI でデータを検証します。USER/LIBRARY は JSON コレクション、名前編集、複数選択、ドラッグによる任意スロットへの割当、ファクトリー復元、書込みキューの確定に対応。PROJECTS は依存キット付きセクションのコレクションを保存し、書込み前に参照先を割り当てます。BACKUP は完全バックアップ、オフライン編集、復元、USER 001–016 のエクスポートに対応。確定するまで書き込まず、各書込みを検証します。Bluetooth ペアリングや全システム設定は含まれません。旧 MASHINA の96スロット管理ツールと Web Editor は使用しないでください。
-
-**SAMPLES:** 共通16スロット、228,864 バイト（223.5 KiB）の8ビットモノラル音声。読み込み時に 8、11.025、16、22.05、32 kHz を選択できます。低いレートほど長い音声を保存できます（8 kHz で合計28.61秒、11.025 kHz で20.76秒）。Add audio files で追加し、個別に交換、試聴、名前変更、削除ができます。スロット番号は全キット共通です。Open collection と Save collection で JSON コレクションを開く・保存することができます。Read FM1 で本体のサンプルを取得します。Write to FM1 の前に外部シーケンサーや演奏を停止してください。FM1 は PANIC MODE に入り、ノートを無視し、書き込み・検証後に再起動せず即時に使用できます。中断するとコレクションが消える場合があるため、新旧両方を保存してください。BACKUP にサンプルは含まれません。更新前に旧 Web Library で別途保存し、必要に応じて再読み込みしてください。旧32+32バックアップはコレクションとして読み込み、旧2バンク版のサンプルは更新前に書き出してください。
-
-## 8. エミュレーターとインストール
-
-ブラウザーで[エミュレーター](https://mishamashinamm.github.io/mashina-drums-fw/emu/)を開き、Switch on の後、MIDI テストまたはコントローラーで演奏します。版変更前にデータを書き出してください。
-
-Chrome または Edge で[ウェブインストーラー](https://mishamashinamm.github.io/mashina-drums-fw/webapp/installer/)を使用します。旧ファームウェアのツールでキット、プロジェクト、サンプルを保存してください。USB 接続は FM1 1台のみ。インストール中は切断・電源オフしないでください。非互換データは消去されます。DRUMS と MASHINA のバックアップは分けてください。
-
-## 9. クレジット
-
-MASHINA DRUMS：Misha Mashina。JIANT（Juan Ignacio Antonucci / Juan Jiant）、Felucca（Hügelton Instruments）がベース。クラシックエンジンは Charles Vestal の X0X、Bluetooth MIDI は Melodee / Optimist に基づきます。GPL-3.0-only、元のライセンスと著作権表示を保持。
-
-**CPU クロック:** 新規インストールの初期値は 320 MHz です。360 MHz は一部の FM1 で、特に 2 コアと Bluetooth の併用時に不安定になる場合があります。クラッシュする場合は 320 MHz または 1 コアを使用してください。保存済み設定は維持され、クロックの変更は電源の入れ直し後に反映されます。1 コアへの自動復帰は維持されます。
+MASHINA DRUMS、Jiant、Feluccaをベースにしています。ライセンスと原著作権表示はリポジトリを参照してください。

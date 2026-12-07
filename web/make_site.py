@@ -114,7 +114,7 @@ def manual(out):
             toc.append(f'<li{indent}><a href="#{anchor}">{label}</a></li>')
         titles = {"en": "Contents", "es": "Contenido", "ja": "目次",
                   "ru": "Содержание", "sr": "Садржај", "hi": "विषय-सूची"}
-        toc_html = '<nav id="toc" aria-label="Contents"><strong>' + titles[lang] + '</strong><ul>' + "".join(toc) + '</ul></nav>'
+        toc_html = '<nav class="manual-toc" aria-label="Contents"><strong>' + titles[lang] + '</strong><ul>' + "".join(toc) + '</ul></nav>'
         content = content.replace("</h1>", "</h1>" + toc_html, 1)
         for forbidden in ("JLD", "development process"):
             if forbidden.lower() in content.lower():

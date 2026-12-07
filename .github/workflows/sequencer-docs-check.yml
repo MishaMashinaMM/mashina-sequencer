@@ -1,0 +1,39 @@
+name: Sequencer documentation check
+on:
+  push:
+    branches: [sequencer-ui]
+    paths:
+      - 'README.md'
+      - 'docs/**'
+      - 'web/manual/**'
+      - 'web/make_site.py'
+      - 'web/presets-library-guide.html'
+      - 'web/sequencer-installer.mjs'
+      - 'web/mashina-manual-locale.js'
+      - 'tools/package_sequencer_device_test.py'
+      - '.github/workflows/sequencer-docs-check.yml'
+      - 'tests/sequencer_docs_test.py'
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install Markdown==3.9
+      - run: |
+          mkdir -p build/docs-preview/web-library
+          touch build/docs-preview/web-library/guide.html
+          python3 web/make_site.py manual build/docs-preview
+          cp web/mashina-nav.js web/mashina-nav.css web/mashina-manual-locale.js build/docs-preview/
+          cp README.md build/docs-preview/
+          python3 tests/sequencer_docs_test.py
+          node --check web/sequencer-installer.mjs
+          python3 -m py_compile tools/package_sequencer_device_test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sequencer-user-manual-six-languages
+          path: build/docs-preview/

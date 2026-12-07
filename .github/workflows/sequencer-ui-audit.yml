@@ -147,6 +147,16 @@ jobs:
           cp web/emu/drums-library-protocol.mjs build/starter-web-library/
           cp build/emu/starter-samples.json build/emu/felucca.wasm build/starter-web-library/
           cp web/drums-library.html build/starter-web-library/index.html
+          cp web/mashina-nav.css web/mashina-nav.js web/mashina-manual-locale.js build/starter-web-library/
+          mkdir -p build/starter-web-library/web-library
+          touch build/starter-web-library/web-library/guide.html
+          python3 web/make_site.py manual build/starter-web-library
+          cp build/starter-web-library/web-library/guide.html build/starter-web-library/guide.html
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('build/starter-web-library/guide.html')
+          p.write_text(p.read_text().replace('../mashina-', './mashina-').replace('href="../manual/"','href="./manual/"').replace('href="../"','href="./"'), encoding='utf-8')
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: sequencer-starter-web-library

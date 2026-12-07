@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Assemble an isolated DRUMS hardware-test installer. Never publish Pages."""
+"""Assemble an isolated SEQUENCER hardware-test installer. Never publish Pages."""
 import hashlib, json, os, shutil, subprocess, sys
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
@@ -27,8 +27,9 @@ for p in (out/"fm1pkg.mjs",out/"fm1ota.mjs"):
     p.write_text(p.read_text().replace("./fm1pkg.js","./fm1pkg.mjs").replace("./fm1ota.js","./fm1ota.mjs"))
 (out/"web-library").mkdir(exist_ok=True)
 (out/"manual").mkdir(exist_ok=True)
-(out/"manual/index.html").write_text("""<!doctype html><meta charset="utf-8"><title>Sequencer hardware test</title><h1>MASHINA SEQUENCER hardware test</h1><p>SEQ: PRESET pattern, ALGORITHM pad, SELECT step. K1 hit/velocity, K2 timing, K3 transpose, K4 layer. EDIT: length 1–32, duplicate, clear, delete. LFO: arrange, settings, tools, performance. REC: hold for settings; tap to arm. SAVE names and commits pattern or song while stopped. Hold SEL to arm LIVE, press a white key to start or queue; SEL stops at boundary. PRESET selects one of 16 banks during setup or performance; switching never changes the current or queued pattern. SAVE on stopped SEL stores the current bank and shared performance controls. Save modified bank assignments before switching. Save all referenced patterns before saving songs or LIVE. Save a dirty song before changing songs.</p><p>Read READ-ME-FIRST.txt before flashing.</p>""",encoding="utf-8")
-(out/"web-library/guide.html").write_text("""<!doctype html><meta charset="utf-8"><title>Web Library test</title><h1>Web Library</h1><p>Use the matching sequencer-starter-web-library artifact to back up and restore samples. Patterns, songs and LIVE backup is not implemented. Every installation erases these objects and replaces samples.</p>""",encoding="utf-8")
+# Render all six user manuals and their Web Library chapters from Markdown.
+(out/"web-library/guide.html").write_text("", encoding="utf-8")
+make_site.manual(out)
 # Node parses the same package and confirms structural checks used by browser.
 subprocess.run(["node","--input-type=module","-e", """
 import fs from 'node:fs';import assert from 'node:assert/strict';
@@ -50,7 +51,7 @@ Extract the whole archive; run py -m http.server 8000 in the extracted folder.
 Open http://localhost:8000 in Chrome or Edge, acknowledge the warning, install.
 Do not disconnect USB or power during installation.
 Verify identity FM-1_919, boot, starter audio, MIDI and both Bluetooth devices.
-Test save and power-cycle restore of patterns (including step 32), songs and LIVE;
+Read the full manual in manual/index.html (six languages). Test USB MIDI\nclock and sequenced note output, external clock over USB/TRS/BT, and note-off\nbehavior before relying on synchronization on stage.\nTest save and power-cycle restore of patterns (including step 32), songs and LIVE;
 test switching, count-in, repeat, random, MIDI recording and dense playback.
 Do not reflash to test persistence: power-cycle instead. Actual device
 performance and power-loss recovery have not yet been physically verified.
