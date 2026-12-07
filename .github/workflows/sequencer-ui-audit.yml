@@ -158,6 +158,15 @@ jobs:
           p=Path('build/starter-web-library/guide.html')
           p.write_text(p.read_text().replace('../mashina-', './mashina-').replace('href="../manual/"','href="./manual/"').replace('href="../"','href="./"'), encoding='utf-8')
           PY
+      - name: Test touch Web Library with mobile Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node tests/sequencer_library_mobile_test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sequencer-mobile-web-library-screens
+          path: build/mobile-screens/
       - uses: actions/upload-artifact@v4
         with:
           name: sequencer-starter-web-library

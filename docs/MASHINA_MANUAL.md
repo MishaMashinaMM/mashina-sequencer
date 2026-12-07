@@ -134,6 +134,10 @@ The lower BACKUP panels still support kit/performance-only backups and offline w
 
 **Every firmware installation destroys your sample collection and sequence data.** Use the complete backup before every update. Older MASHINA/DRUMS data are incompatible. Download the matching hardware-test installer from a successful sequencer-ui workflow run, extract it completely, start a local HTTP server (Windows: py -m http.server 8000), open http://localhost:8000 in Chrome/Edge and read READ-ME-FIRST.txt. Keep recovery firmware available; connect exactly one known-supported FM1. Physical-device backup/restore still needs testing.
 
+### Android phones and tablets
+
+Open the published HTTPS Web Library in the full Chrome browser. Connect FM1 via USB data/OTG (a powered hub may be needed), allow MIDI/SysEx permission, then tap Connect FM1. For sample replacement, open SAMPLES, Read FM1 first, tap Replace on the desired slot, choose an audio file from Android Files, choose the sample rate before importing, preview if desired, save the collection and Write to FM1. JSON downloads are normally in Downloads. USER uses checkboxes, Rename and destination/queue controls; dragging and keyboard shortcuts are optional. Keep the browser in the foreground and the screen awake; the library requests a screen wake lock during transfers when available. Do not switch apps, unplug USB or lock the screen during writing. Bluetooth sample transfer is unsupported. HTTP LAN addresses are not secure Web MIDI contexts; use HTTPS. Actual Android USB-host/SysEx compatibility remains to be tested with a physical FM1.
+
 ## 8. Credits
 
 Based on MASHINA DRUMS, Jiant and Felucca. See the source repository for licences and original notices.

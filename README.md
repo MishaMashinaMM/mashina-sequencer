@@ -16,6 +16,10 @@ Turn the M-VAVE FM1 into a sample-based drum machine, live pattern launcher and 
 - **MIDI note output:** sequence a connected synthesizer or drum machine over USB, with adjustable MIDI channel, note gate and optional internal sample playback.
 - Save patterns, songs and LIVE banks on the FM1. **Web Library:** complete JSON backup/restore of saved sequences, LIVE, MIDI settings, kits, current performance and sample audio; searchable sequence collections, rename, selective export with pattern dependencies and merge by stable ID.
 
+## Android Web Library
+
+The Web Library is designed for Chrome on Android over HTTPS with a USB data/OTG connection. Touch controls support sample replacement, kit management and complete JSON backups without drag-and-drop. Screen wake lock is requested during transfers. Mobile browser tests simulate Android-sized screens and use the real firmware emulator; actual Android USB-host/SysEx communication still requires hardware testing. See the user manual for instructions.
+
 ## Guides
 
 [English](docs/MASHINA_MANUAL.md) · [Español](docs/MASHINA_MANUAL.es.md) · [日本語](docs/MASHINA_MANUAL.ja.md) · [Русский](docs/MASHINA_MANUAL.ru.md) · [Српски](docs/MASHINA_MANUAL.sr.md) · [हिन्दी](docs/MASHINA_MANUAL.hi.md)

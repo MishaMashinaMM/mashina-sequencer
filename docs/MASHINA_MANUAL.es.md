@@ -103,6 +103,10 @@ SEQUENCES → Read FM1 lee datos guardados. Busca nombre/ID y filtra Pattern, So
 
 **Cada instalación borra muestras y secuencias.** Guarda la copia completa antes de actualizar. Copias antiguas MASHINA/DRUMS incompatibles. Descomprime el instalador de prueba, py -m http.server 8000, abre http://localhost:8000 en Chrome/Edge y lee READ-ME-FIRST.txt. Conecta un solo FM1 compatible, prepara firmware de recuperación, no interrumpas escritura. Falta probar copias en un FM1 real.
 
+### Android
+
+Abre Web Library publicada por HTTPS en Chrome, no un navegador dentro de otra aplicación. Conecta FM1 por USB de datos/OTG (hub alimentado si hace falta), permite MIDI/SysEx y toca Connect FM1. SAMPLES → Read FM1 antes de cambiar muestras; elige frecuencia, toca Replace en el slot, selecciona audio en Archivos, guarda colección y Write to FM1. JSON suele estar en Descargas. USER permite casillas, Rename y destino/cola sin arrastrar. Mantén Chrome visible y pantalla encendida; se solicita un bloqueo de pantalla activa si está disponible. No desconectes ni cambies de aplicación al escribir. Sin transferencia Bluetooth; usa HTTPS, no HTTP de red local. Falta prueba USB/SysEx en Android físico.
+
 ## 8. Créditos
 
 Basado en MASHINA DRUMS, Jiant y Felucca. Licencias y avisos en el repositorio.

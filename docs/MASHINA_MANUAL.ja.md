@@ -103,6 +103,10 @@ SEQUENCES → Read FM1で保存済みデータを読み込み、名前/ID検索�
 
 **毎回のインストールでサンプルとシーケンスが消去されます。** 更新前に完全バックアップを保存します。旧MASHINA/DRUMSは非互換。テストインストーラーを展開しpy -m http.server 8000、Chrome/Edgeでhttp://localhost:8000を開きREAD-ME-FIRST.txtを読みます。対応FM1を1台のみ接続し復旧用ファームウェアを用意。書込みを中断しないでください。実機でのバックアップ検証は今後必要です。
 
+### Android
+
+公開HTTPS Web LibraryをChromeで開きます（アプリ内ブラウザーではなくChrome本体）。USBデータ/OTGケーブルでFM1を接続（必要なら給電ハブ）、MIDI/SysExを許可しConnect FM1。SAMPLES → Read FM1、サンプルレートを選び、対象スロットのReplaceからFilesの音声を選択、コレクション保存後Write to FM1。JSONは通常Downloadsに保存されます。USERはチェックボックス、Rename、書込先/キューで操作でき、ドラッグ不要です。転送中はChromeを表示し画面をオンにしてください。可能な場合wake lockを要求します。書込中にアプリ切替・USB切断しないでください。Bluetooth転送非対応。LANのHTTPではなくHTTPSを使用。実機AndroidでのUSB/SysExは未検証です。
+
 ## 8. クレジット
 
 MASHINA DRUMS、Jiant、Feluccaをベースにしています。ライセンスと原著作権表示はリポジトリを参照してください。
