@@ -47,7 +47,7 @@ export function initSequences(bridge){
    }else n.textContent=x.name;
    tr.append(td,el('td',x.kind),el('td',String(x.id)),n,el('td',x.detail),el('td',!base?'Offline':!base.has(x.key)?'New':equal(staged.get(x.key),base.get(x.key))?'Saved':'Changed'));body.append(tr);
   }
-  for(const [id,disabled] of Object.entries({'seq-read':!online,'seq-open':false,'seq-merge':!loaded,'seq-save':!loaded,'seq-export':!selected.size,'seq-select-all':!all.length,'seq-delete':!selected.size,'seq-undo':!base||!pending,'seq-write':!online||!base||!pending,'full-save':!online,'full-open':false,'full-write':!online||!full}))$(id).disabled=busy||disabled;
+  for(const [id,disabled] of Object.entries({'seq-read':!online,'seq-open':false,'seq-merge':!loaded,'seq-save':!loaded,'seq-export':!selected.size,'seq-select-all':!all.length,'seq-delete':!selected.size,'seq-undo':!base||!pending,'seq-write':!online||!base||!pending,'full-save':!online,'full-open':!bridge.ready(),'full-write':!online||!full}))$(id).disabled=busy||disabled;
   $('full-info').textContent=full?sourceName+' · '+full.sequences.size+' sequencer records · '+full.kits.kits.filter(d=>d[0]).length+' kits · '+(full.samples.length-512)+' audio bytes':'No complete backup selected.';
  }
  const act=(id,fn)=>$(id).onclick=async()=>{if(bridge.busy())return;try{await fn();}catch(e){bridge.error(e);}};
@@ -97,6 +97,7 @@ export function initSequences(bridge){
  $('seq-search').oninput=$('seq-kind').onchange=()=>{page=0;render();};
  $('seq-prev').onclick=()=>{if(page){page--;render();}};$('seq-next').onclick=()=>{page++;render();};
  act('full-save',async()=>{
+  if((bridge.kitPending()||base&&staged&&planRestore(base,staged).length)&&!(await bridge.question('Discard staged changes?','The backup reads actual saved FM1 data, not staged changes. Save your staged collections first if needed.','Read backup')))return;
   let j=null;await bridge.task('Read complete FM1 backup',async()=>{const a=await captureAll(bridge.progress);j=fullJSON(a.kits,a.sequences,a.samples);set(a.sequences);bridge.setWorkspace(a.kits,false);});
   if(j)bridge.download(j,'mashina-sequencer-complete.json');
  });

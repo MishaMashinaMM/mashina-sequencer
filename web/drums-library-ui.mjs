@@ -9,7 +9,7 @@ const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createE
 let validator=null,device=null,snapshot=null,base=null,restoreFile=null,restoreCurrent=false,offline=false,busy=false,tab='backup',kitSlot=0,projectSlot=0;
 let kits=[],projects=[],selected=new Set(),anchor=-1,projectSelected=-1,kitPage=0,fileResolve=null,dragIds=null;
 const status=s=>$('status').textContent=s;
-const sequenceWorkspace=initSequences({connection:()=>{if(!device?.connected)throw Error('Connect FM1 first');return device;},busy:()=>busy,connected:()=>!!device?.connected&&!offline,validate:()=>validator.validate,task,question,progress,readFile,download,error:err,disconnect,setWorkspace,status});
+const sequenceWorkspace=initSequences({connection:()=>{if(!device?.connected)throw Error('Connect FM1 first');return device;},busy:()=>busy,ready:()=>!!validator,kitPending:queueCount,connected:()=>!!device?.connected&&!offline,validate:()=>validator.validate,task,question,progress,readFile,download,error:err,disconnect,setWorkspace,status});
 const show=(id,on)=>$(id).hidden=!on;
 const disable=(id,on)=>$(id).disabled=!!on;
 const name=(k,d)=>d?nameOf(k,d):'—';
