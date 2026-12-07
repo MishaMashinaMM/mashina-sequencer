@@ -257,3 +257,44 @@ dialog[data-state=error]{border-color:#df694d}dialog[data-state=error] h2{color:
  dialog{padding:14px;width:min(520px,calc(100vw - 20px));max-height:calc(100dvh - 20px)}
  #screen-status{color:#ffba79;margin-top:6px}
 }
+
+/* Desktop: the sequencer tabs contain variable-length tables and controls.
+ * Keep the page in normal vertical flow instead of squeezing every panel
+ * into a fixed viewport. The touch/card layout above is unchanged. */
+@media(min-width:1180px) and (pointer:fine){
+ main{height:auto;min-height:100dvh;grid-template-rows:auto auto auto 1fr auto}
+ header{grid-row:1}
+ .connection-help{grid-row:2}
+ #status{grid-row:3}
+ nav,section[id^=tab-]{grid-row:4}
+ footer{grid-row:5}
+ section[id^=tab-]{align-self:start}
+ section[id^=tab-]>.panel{flex:none}
+ .workspace{flex:none;align-items:start}
+ .dual-tables{flex:none}
+ .slot-panel,.collection-panel,.side{overflow:visible}
+ #tab-kits .side,#tab-projects .side{display:flex;overflow:visible}
+ .collection-list{max-height:280px}
+ .side .queue-panel{max-height:none;overflow:visible}
+ .scroll,.dual-tables>.scroll{max-height:none}
+}
+/* Fixed table columns must actually accommodate controls. On narrower
+ * desktop windows scroll the table locally, never the whole page. */
+@media(min-width:701px) and (pointer:fine){
+ #tab-samples .scroll,#tab-sequences .scroll{min-width:0;max-width:100%;overflow-x:auto}
+ #tab-samples .sample-table{min-width:720px}
+ #tab-samples .sample-table th:first-child{width:55px}
+ #tab-samples .sample-table th:nth-child(3){width:96px}
+ #tab-samples .sample-table th:nth-child(4){width:90px}
+ #tab-samples .sample-table th:nth-child(5){width:110px}
+ #tab-samples .sample-table th:last-child{width:205px}
+ #tab-sequences .sample-table{min-width:680px}
+ #tab-sequences .sample-table th:first-child{width:65px}
+ #tab-sequences .sample-table th:nth-child(2){width:84px}
+ #tab-sequences .sample-table th:nth-child(3){width:56px}
+ #tab-sequences .sample-table th:nth-child(4){width:175px}
+ #tab-sequences .sample-table th:last-child{width:85px;min-width:0}
+ .sample-table td{overflow-wrap:anywhere}
+ .sample-table input:not([type=checkbox]),#tab-sequences .sample-table input:not([type=checkbox]){min-width:0}
+ .sample-table .row{flex-wrap:wrap}
+}

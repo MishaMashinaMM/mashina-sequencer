@@ -99,6 +99,51 @@ try{
  await page.setViewportSize({width:782,height:361});await noOverflow();await tap('[data-tab=samples]');await noOverflow();
  mkdirSync('build/mobile-screens',{recursive:true});await page.screenshot({path:'build/mobile-screens/samples-landscape.png',fullPage:true});
  await page.setViewportSize({width:360,height:800});await page.screenshot({path:'build/mobile-screens/samples-portrait.png',fullPage:true});
+
+ // Exercise the actual desktop media queries (a resized touch page does
+ // not do this), including a short window below the old height breakpoint.
+ const desktop=await browser.newPage({viewport:{width:1366,height:768}});
+ desktop.setDefaultTimeout(30000);
+ await desktop.goto('http://127.0.0.1:'+server.address().port+'/');
+ await desktop.waitForFunction(()=>document.querySelector('#status').textContent.includes('Ready.'));
+ await desktop.locator('[data-tab=samples]').click();
+ const desktopSampleFile=desktop.waitForEvent('filechooser');
+ await desktop.locator('#sample-open').click();
+ await (await desktopSampleFile).setFiles(await downloaded.path());
+ await desktop.waitForFunction(()=>document.querySelector('#sample-rows input')?.value==='PHONE HIT');
+ await desktop.locator('[data-tab=sequences]').click();
+ const desktopSeqFile=desktop.waitForEvent('filechooser');
+ await desktop.locator('#seq-open').click();
+ await (await desktopSeqFile).setFiles({name:'desktop-sequences.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(seq))});
+ await desktop.waitForFunction(()=>document.querySelectorAll('#seq-rows tr').length>0);
+ for(const [width,height] of [[1920,1080],[1366,768],[1280,720],[1200,650],[1024,768],[800,700]]){
+  await desktop.setViewportSize({width,height});
+  await desktop.locator('.connection-help').evaluate(e=>e.open=true);
+  for(const tab of ['backup','user','samples','sequences']){
+   await desktop.locator('[data-tab='+tab+']').click();
+   const problems=await desktop.evaluate(()=>{
+    const errors=[],rect=e=>e.getBoundingClientRect(),section=document.querySelector('section[id^="tab-"]:not([hidden])'),footer=document.querySelector('footer');
+    if(!section)return ['No visible tab'];
+    if(document.documentElement.scrollWidth>document.documentElement.clientWidth+1)errors.push('page horizontal overflow');
+    if(rect(section).bottom>rect(footer).top+1)errors.push('section overlaps footer');
+    if(rect(document.querySelector('#status')).bottom>rect(section).top+1)errors.push('status overlaps section');
+    if(section.scrollHeight>section.clientHeight+1)errors.push('section vertical overflow');
+    for(const p of section.querySelectorAll('.panel')){
+     if(!p.getClientRects().length)continue;
+     if(rect(p).bottom>rect(footer).top+1)errors.push('panel overlaps footer');
+    }
+    for(const td of section.querySelectorAll('.sample-table td')){
+     for(const control of td.querySelectorAll('input,button')){
+      if(rect(control).right>rect(td).right+1||rect(control).left<rect(td).left-1)errors.push('control overlaps adjacent cell');
+     }
+    }
+    return errors;
+   });
+   assert.deepEqual(problems,[],width+'x'+height+' '+tab+': '+problems.join(', '));
+  }
+ }
+ await desktop.close();
+ console.log('PASS: desktop library layout across six viewport sizes and all four tabs');
  const wake=await page.evaluate(()=>window.__wake);assert.ok(wake.acquired>=5);assert.equal(wake.acquired,wake.released);
  await page.evaluate(()=>{window.__midi.input.state='disconnected';window.__midi.access.dispatchEvent(new Event('statechange'));});
  await waitText('#status','FM1 disconnected');assert.equal(await page.locator('#sample-write').isDisabled(),true);
