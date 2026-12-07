@@ -35,3 +35,7 @@ enabled only in the explicitly gated hardware-test build.
 Every install replaces the entire object partition and sample directory.
 Pattern/song/LIVE Web Library backup is not yet available. Use disposable
 test data. Power-cycle, rather than reflash, to test persistence.
+
+## LIVE banks
+
+PRESET selects banks 01–16 on SEL and in LIVE PERFORMANCE. Each bank has 16 independent pattern and MIDI note/channel assignments. SAVE while stopped stores the selected bank and shared BPM, LEVEL, DJ FILTER and TRANSPOSE. An unsaved mapping must be saved before switching banks; a change to shared controls does not block switching. Bank 01 is selected on boot. Selecting a bank never starts or stops a pattern; the already playing and queued patterns retain their stable IDs. The next key or MIDI note launches from the newly selected bank at the next boundary. Empty banks are selectable and do not stop playback. The incoming bank is predecoded in foreground; the cache holds 18 patterns so two outgoing IDs can remain pinned. Launch input is gated during the short synchronous bank preload. Physical latency must be measured on hardware. Storage costs 92 bytes per bank plus one shared 92-byte control record (1,564 bytes for all 16). Each save is two separate verified records, not a single atomic transaction; a power cut between records can retain old global settings with a new bank map.

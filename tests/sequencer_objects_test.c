@@ -53,7 +53,13 @@ int main(void){
     live.pattern[15]=a;assert(!sqob_live_save(&st,1,&live));mount();
     sqob_live_t loaded;assert(!sqob_live_load(&st,1,&loaded));assert(loaded.pattern[15]==a&&loaded.trn==-36&&loaded.filter==63);
     assert(sqob_pattern_delete(&st,a)==SQOB_REFERENCED);
-    assert(!sqob_live_delete(&st,1));assert(!sqob_pattern_delete(&st,a));
+    for(uint32_t j=2;j<=SQOB_LIVE_BANKS;j++){live.pattern[15]=a;assert(!sqob_live_save(&st,j,&live));}
+    assert(!sqob_live_global_save(&st,&live));mount();
+    assert(!sqob_live_global_load(&st,&loaded));assert(loaded.bpm==137&&loaded.level==90&&loaded.filter==63&&!loaded.pattern[15]);
+    for(uint32_t j=0;j<SQOB_LIVE_BANKS;j++){assert(!sqob_live_bank_load(&st,j,&loaded));assert(loaded.pattern[15]==a);}
+    assert(!sqob_live_delete(&st,1));assert(sqob_pattern_delete(&st,a)==SQOB_REFERENCED);
+    for(uint32_t j=2;j<=SQOB_LIVE_BANKS;j++)assert(!sqob_live_delete(&st,j));
+    assert(!sqob_pattern_delete(&st,a));
     assert(!sqob_song_delete(&st,1));assert(!sqob_sweep(&st));assert(!sqob_pattern_delete(&st,b));mount();
     assert(sqob_pattern_exists(&st,a)==0&&sqob_pattern_exists(&st,b)==0);
     puts("sequencer objects: pattern IDs, multi-chunk songs, interrupted manifest publication, LIVE references: PASS");

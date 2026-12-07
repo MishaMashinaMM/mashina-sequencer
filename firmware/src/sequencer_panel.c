@@ -10,6 +10,7 @@ static char sq_name[17],sq_notice[40];
 static int udl_recall(uint32_t slot);
 static int sq_store_restore(void);
 static int sq_store_busy(void);
+static int sq_store_live_switch(uint32_t bank);
 static void sq_store_request(uint32_t op,uint32_t slot);
 static void sq_msg(const char *s){str_cpy(sq_notice,s,sizeof sq_notice);ud_ui_dirty=1;}
 static int sq_newpat(uint32_t id){sq_pat_t *p=sq_cache_get(id,1);if(!p)return 0;memset(p,0,sizeof *p);p->used=1;p->len=16;str_cpy(p->name,"PATTERN",17);sq_cache_mark(id);return 1;}
@@ -42,6 +43,14 @@ static uint32_t sq_live_ref_turn(uint32_t ref,int32_t delta){
         ref=next+1u;delta-=dir;
     }return ref;
 }
+static void sq_live_bank_turn(int32_t d){
+    if(!d)return;
+    uint32_t bank=clamp((int32_t)sq_live_bank+d,0,SQOB_LIVE_BANKS-1u);
+    if(bank==sq_live_bank)return;
+    int rc=sq_store_live_switch(bank);
+    if(rc)sq_msg(rc==SQST_FULL?"SAVE BANK FIRST":rc==SQST_SMALL?"SAVE PATTERNS FIRST":"BANK LOAD ERROR");
+    else {sq_notice[0]=0;ud_ui_dirty=1;}
+}
 static int sq_live_input(uint32_t pressed){
     uint32_t mask=1u<<panel.btn[B_SCL],held=fm1_in.buttons&mask;
     if(pressed&mask){
@@ -69,28 +78,28 @@ static int sq_live_input(uint32_t pressed){
             else sq_live_trn=clamp((int32_t)sq_live_trn+d,-36,36);
             irq_restore(irq);ud_ui_dirty=1;
         }
-        panel_enc(EN_SELECT);panel_enc(EN_ALGO);panel_enc(EN_PRESET);return 1;
+        panel_enc(EN_SELECT);panel_enc(EN_ALGO);sq_live_bank_turn(panel_enc(EN_PRESET));return 1;
     }
     if(ud_ui_page!=UDUI_LIVE)return 0;
     uint32_t nav=(1u<<panel.btn[B_ENV])|(1u<<panel.btn[B_FX])|(1u<<panel.btn[B_ARP])|(1u<<panel.btn[B_SEQ])|(1u<<panel.btn[B_EDIT])|(1u<<panel.btn[B_LFO])|(1u<<panel.btn[B_SAVE])|(1u<<panel.btn[B_GLO])|(1u<<panel.btn[B_REC])|(1u<<panel.btn[B_PLAY]);
-    if(pressed&(1u<<panel.btn[B_SAVE])){sq_store_request(3,0);return 1;}
+    if(pressed&(1u<<panel.btn[B_SAVE])){sq_store_request(3,sq_live_bank);return 1;}
     if(pressed&nav){sq_notice[0]=0;return 0;}
     int32_t d=panel_enc(EN_SELECT);if(d){sq_live_page=clamp((int32_t)sq_live_page+d,0,2);ud_ui_dirty=1;}
     d=panel_enc(EN_ALGO);if(d){sq_live_pick=clamp((int32_t)sq_live_pick+d,0,15);ud_ui_dirty=1;}
-    panel_enc(EN_PRESET);
+    sq_live_bank_turn(panel_enc(EN_PRESET));
     for(uint32_t k=0;k<4;k++){d=sq_turn(EN_K1+k,sq_live_page==0?0:127,0x700|(sq_live_page<<5)|sq_live_pick);if(!d)continue;ud_ui_dirty=1;sq_notice[0]=0;
         if(!sq_live_page){
-            if(!k)sq_live_pat[sq_live_pick]=sq_live_ref_turn(sq_live_pat[sq_live_pick],d);
-            if(k==1){uint16_t val=sq_live_pat[sq_live_pick];int32_t n=clamp((int32_t)sq_live_pick+d,0,15);while(sq_live_pick<n){sq_live_pat[sq_live_pick]=sq_live_pat[sq_live_pick+1];sq_live_pick++;}while(sq_live_pick>n){sq_live_pat[sq_live_pick]=sq_live_pat[sq_live_pick-1];sq_live_pick--;}sq_live_pat[n]=val;}
+            if(!k){uint16_t val=sq_live_ref_turn(sq_live_pat[sq_live_pick],d);if(val!=sq_live_pat[sq_live_pick]){sq_live_pat[sq_live_pick]=val;sq_live_dirty=1;}}
+            if(k==1){sq_live_dirty=1;uint16_t val=sq_live_pat[sq_live_pick];int32_t n=clamp((int32_t)sq_live_pick+d,0,15);while(sq_live_pick<n){sq_live_pat[sq_live_pick]=sq_live_pat[sq_live_pick+1];sq_live_pick++;}while(sq_live_pick>n){sq_live_pat[sq_live_pick]=sq_live_pat[sq_live_pick-1];sq_live_pick--;}sq_live_pat[n]=val;}
         }else if(sq_live_page==1){
             uint32_t irq=irq_save();if(!k)sq_live_bpm=clamp((int32_t)sq_live_bpm+d,30,300);else if(k==1)sq_live_level=clamp((int32_t)sq_live_level+d,0,100);else if(k==2)song.g[G_DJF]=clamp((int32_t)song.g[G_DJF]+d,-64,63);else sq_live_trn=clamp((int32_t)sq_live_trn+d,-36,36);irq_restore(irq);
         }else if(k<2){uint32_t ch=sq_live_ch[sq_live_pick],note=sq_live_note[sq_live_pick];if(!k)ch=clamp((int32_t)ch+d,1,16);else note=clamp((int32_t)note+d,0,127);
             /* No two keys may intercept the same channel/note. */
             uint32_t dup=0;for(uint32_t j=0;j<16;j++)if(j!=sq_live_pick&&sq_live_ch[j]==ch&&sq_live_note[j]==note)dup=1;
-            if(dup)sq_msg("MIDI MAP ALREADY USED");else {sq_live_ch[sq_live_pick]=ch;sq_live_note[sq_live_pick]=note;}
+            if(dup)sq_msg("MIDI MAP ALREADY USED");else {if(ch!=sq_live_ch[sq_live_pick]||note!=sq_live_note[sq_live_pick])sq_live_dirty=1;sq_live_ch[sq_live_pick]=ch;sq_live_note[sq_live_pick]=note;}
         }
     }
-    if(!sq_live_page&&(pressed&(1u<<panel.btn[B_OCTDN]))){sq_live_pat[sq_live_pick]=0;ud_ui_dirty=1;}
+    if(!sq_live_page&&(pressed&(1u<<panel.btn[B_OCTDN]))){if(sq_live_pat[sq_live_pick])sq_live_dirty=1;sq_live_pat[sq_live_pick]=0;ud_ui_dirty=1;}
     return 1;
 }
 static int sq_panel_input(uint32_t pressed){
@@ -229,9 +238,10 @@ static int sq_live_draw(void){
             b[0]='x';fmt_int(b+1,sq_live_reps);if(sq_live_reps==999999u)str_cpy(b+str_len(b),"+",2);
             cv_text_r(237,CAP_IN(S,19),&AF_S,b,T_TEXT,T_BG);cv_blit(0,19);
         }else draw_text_line(3,19,234,&AF_M,"PRESS WHITE KEY",T_TEXT,T_BG,0);
-        if(sq_live_stop)str_cpy(b,"STOP AT END",sizeof b);else if(sq_live_queued<16)sq_live_label(b,sq_live_pat[sq_live_queued]);else str_cpy(b,"NO QUEUED PATTERN",sizeof b);
+        if(sq_live_stop)str_cpy(b,"STOP AT END",sizeof b);else if(sq_live_queued<16)sq_live_label(b,sq_live_queue_pat+1u);else str_cpy(b,"NO QUEUED PATTERN",sizeof b);
         draw_text_line(3,38,234,&AF_S,b,T_VALUE,T_BG,0);cv_begin(240,9,T_BG);uint32_t steps=sq_running&&sq_pat_cached(sq_play_pattern)->len>16u?SQ_STEPS:16u,cell=steps==SQ_STEPS?7u:15u;for(uint32_t st=0;st<steps;st++)cv_rect(3+st*cell,1,cell-2u,7,sq_running&&st==sq_play_step?T_TEXT:sq_running&&st<sq_pat_cached(sq_play_pattern)->len?T_VALUE:RGB(42,42,42));cv_blit(0,54);sq_live_settings_draw(1);
-        draw_text_line(3,222,234,&AF_X,"SEL: STOP AT PATTERN END",T_TEXT,T_BG,0);
+        draw_text_line(3,205,234,&AF_X,sq_notice[0]?sq_notice:"PRESET: BANK / SEL: STOP AT END",T_TEXT,T_BG,0);
+        cv_begin(240,18,T_BG);cv_rect(3,1,234,16,T_VALUE);str_cpy(b,"BANK ",sizeof b);fmt_int(b+5,sq_live_bank+1u);str_cpy(b+str_len(b),"/16",4);cv_text(8,1,&AF_S,b,T_INK);cv_text_r(232,1,&AF_S,"PRESET",T_INK,T_VALUE);cv_blit(0,222);
     }else if(sq_live_page==1){draw_text_line(3,1,234,&AF_M,"LIVE SETTINGS",T_VALUE,T_BG,1);sq_live_settings_draw(0);}
     else if(!sq_live_page){
         draw_text_line(3,1,234,&AF_M,"LIVE PATTERNS",T_VALUE,T_BG,1);
@@ -249,7 +259,7 @@ static int sq_live_draw(void){
         }
         if(sq_live_pat[sq_live_pick])fmt_int(b,sq_live_pat[sq_live_pick]);else str_cpy(b,"EMPTY",6);sq_inline(0,"PAT",b,181);
         fmt_int(b,sq_live_pick+1);sq_inline(1,"MOVE",b,181);
-        draw_text_line(3,198,234,&AF_X,sq_notice[0]?sq_notice:"ALGO: KEY / OCT- CLEAR / HOLD SEL",T_TEXT,T_BG,0);
+        draw_text_line(3,198,234,&AF_X,sq_notice[0]?sq_notice:"PRESET: BANK / OCT- CLEAR",T_TEXT,T_BG,0);
     }else{
         draw_text_line(3,1,234,&AF_M,"LIVE MIDI MAP",T_VALUE,T_BG,1);
         uint32_t first=sq_live_pick>=10?sq_live_pick-9:0;
@@ -258,9 +268,9 @@ static int sq_live_draw(void){
             if(sq_live_page==2){fmt_int(b,sq_live_ch[k]);cv_text(48,y+CAP_IN(X,14),&AF_X,b,ink);fmt_int(b,sq_live_note[k]);cv_text(163,y+CAP_IN(X,14),&AF_X,b,ink);}else{sq_live_label(b,sq_live_pat[k]);cv_text_fit(48,y+CAP_IN(X,14),&AF_X,b,ink,bg,185);}
         }cv_blit(0,26);
         if(sq_live_page==2){fmt_int(b,sq_live_ch[sq_live_pick]);sq_inline(0,"CH",b,181);fmt_int(b,sq_live_note[sq_live_pick]);sq_inline(1,"NOTE",b,181);}else{if(sq_live_pat[sq_live_pick])fmt_int(b,sq_live_pat[sq_live_pick]);else str_cpy(b,"EMPTY",6);sq_inline(0,"PAT",b,181);fmt_int(b,sq_live_pick+1);sq_inline(1,"MOVE",b,181);}
-        draw_text_line(3,198,234,&AF_X,sq_notice[0]?sq_notice:sq_live_page==2?"ALGO: KEY / K1 CH / K2 NOTE":"ALGO: KEY / OCT- CLEAR / HOLD SEL",T_TEXT,T_BG,0);
+        draw_text_line(3,198,234,&AF_X,sq_notice[0]?sq_notice:sq_live_page==2?"PRESET: BANK / ALGO: KEY":"PRESET: BANK / OCT- CLEAR",T_TEXT,T_BG,0);
     }
-    if(!sq_live_on){cv_begin(240,18,T_BG);cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"SEL",T_INK,T_VALUE);cv_text(51,1,&AF_S,sq_live_page==0?"LIVE PATTERNS":sq_live_page==1?"LIVE SETTINGS":"MIDI MAP",T_TEXT);fmt_int(b,sq_live_page+1);str_cpy(b+str_len(b),"/3",3);cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);cv_blit(0,222);}
+    if(!sq_live_on){cv_begin(240,18,T_BG);cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"SEL",T_INK,T_VALUE);str_cpy(b,"BANK ",sizeof b);fmt_int(b+5,sq_live_bank+1u);str_cpy(b+str_len(b),"/16",4);if(sq_live_dirty)str_cpy(b+str_len(b)," *",3);cv_text(51,1,&AF_S,b,T_TEXT);fmt_int(b,sq_live_page+1);str_cpy(b+str_len(b),"/3",3);cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);cv_blit(0,222);}
     ui.force=0;return 1;
 }
 static int sq_panel_draw(void){

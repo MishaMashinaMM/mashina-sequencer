@@ -485,6 +485,19 @@ EXPORT int32_t web_sq_seed_long(void){
     if(!rc)rc=sqob_song_save(&sq_store,400,&s,web_sq_long_row,0,sq_code_buf,sizeof sq_code_buf);
     udl_io=0;return rc;
 }
+EXPORT int32_t web_sq_seed_banks(void){
+    sq_init();if(sq_running||!sq_store.ready)return -99;
+    sq_pat_t p;memset(&p,0,sizeof p);p.used=1;p.len=4;str_cpy(p.name,"BANK HIT",17);p.hit[0][0]=(sq_hit_t){100,0,0,1};
+    int rc=0;udl_io=5;
+    for(uint32_t j=1;j<=32&&!rc;j++)rc=sqob_pattern_save(&sq_store,j,&p,sq_code_buf,sizeof sq_code_buf);
+    sqob_live_t v;sqob_live_defaults(&v);
+    for(uint32_t bank=0;bank<2&&!rc;bank++){
+        for(uint32_t j=0;j<16;j++){v.pattern[j]=bank*16u+j+1u;v.channel[j]=bank?15:16;v.note[j]=36+j;}
+        v.bpm=bank?200:120;v.level=bank?20:100;rc=sqob_live_save(&sq_store,bank+1u,&v);
+    }
+    udl_io=0;return rc;
+}
+EXPORT uint32_t web_sq_bank_state(uint32_t field){return field==0?sq_live_bank:field==1?sq_live_dirty:field==2?sq_live_queue_pat+1u:field==3?sq_live_key_bank:field==4?sq_live_queue_bank:field==5?sq_live_pat[0]:field==6?sq_live_ch[0]:(uint32_t)(int32_t)sq_live_trn;}
 EXPORT int32_t web_sq_store_result(void){return sq_store_result;}
 EXPORT uint32_t web_sq_store_busy(void){return sq_store_busy();}
 EXPORT uint32_t web_sq_store_count(uint32_t kind){uint32_t cursor=0,n=0;sqst_record_t r;while(!sqst_index_next(&sq_store,&cursor,SQOB_KIND,kind<<24,&r))n++;return n;}

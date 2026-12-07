@@ -41,9 +41,26 @@ static void sq_store_live_from_ram(sqob_live_t *v){
     v->bpm=sq_live_bpm;v->level=sq_live_level;v->trn=sq_live_trn;v->filter=song.g[G_DJF];
     for(uint32_t j=0;j<16;j++){v->pattern[j]=sq_live_pat[j];v->channel[j]=sq_live_ch[j];v->note[j]=sq_live_note[j];}
 }
-static int sq_store_live_to_ram(const sqob_live_t *v){
+static void sq_store_live_settings(const sqob_live_t *v){
     sq_live_bpm=v->bpm;sq_live_level=v->level;sq_live_trn=v->trn;song.g[G_DJF]=v->filter;
+}
+static void sq_store_live_map(const sqob_live_t *v){
     for(uint32_t j=0;j<16;j++){sq_live_pat[j]=v->pattern[j];sq_live_ch[j]=v->channel[j];sq_live_note[j]=v->note[j];}
+}
+static int sq_store_live_switch(uint32_t bank){
+    if(bank>=SQOB_LIVE_BANKS)return SQST_INVALID;
+    if(bank==sq_live_bank)return SQST_OK;
+    if(sq_live_dirty)return SQST_FULL;
+    if(!sq_store.ready||ud_smp_flash_busy)return SQST_IO;
+    sqob_live_t v;int rc=sqob_live_bank_load(&sq_store,bank,&v);if(rc)return rc;
+    uint32_t f=irq_save();sq_live_loading=1;irq_restore(f);
+    if(sq_live_on&&!sq_cache_load_live_map(v.pattern)){
+        /* Incoming set did not fit (e.g. unrelated dirty patterns). Restore
+         * the old launch set; never stop or change the running/queued IDs. */
+        (void)sq_cache_load_live_map(sq_live_pat);
+        f=irq_save();sq_live_loading=0;irq_restore(f);return SQST_SMALL;
+    }
+    f=irq_save();sq_store_live_map(&v);sq_live_bank=bank;sq_live_loading=0;irq_restore(f);
     return SQST_OK;
 }
 static int sq_store_restore(void){
@@ -52,9 +69,11 @@ static int sq_store_restore(void){
     if(first!=SQ_NO_PAT){sq_p=first;if(!sq_cache_get(first,0))return SQST_IO;}
     uint32_t id=sq_song_neighbor(SQ_NO_PAT,1);sq_s=id==SQ_NO_PAT?0:id;
     rc=sqse_open(&sq_editor,&sq_store,sq_s+1u);if(rc)return rc;
-    sqob_live_t v;rc=sqob_live_load(&sq_store,1,&v);
-    if(!rc)rc=sq_store_live_to_ram(&v);
-    return rc==SQST_MISSING?SQST_OK:rc;
+    sqob_live_t v;rc=sqob_live_bank_load(&sq_store,0,&v);
+    if(rc)return rc;sq_store_live_map(&v);
+    rc=sqob_live_global_load(&sq_store,&v);
+    if(!rc)sq_store_live_settings(&v);
+    return rc;
 }
 static int sq_store_busy(void){return sq_store_req!=0;}
 static void sq_store_request(uint32_t op,uint32_t slot){
@@ -86,7 +105,7 @@ static int sq_store_poll(void){
     uint32_t op=sq_store_req,i=sq_store_slot;int rc=SQST_INVALID;udl_io=5;
     if(op==1&&i<SQ_ID_LIMIT){sq_pat_t *p=sq_pat_cached(i);if(p){rc=sqob_pattern_save(&sq_store,i+1u,p,sq_code_buf,sizeof sq_code_buf);if(!rc)sq_cache_flags[sq_cache_find(i)]&=(uint8_t)~SQ_CACHE_DIRTY;}}
     else if(op==2&&i==sq_s)rc=sqse_save(&sq_editor,&sq_store,sq_code_buf,sizeof sq_code_buf);
-    else if(op==3){sqob_live_t v;sq_store_live_from_ram(&v);rc=sqob_live_save(&sq_store,1,&v);}
+    else if(op==3&&i==sq_live_bank){sqob_live_t v;sq_store_live_from_ram(&v);rc=sqob_live_save(&sq_store,i+1u,&v);if(!rc){sq_live_dirty=0;rc=sqob_live_global_save(&sq_store,&v);}}
     else if(op==4&&i<SQ_ID_LIMIT){rc=sq_refs(i)?SQOB_REFERENCED:sqob_pattern_delete(&sq_store,i+1u);if(!rc)sq_store_remove_pattern(i);}
     else if(op==5&&i==sq_s){rc=sqob_song_delete(&sq_store,i+1u);if(!rc)sq_store_remove_song(i);}
     /* Manifest commit is final even if optional orphan cleanup fails. */

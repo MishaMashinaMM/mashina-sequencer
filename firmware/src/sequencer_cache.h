@@ -16,8 +16,12 @@ static int sq_cache_pinned(uint32_t k){
     uint32_t id=sq_cache_id[k];
     if(sq_cache_flags[k]&SQ_CACHE_DIRTY)return 1;
     if(id==sq_p&&!sq_cache_live_pin&&!sq_live_on)return 1;
-    if(sq_running&&(id==sq_play_pattern||id==sq_pending_pattern||id==sq_initial_pat||(sq_next_valid&&id==sq_next_pat)))return 1;
-    if(sq_live_on||sq_cache_live_pin)for(uint32_t j=0;j<16;j++)if(sq_live_pat[j]==id+1u)return 1;
+    if(sq_running&&(id==sq_play_pattern||(sq_next_valid&&id==sq_next_pat)))return 1;
+    if(sq_running&&sq_run_mode!=2&&(id==sq_pending_pattern||id==sq_initial_pat))return 1;
+    if(sq_live_on||sq_cache_live_pin){
+        const uint16_t *map=sq_live_preload?sq_live_preload:sq_live_pat;
+        for(uint32_t j=0;j<16;j++)if(map[j]==id+1u)return 1;
+    }
     return 0;
 }
 static sq_pat_t *sq_cache_get(uint32_t id,int create){
@@ -96,11 +100,15 @@ static int sq_pattern_name(uint32_t id,char *name){
     if(sqst_read(&sq_store,r.off+SQST_HEADER+SQ_CODE_HEADER,(uint8_t *)name,h[4]))return 0;
     name[h[4]]=0;return 1;
 }
-static int sq_cache_prepare_live(void){
-    sq_cache_live_pin=1;
-    for(uint32_t k=0;k<16;k++)if(sq_live_pat[k]&&!sq_cache_get(sq_live_pat[k]-1u,0)){sq_cache_live_pin=0;return 0;}
-    return 1;
+static int sq_cache_load_live_map(const uint16_t *map){
+    /* Foreground only. Pin the incoming set instead of the old bank.
+     * Playback/queued IDs remain independently pinned across the change. */
+    sq_live_preload=map;sq_cache_live_pin=1;
+    int ok=1;
+    for(uint32_t k=0;k<16;k++)if(map[k]&&!sq_cache_get(map[k]-1u,0)){ok=0;break;}
+    sq_live_preload=0;sq_cache_live_pin=0;return ok;
 }
+static int sq_cache_prepare_live(void){return sq_cache_load_live_map(sq_live_pat);}
 /* Catalog and working-copy access are foreground only. */
 static uint32_t sq_song_neighbor(uint32_t id,int direction){
     if(!sq_store.ready)return SQ_NO_PAT;

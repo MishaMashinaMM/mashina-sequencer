@@ -17,6 +17,8 @@
 #define SQOB_MAX_ROWS (128u*SQOB_ROWS_PER_CHUNK)
 #define SQOB_MANIFEST 32u
 #define SQOB_LIVE_BYTES 72u
+#define SQOB_LIVE_BANKS 16u
+#define SQOB_LIVE_GLOBAL 17u
 #define SQOB_REFERENCED (-6)
 typedef struct {uint16_t pattern,bpm;uint8_t repeat;} sqob_row_t;
 typedef struct {
@@ -167,6 +169,25 @@ static inline int sqob_live_load(const sqst_t *s,uint16_t id,sqob_live_t *v){
     memset(v,0,sizeof *v);v->bpm=sqst_u16(b+2);v->level=b[4];v->trn=(int8_t)((int32_t)b[5]-36);v->filter=(int8_t)((int32_t)b[6]-64);
     for(uint32_t k=0;k<16;k++){v->pattern[k]=sqst_u16(b+8+k*4u);v->channel[k]=b[10+k*4u];v->note[k]=b[11+k*4u];}
     return sqob_live_valid(v)?SQST_OK:SQST_INVALID;
+}
+static inline void sqob_live_defaults(sqob_live_t *v){
+    memset(v,0,sizeof *v);v->bpm=120;v->level=100;
+    for(uint32_t k=0;k<16;k++){v->channel[k]=16;v->note[k]=36u+k;}
+}
+static inline int sqob_live_bank_load(const sqst_t *s,uint32_t bank,sqob_live_t *v){
+    if(bank>=SQOB_LIVE_BANKS)return SQST_INVALID;
+    int rc=sqob_live_load(s,bank+1u,v);
+    if(rc==SQST_MISSING){sqob_live_defaults(v);return SQST_OK;}return rc;
+}
+static inline int sqob_live_global_save(sqst_t *s,const sqob_live_t *v){
+    sqob_live_t g;sqob_live_defaults(&g);
+    g.bpm=v->bpm;g.level=v->level;g.trn=v->trn;g.filter=v->filter;
+    return sqob_live_save(s,SQOB_LIVE_GLOBAL,&g);
+}
+static inline int sqob_live_global_load(const sqst_t *s,sqob_live_t *v){
+    int rc=sqob_live_load(s,SQOB_LIVE_GLOBAL,v);
+    if(rc==SQST_MISSING)return sqob_live_bank_load(s,0,v);
+    return rc;
 }
 static inline int sqob_live_delete(sqst_t *s,uint16_t id){
     return id?sqst_delete(s,sqob_key(SQOB_LIVE,id)):SQST_INVALID;
