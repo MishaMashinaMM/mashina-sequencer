@@ -1,16 +1,35 @@
-# MASHINA SEQUENCER — sampler-only development baseline
+# MASHINA SEQUENCER — FM1 sample sequencer
 
-This independent FM1 firmware fork retains DRUM-SMP as its sole playable engine. The full 16-slot, 384 KiB sample bank, one track with 16 dual-layer pads and selectable MIDI RX (ANY or CH1–16), mixer, FX, MIDI routing and eight USER kits remain available. Samples are user-supplied; the factory kits are sample assignment templates.
+Turn the M-VAVE FM1 into a sample-based drum machine, live pattern launcher and MIDI sequencer. Build rhythms from your own samples, arrange songs, and synchronize with other instruments or a computer.
 
-The step sequencer and song arrangement are not implemented yet. See [sequencer storage design](docs/SEQUENCER-STORAGE-DESIGN.md).
+![MASHINA SEQUENCER: pattern and LIVE workflow](docs/sequencer-overview.svg)
 
-## Development status
+## Features
 
-- Acoustic, X, LAB, IND, 808 and 909 synthesis are removed from active playback. Old synth model IDs are reserved and rejected by the unified kit interface.
-- Embedded 909 PCM and classic DSP objects are no longer linked.
-- DRUM-SMP bank geometry and the audio file format are unchanged.
-- Legacy source/helpers and older documentation remain for cleanup; only the unified sampler path is the intended firmware interface.
-- Storage compatibility marker 11 initializes a fresh kit/project/settings area on incompatible installs. Existing DRUMS kits/projects are incompatible. The old project banks and unused kit banks are now sample sectors; no factory library. The 96 KiB song region is reserved, not yet writable by sequencing code. The old sample prefix map is preserved; flashing can still erase audio, so export samples first.
-- No installer or hardware release yet. Back up samples and kits before installing a future release.
+- One instrument track, 16 pads with two independent sample layers, 16 shared sample slots and eight USER kits.
+- Patterns of 1–32 steps with per-hit velocity, timing, pitch and layer selection. Patterns are independent of kits.
+- Pattern browser: 16 entries on screen, numerical or alphabetical sorting, character, length and used-pad filters.
+- Song arrangements with pattern repetitions, tempo changes, kit selection, count-in and random playback.
+- LIVE PERFORMANCE: 16 banks of 16 assignable patterns, independent MIDI launch mappings and boundary-quantized switching. Global BPM, LEVEL, DJ FILTER and TRANSPOSE.
+- Record hits from the FM1 keys, a keyboard or a pad controller; two simultaneous Bluetooth MIDI controller connections are supported.
+- **MIDI Clock sync:** follow a computer, hardware sequencer, or clock-capable controller over USB, TRS or Bluetooth. Send clock and transport over USB. Choose whether external Start/Stop controls playback.
+- **MIDI note output:** sequence a connected synthesizer or drum machine over USB, with adjustable MIDI channel, note gate and optional internal sample playback.
+- Save patterns, songs and LIVE banks on the FM1; use Web Library for kit collections and replaceable samples.
+
+## Guides
+
+[English](docs/MASHINA_MANUAL.md) · [Español](docs/MASHINA_MANUAL.es.md) · [日本語](docs/MASHINA_MANUAL.ja.md) · [Русский](docs/MASHINA_MANUAL.ru.md) · [Српски](docs/MASHINA_MANUAL.sr.md) · [हिन्दी](docs/MASHINA_MANUAL.hi.md)
+
+The [MIDI and synchronization chapter](docs/MASHINA_MANUAL.md#6-midi-clock-and-midi-output) includes examples for a DAW, two FM1s, a hardware sequencer, a keyboard and a pad controller. The hardware-test installer includes a browsable six-language manual and Web Library guide.
+
+## Try the hardware-test candidate
+
+[Sequencer test builds and emulator artifacts](https://github.com/MishaMashinaMM/mashina-sequencer/actions/workflows/sequencer-ui-audit.yml) — select a successful run on `sequencer-ui`. Download the hardware-test web installer, emulator or matching starter Web Library artifact. Extract the entire archive and serve it locally (for example, `py -m http.server 8000` on Windows; open http://localhost:8000 in Chrome or Edge).
+
+This is a hardware-test candidate, not a public release. Automated regression and memory checks pass; physical FM1 synchronization and timing still require testing.
+
+**Every firmware installation replaces your samples and erases saved patterns, songs, LIVE assignments and their global sequencer settings.** Back up samples separately in Web Library before installing and reload them afterward. Pattern/song/LIVE backup is not yet available: use disposable test sequences. Back up other firmware using its matching tools. Do not reflash to test saving; power-cycle instead.
+
+## Credits
 
 Based on [MASHINA DRUMS](https://github.com/MishaMashinaMM/mashina-drums-fw), [JIANT](https://github.com/juanjiant-bit/JIANT), and [Felucca](https://github.com/hugelton/Felucca). See repository licensing and original source notices.

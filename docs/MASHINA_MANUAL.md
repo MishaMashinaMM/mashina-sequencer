@@ -1,135 +1,124 @@
-# MASHINA DRUMS — User manual
+# MASHINA SEQUENCER — User manual
 
-Dedicated finger-drumming and live percussion firmware for the M-VAVE FM1. Four MIDI tracks, each with 16 pads and two independent sound layers per pad. No song sequencer or melodic synthesizer.
+A sample-based drum machine and MIDI sequencer for the M-VAVE FM1. One track, 16 pads, two sample layers per pad, 16 shared sample slots and eight USER kits. This guide describes the hardware-test candidate; real-device MIDI timing and stability still need testing.
 
-## 1. Getting started and controls
+## 1. Getting started
 
-Connect a MIDI pad controller or keyboard via TRS MIDI or USB MIDI from a host. The FM1 receives the notes assigned to its pads, without octave repetition. GLO → MIXER opens at startup. Choose the track with ALGORITHM there, set K1 RX to the controller's channel (1–16 or ANY), and turn K2 for volume and K3 for pan. Tracks sharing a channel can sound together. The activity dot indicates received MIDI.
+**Before installing:** every firmware installation replaces all sample audio and erases patterns, songs, LIVE assignments and sequencer settings. Save your sample collection separately using the matching Web Library and reload it after installation. Pattern/song/LIVE backup is not yet available. Use disposable test sequences. Back up your old firmware with its own tools.
 
-On pad pages, PRESET selects pads 1–16, ALGORITHM selects layer A/B, SELECT selects pages, and K1–K4 edit the displayed cards. A selected disabled layer is still editable. HOME opens/closes system settings with a short press. GLO + OCT− is panic. PLAY and OCT buttons have special bank functions outside contextual menus.
-
-Panel buttons are fully bright when held or active, and otherwise share a steady idle glow. The current page (including HOME and REC), armed PLAY mode and selected bank are indicated without blinking.
+For the first rhythm, load USER 01 STARTER KIT, press SEQ, select pad 1 with ALGORITHM, select step 1 with SELECT, and turn K1 from OFF to ON. Add hits on steps 5, 9 and 13; choose another pad and add hits. Press PLAY to hear the loop. Press PLAY again to stop. SAVE opens the name dialog; SELECT moves the character cursor, K1 changes the character, OCT+ confirms, OCT− cancels.
 
 | Button | Purpose |
 | --- | --- |
-| SEL | Pad note, pad enable, engine, sound |
-| EDIT | Engine-specific sound parameters |
-| ENV | Layer mix, velocity, performance |
-| FX | Layer sends and shared effects |
-| LFO | Independent layer modulation |
-| ARP | Humanize and alternate strikes |
-| SEQ | Layer bank membership |
-| PLAY | Global live bank switching |
-| REC | CC macros and live section recall |
-| GLO | Track/global mixer and settings |
-| SAVE | Kits, projects, current performance |
-| HOME | System menu |
+| ENV | Pad mapping, sample selection, layer mix, velocity and performance |
+| FX / ARP | Effects / humanize, alternate and layer banks |
+| SEQ | Step editor |
+| EDIT | Pattern tools and browser |
+| LFO | Song arrangement and settings |
+| REC | Tap to arm recording; hold for settings |
+| SEL | LIVE bank assignments; hold to enter performance |
+| GLO | Mixer, system, Bluetooth, macros, SYNC and MIDI OUT |
+| PLAY | Start/stop; hold to restart during playback |
+| SAVE | Save the object associated with the current page |
+| HOME | System settings |
 
-## 2. Build a kit
+GLO + OCT− is panic. Stop playback before structural edits, saving or changing synchronization settings.
 
-In SEL → PAD MAP, K1 sets MIDI NOTE (0–127), K2 PAD ON (both layers), K3 ENGINE and K4 SOUND (selected layer). Several pads may use the same note. In ENV → MIX, K1 LAYER ON, K2 LEVEL (0–127), K3 PAN (−64 to +64), K4 PITCH (−24 to +24 semitones). A pad or layer switched off cannot be enabled by a performance bank.
+## 2. Samples and kits
 
-Choose any of seven engines independently for each layer. EDIT exposes synthesis parameters; SELECT moves through pages.
+ENV has four pages (SELECT). PRESET selects one of 16 pads and ALGORITHM selects layer A/B. PAD MAP sets MIDI NOTE, PAD ON and SAMPLE; MIX sets LAYER ON, LEVEL, PAN and PITCH; VELOCITY sets minimum/maximum velocity, curve and timing offset; PERFORMANCE contains retrigger and choke controls. A kit maps pad numbers to sounds and MIDI notes. Patterns refer only to pad numbers, so the same rhythm can use different kits.
 
-| Engine | Sounds and character |
+GLO MIXER sets MIDI RX (ANY or CH1–16), level, pan and DJ filter. GLO BLUETOOTH scans and connects up to two compatible Bluetooth MIDI controllers. ENV's note mapping and GLO MIDI RX determine which incoming notes play the pads.
+
+To save/load a kit, leave the sequencer/LIVE pages (for example press ENV), then press SAVE. On USER, choose a slot with PRESET or K1, turn K4 to select SAVE or K2 to select LOAD, and press OCT+. Follow the naming/confirmation dialog. K3 selects ERASE. Keep the sample slots consistent when moving kits between devices.
+
+## 3. Patterns, recording and browsing
+
+SEQ: PRESET selects the pattern, ALGORITHM the pad, SELECT the step. K1 cycles OFF, ON (velocity 100), and explicit velocities 1–127. K2 sets timing offset (−50% to +50% of a step), K3 pitch (−24 to +24 semitones), K4 layer (BOTH/A/B). EDIT 1/2 K1 sets length 1–32. SELECT in SEQ moves through both halves of longer patterns. Shortening a pattern hides, but does not erase, its later hits.
+
+EDIT 1/2: turn K2 to select DUPLICATE, K3 CLEAR or K4 DELETE, then OCT+; confirm where prompted. Save the pattern with SAVE. Tap REC to arm/disarm live capture; hold REC for quantize, fixed velocity (INPUT or 1–127), OVERDUB/REPLACE and layer. Play the FM1 keys or a mapped MIDI controller while the pattern runs. REPLACE clears hits when starting a new recording; confirm the prompt.
+
+EDIT 2/2 is the saved-pattern browser. SELECT changes EDIT pages; PRESET scrolls one entry at a time through two columns of eight. ALGORITHM chooses ID (numerical order), A–Z (all alphabetically), individual letters, 0–9 or # (special characters). Empty character categories are skipped. K1 jumps ±16 entries; K2 jumps to first/last; K3 filters ALL or exact length 1–32; K4 filters ALL or exact number of distinct used pads 0–16. Filters combine: C / 16 / 2 shows 16-step C patterns with hits on exactly two pads. Hits beyond the current length do not count. PLAY auditions; OCT+ selects and returns to SEQ; OCT− requests deletion (OCT+ confirm, OCT− cancel). Referenced patterns cannot be deleted. Only saved patterns appear; save new ones first.
+
+## 4. Songs
+
+Press LFO and use SELECT to access four pages. PRESET chooses the song. Save changes before switching songs.
+
+| Page | K1 / K2 / K3 / K4 |
 | --- | --- |
-| DRUM-X | 8 electronic sounds; morph, tune, tone, decay, noise, FM, oscillator and filter shaping |
-| DRUM-LAB | 10 synthesized percussion sounds; pitch, sweep, body, snap, noise, tone, drive, wires, weight, metal |
-| DRUM-AC | 12 acoustic-style sounds; tune, damp, body, hit, wires, brightness, metal, ring |
-| DRUM-IND | 12 mechanical/industrial sounds; grain, decay, weight, strike, motion, air, crunch, tail |
-| DRUM-808 | 16 classic electronic percussion sounds |
-| DRUM-909 | 16 classic sounds including cymbals and hi-hats |
-| DRUM-SMP | 16 replaceable user sample slots shared by all tracks |
+| 1/4 ARRANGE | Pattern / repeat / BPM (DEF uses song BPM) / move row |
+| 2/4 SETTINGS | Default BPM / USER KIT / song repeat (including LOOP) / level |
+| 3/4 TOOLS | Duplicate / clear / delete / — |
+| 4/4 PERFORMANCE | Transpose / count-in repeats / count-in pattern / random |
 
-Both classic engines offer TUNE, DECAY, ATTACK, TONE, BODY, SNAP, DRIVE and GRAIN. They are editable sound engines, not user sample importers. Different engines may be combined in one pad or kit.
+On ARRANGE use ALGORITHM to choose a row, OCT+ to insert the current SEQ pattern, OCT− to remove a row with confirmation. Assign a saved USER kit in SETTINGS; save referenced patterns before saving the song. PLAY starts the arrangement; the cyan row follows actual playback, including random choices. Count-in plays the chosen count-in pattern before the arrangement. Under external clock, per-row and song BPM overrides do not change playback tempo.
 
-Select DRUM-SMP with K3 in SEL and a sample slot with K4. Combine a sampled sound with a synthesized sound or another sample. ENV, FX, velocity zones, choke, retrigger, timing, bank membership, HUMANIZE (except TONE) and ALTERNATE apply as usual. EDIT, LFO and V>S are unavailable for DRUM-SMP. Empty slots are silent.
+## 5. LIVE PERFORMANCE
 
-## 3. Velocity, timing and articulation
+Press SEL. SELECT chooses PATTERNS, SETTINGS or MIDI MAP. PRESET chooses Bank 01–16; ALGORITHM chooses one of 16 keys. PATTERNS K1 assigns a saved pattern, K2 moves assignments, OCT− clears the selected assignment. MIDI MAP K1 sets channel, K2 note (defaults CH16 notes 36–51); duplicate channel/note pairs are rejected. SETTINGS K1–K4 are BPM, LEVEL, DJ FILTER, TRANSPOSE, shared across all banks. SAVE while stopped stores the current bank and global controls. Save modified assignments before switching banks.
 
-ENV → VELOCITY: K1 VEL MIN, K2 VEL MAX (1–127, inclusive), K3 CURVE (LINEAR, SOFT, HARD, FIXED), K4 OFFSET (0–100 ms per layer). Nonoverlapping ranges select different layers at different strike strengths; overlapping ranges layer them. Track delay (0–50 ms) adds to the layer delay.
+Hold SEL to arm LIVE. Press a white key or send its mapped MIDI note to start/queue a pattern. The current pattern finishes before the queued pattern starts. PRESET changes banks without replacing the current or queued pattern. On stage, use one controller on the normal drum RX channel and another on the LIVE launch channel; nonmatching notes can still play samples. SEL stops at the pattern end (immediately if waiting or paused). With external clock, BPM follows the master. An armed LIVE bank without a playing pattern still needs a key or MIDI launch; external START alone does not choose one.
 
-ENV → PERFORMANCE: K1 CHOKE (OFF or groups 1–7, per pad and track), K2 RETRIGGER (OVERLAP or RESTART, per pad), K3 V>S (0–127, per layer, velocity-to-timbre amount), K4 CHANNEL (ANY or 1–16, per pad in addition to track RX). Choke cancels older sounds in the same group, e.g. open and closed hi-hats. RESTART retires earlier hits of that pad before triggering its layers.
+## 6. MIDI Clock and MIDI output
 
-## 4. Modulation and live variations
+Three different jobs: **clock** keeps devices on the same rhythmic grid; **transport** controls Start/Stop/Continue; **notes** tell another instrument what to play. These are independent. A controller that sends only notes/CCs does not provide clock synchronization.
 
-LFO → MODULATION: K1 DESTINATION (LEVEL, PAN, PITCH, TONE, DIST, CHORUS, DELAY, REVERB), K2 WAVE / MODE (sine, triangle, square, saw or random, FREE or TRIG), K3 RATE (0.1–16 Hz), K4 DEPTH (OFF–100%). FREE runs independently of strikes; TRIG restarts at onset. Classic 808/909 pitch is sampled at the strike, not continuously modulated. Other destinations modulate over time. Set depth OFF for no modulation.
+Press GLO, turn SELECT to 9/10 SYNC (continue past CC MACROS). Stop transport before changing settings.
 
-ARP → HUMANIZE (1/2): K1 HUMANIZE ON/OFF, K2 DEPTH 1–100%, K3 TARGET (ALL, PITCH, VELOCITY, TIMING, TONE). Each hit varies independently without changing the saved sound. At full depth the ranges are approximately ±1 semitone, ±20% velocity, 0–20 ms added delay, and ±32 tone units. Velocity zones use the incoming velocity before variation. Default OFF, depth 25%.
-
-ARP → ALTERNATE (2/2): K1 HIT 1 A, K2 HIT 1 B, K3 HIT 2 A, K4 HIT 2 B, each 0–100% of original layer gain. All default to 100%. Example: 100/0 then 0/100 alternates two snares. 100/25 then 25/100 alternates blended layers. Settings are per pad, regardless of selected layer; each pad has its own counter, reset to hit 1 on kit/project recall. Zero gain skips that layer. Silent alternate rows can advance the counter.
-
-SEQ → BANK MODE: K1 MODE, K2 BANK A, K3 BANK B (ON/OFF per layer). MODE OFF ignores bank membership. MODE ON plays the layer only in enabled banks when a bank is selected. Press PLAY to arm bank mode; neither bank is selected initially. OCT− selects A, OCT+ selects B; only the selected OCT LED is fully bright. PLAY OFF returns to the original setup. All four tracks switch together; existing disabled pads/layers and velocity zones still apply. Newly muted voices fade or cancel if pending. Membership is stored with the kit; live bank selection starts OFF at reboot. SAVE, REC and system dialogs retain their contextual shortcuts.
-
-## 5. Mixing, FX and connectivity
-
-GLO has seven pages: MIXER (RX, LEVEL, PAN, activity); PAD MIXER (16 pad levels, four at a time via PRESET); TUNING (transpose ±36 semitones, fine ±50 cents, delay 0–50 ms); SENDS (chorus, delay, reverb, distortion); EQ (three bands ±15 dB and on/off); SYSTEM (load mode, CPU usage and voice count); BLUETOOTH. Voice capacity is shared dynamically, not per track. Choose a conservative load setting if audio breaks up.
-
-Polyphony is shared by all four tracks and adapts to sound and effects complexity. Two cores at 320 MHz are recommended for heavily layered kits. Long cymbal tails may be retired to make room for new hits. The SYSTEM page shows CPU load and voice usage; reduce LOAD if needed.
-
-FX → PAD FX sets individual layer chorus, delay, reverb and distortion amounts (0–100%). Further FX pages edit the shared distortion, delay, reverb and chorus processors. SELECT changes pages; ALGORITHM selects effect groups on global FX pages.
-
-Bluetooth MIDI supports up to two compatible controllers; in GLO → BLUETOOTH use K1 RADIO, K2 SCAN, ALGORITHM to select the device, K4 right to connect / left to drop. Wait for LINKED. Wired MIDI can also be used. The emulator's Bluetooth panel is simulated.
-
-## 6. MIDI macros and recall
-
-Tap REC to open/close the 32 CC macro list. OCT+ arms capture; send a CC from your controller, then navigate to a supported parameter and turn its knob. REC lists captured destinations. SELECT selects a macro, ALGORITHM enables/disables it, K1 selects toggle/continuous response, K2/K3 set range endpoints, K4 reverses response. OCT− requests deletion; confirm with OCT+ or cancel with OCT−. Macros are saved with projects and current performance.
-
-Hold REC to activate Live Recall; FX, SEL, ENV, LFO now recall sections A, B, C, D of the selected project. Hold REC again to exit recall mode. An empty section can mute the performance until a valid section is recalled. The buttons return to their usual functions when recall mode is off.
-
-### Live kit randomization and MIDI channel switching (CC85–90)
-
-These six CC numbers are reserved, not assignable REC macros.
-
-| MIDI CC | Command | Channel |
+| Knob | Setting | Meaning |
 | --- | --- | --- |
-| CC85 | Slight kit variation (10–30%) | CH13 → T1, CH14 → T2, CH15 → T3 |
-| CC86 | Heavy kit variation (30–60%) | CH13 → T1, CH14 → T2, CH15 → T3 |
-| CC87 | Restore original kit sound | CH13 → T1, CH14 → T2, CH15 → T3 |
-| CC88 | T1: value 127 → CH1, value 0 → CH2 | Any |
-| CC89 | T2: value 127 → CH1, value 0 → CH2 | Any |
-| CC90 | T3: value 127 → CH1, value 0 → CH2 | Any |
+| K1 | CLOCK IN: INT / USB / TRS / BT1 / BT2 | Internal clock or one selected external source (BT1/BT2 are the paired slots). |
+| K2 | CLOCK OUT: OFF / USB | Send continuous 24-PPQN clock through USB when INT is selected, including while stopped. Inactive when following external clock; no clock forwarding. |
+| K3 | TRANSPORT RX: OFF / ON | Follow Start, Stop and Continue from the selected external source when ON; otherwise local playback is independent. |
+| K4 | TRANSPORT TX: OFF / ON | Send Start/Stop on USB in INT mode. Hold PLAY while running to send a fresh Start. Works independently of note output. |
 
-For CC85–87, use momentary buttons (127 on press, 0 on release). Values 64–127 trigger; 0–63 re-arm. Repeated high values without release are accepted at intervals of at least 120 ms. Each variation starts from the original patch, not the previous random result. Slight changes two eligible EDIT parameters per enabled synthesized layer, heavy up to four; the percentages refer to the full parameter range, rounded to valid steps. Tuning, selectors, pad and layer activation, level, pan, FX, MIDI mappings, DRUM-SMP and all other performance settings are protected. Existing drum tails continue; new hits use the variation. HUMANIZE remains independent. Manual EDIT changes also update the original. CC87 restores the original patch; kit or project recall clears the variation. RESTORE LAST, SAVE ALL, current-performance backup and project capture retain the original rather than temporary variations. Deliberately SAVE a varied kit into USER to keep it as the new original.
+External clock overrides all local BPMs. Local PLAY or the first LIVE launch waits for the next six-clock step boundary. With RX ON, external START begins/restarts the selected pattern; STOP pauses it, CONTINUE resumes on the next pulse. Local PLAY stops the paused transport. A locally prepared song can start on the first pulse; for a song not prepared in advance, kit/pattern loading may defer entry to the next step boundary. For exact song starts, select the song in LFO, press PLAY to prepare it, then start the master. If clock disappears for about half a second, or the selected Bluetooth link disconnects, playback stops. After reconnecting, start again.
 
-For CC88–90, use toggle buttons: 64–127 sets CH1 and 0–63 sets CH2, not a relative toggle. The command channel is independent of the playing channel. GLO > MIXER shows the effective RX, and individual pad channel restrictions still apply (set a pad to ALL to follow track RX). Existing tails finish normally. These are temporary track overrides; project or performance recall restores saved channels, and manually changing RX in GLO cancels that track's override. T4 is unaffected by all six commands.
+GLO 10/10 MIDI OUT:
 
-## 7. Kits, projects and Web Library
+| Knob | Setting | Meaning |
+| --- | --- | --- |
+| K1 | OUTPUT: OFF / USB | Send sequenced pad hits as MIDI notes, independently of CLOCK OUT. |
+| K2 | CHANNEL: 1–16 | Output channel for all sequenced notes. |
+| K3 | LOCAL AUDIO: OFF / ON | Disable/enable internal samples for sequenced hits (manual pad playing is separate). |
+| K4 | NOTE GATE: 5–200 ms | Duration until note-off; shorter for drum triggers, longer for synth notes. |
 
-There are 16 USER kits (001–016), 16 LIBRARY kits (017–032), and eight projects with A–D sections. A kit contains 16 pads × two layers, including all editing and performance parameters. A project section references one to four stored kit slots and stores track/global mixer settings, FX and macros separately. Replacing a shared kit affects every referencing section.
+Output uses the active kit's MIDI NOTE for each pad, the hit velocity (ON = 100) and its sequenced timing. One hit sends one note, even with two layers; per-hit synthesis pitch, layer selection and internal effects are not sent as separate MIDI data. A repeated note sends note-off before retrigger; stopping/panic clears outgoing notes. MIDI OUT does not echo incoming keyboard/controller notes. SAVE on either SYNC or MIDI OUT stores both global pages; not per song or kit. Defaults: INT, CLOCK OUT OFF, RX ON, TX OFF, OUTPUT OFF, CH10, LOCAL AUDIO ON, GATE 20ms.
 
-SAVE → USER: ALGORITHM selects track, PRESET or K1 selects USER slot, K2 LOAD, K3 ERASE, K4 SAVE; choose an action and confirm with OCT+. Follow overwrite confirmation and name prompt. In the name editor SELECT/ALGORITHM moves the cursor, PRESET/K knobs change characters; OCT+ confirms, OCT− cancels. SAVE → PRESETS browses both banks; select track and kit then K3 LOAD and OCT+. LIBRARY is not a panel USER save destination.
+### Example A — FM1 follows a computer (DAW)
 
-A project section saves track/global mixer settings, global EQ, global FX and macros alongside its kit references. Confirmed SAVE, LOAD and ERASE actions stop sounding voices before storage operations; referenced kits remain protected. The name editor wraps through its alphabet in both directions, including the blank character.
+Connect FM1 to a computer by USB data cable. In your DAW, enable MIDI clock and transport output to the FM1 port (not merely a MIDI note track). Set CLOCK IN USB, CLOCK OUT OFF, RX ON, TX OFF. Choose a pattern on SEQ, or prepare a saved song in LFO. Start the DAW at 120 BPM: FM1 follows its tempo and starts. Stop pauses FM1; Continue resumes where supported. Audio still needs its own audio connection/routing.
 
-SAVE → PROJECTS selects the project and section; SAVE → SECTIONS selects A–D in the current project. K3 LOAD and K4 SAVE, confirm with OCT+. Save each kit you want to include in USER first. A section may use one to four assigned tracks; unassigned tracks recall silent. Edited assigned kits must be saved before storing a section. Use separate slots for different versions. SAVE → TOOLS provides current-performance storage/restore; follow the on-screen action and confirmation.
+For independent live launches, set RX OFF, start the DAW clock, and launch patterns with PLAY or SEL white keys. Both stay on the same rhythmic grid without sharing Start/Stop. You can also use a DAW MIDI track to send mapped launch notes to SEL.
 
-HOME → CONTROLS → RESTORE LAST (ON by default) automatically saves the current performance after it has been unchanged and silent for at least 10 seconds, with at most one automatic write per minute after a successful save. It restores that snapshot on startup, including unsaved kit adjustments. Allow time for autosave before switching off, or use SAVE ALL for an explicit snapshot. OFF disables automatic save/restore; LOAD ALL remains available. SAVE ALL and autosave share the same snapshot. Screen sleep is always NEVER. Keep HOME closed while waiting for autosave.
+### Example B — Two FM1s with one master
 
-HOME → CONTROLS → AUDIO OUT (K2) selects STEREO (default) or MONO. MONO combines left and right at half gain each and sends the same signal to both analog output channels. USB audio remains stereo. The setting is saved globally, independently of kits and projects. LED brightness is fixed to HIGH.
+Connect both FM1s to a computer or a compatible USB MIDI host/router; they are USB devices, so a direct USB cable between them is not sufficient. Route master MIDI output to follower input in the host, with no return route. On FM1 A set INT, CLOCK OUT USB, TX ON. On FM1 B set CLOCK IN USB, RX ON, CLOCK OUT OFF, TX OFF. Prepare a pattern on each. PLAY on A starts both at its tempo. They can play different kits and pattern lengths. For independent launching, set TX OFF on A and RX OFF on B. B can also follow any external hardware master providing the same clock.
 
-HOME → CONTROLS → KNOB SPEEDUP (K4, default ON) accelerates fast turns on wide numeric ranges, including all GLO mixer/tuning/send/EQ controls, SEL, ENV, EDIT, FX, LFO, ARP, REC range endpoints and long SAVE selections. Slow turns stay precise; OFF gives one step per detent. Switches and short lists remain precise in either mode.
+### Example C — Hardware sequencer or drum machine as master
 
-For one mixer input in MONO mode, use a stereo TRS-to-dual-TS breakout and connect either branch. Do not short the unused output with a mono plug.
+Connect its MIDI OUT to FM1 TRS MIDI IN with the appropriate TRS MIDI wiring/adapter. Enable clock output on the external device; set CLOCK IN TRS, RX ON if you want its transport, or OFF for independent launches. If the hardware sequencer has compatible USB host routing, USB input is another option. The FM1 TRS port is input-only in this firmware.
 
-The dedicated DRUMS Web Library manages complete kits, project sections and current performance over USB MIDI. Use Chrome or Edge on HTTPS or localhost. Open the [DRUMS Web Library](https://mishamashinamm.github.io/mashina-drums-fw/web-library/). CONNECT FM1 opens a progress dialog and verifies the device snapshot. Stop playing during transfers.
+### Example D — Play an external keyboard, synth or drum machine
 
-**USER / LIBRARY:** the left table shows the 16 positions of the selected bank. Add device kits or the entire bank to Available kits, or open/add a portable JSON collection. Add factory kits without connecting. Save collection writes a JSON file to your computer; Open JSON replaces the offline list and Add JSON appends. Click kits to select, Ctrl/Command-click for multiple, Shift-click for a range; choose a destination or drag onto a slot. Names are edited inline. Queue selected stages consecutive positions within one bank. Clearing a USER slot and restoring a factory LIBRARY kit also stage changes. Review shared project references before writing; nothing is sent until Write queued changes is confirmed.
+Connect FM1 USB to a computer/USB MIDI host and route its MIDI notes to your external instrument (USB or the host's DIN/TRS output). Set MIDI OUT OUTPUT USB, CHANNEL to the receiving instrument's MIDI channel, LOCAL AUDIO OFF to use only the external sound or ON to layer it with the FM1 samples. Set ENV > PAD MAP MIDI NOTE to the receiving drum note or desired keyboard pitch (e.g. 36 for kick, 38 for snare, or 60/64/67 for synth notes). Set NOTE GATE 20ms for drum triggers or 100ms for a longer synth note. Press PLAY. The clock can remain INT, or the FM1 can follow an external clock while transmitting notes. Turn off MIDI echo/Thru back to FM1 to avoid feedback.
 
-**PROJECTS:** add a section to the offline collection with its exact dependent kits. Save/open the JSON section collection. To restore a section at any destination, add bundled kits to the kit collection, queue them into your chosen slots, then select the matching positions for T1–T4. Unassigned tracks remain unassigned. A project cannot be written with missing dependencies.
+### Example E — Keyboard or pad controller (JP-1 / SMC-PAD)
 
-**BACKUP:** Save complete backup writes the verified device snapshot, including 32 kit positions, 32 sections and current performance. Save staged performance includes queued changes. Open offline workspace permits rearranging a backup without connecting. Open backup for restore and Stage restore prepare the complete restore; Write queued changes confirms it. Writes stop on failure and are individually verified, not one atomic device transaction. Reconnect and inspect before retrying. Current performance restores to RAM; use SAVE ALL to persist it immediately, or let RESTORE LAST autosave it. Export USER 001–016 creates a slot-ordered collection of 16 refined factory kits for handover. Factory restoration writes the compiled default kit bytes into a LIBRARY position. The original MASHINA 96-slot library and synthesizer Web Editor are incompatible. Do not use them with DRUMS. USB is for library transfer; Bluetooth is for playing. Back up before firmware changes. A complete performance snapshot does not include Bluetooth pairings or every system setting.
+Connect a keyboard's MIDI OUT to FM1 TRS IN, or pair a compatible Bluetooth controller under GLO BLUETOOTH; USB MIDI controllers need a host. Match GLO MIDI RX and ENV pad notes. Record hits with REC, or set controller pads to the SEL MIDI MAP (CH16 notes 36–51 by default) to launch patterns. You can simultaneously receive clock from a DAW over USB and play pads via Bluetooth/TRS. To follow a controller's internal clock, it must actually transmit MIDI Clock (F8) continuously; tap tempo/Note Repeat alone is not proof. If supported, choose its connected source under CLOCK IN (TRS/BT1/BT2 or USB via host). Two FM1s could follow that controller only if it sends the same clock to both over appropriate connections. Stock JP-1/SMC-PAD clock transmission on multiple outputs is not verified. No direct FM1-to-FM1 Bluetooth pairing or Bluetooth clock/note output is provided by this version.
 
-**SAMPLES:** 16 shared slots, 228,864 bytes (223.5 KiB) of 8-bit mono audio. Choose 8, 11.025, 16, 22.05 or 32 kHz when importing. Lower rates allow longer samples (up to 28.61 seconds total at 8 kHz, 20.76 at 11.025 kHz). Add audio files, replace individual slots, preview, rename or clear them. Slot numbers stay fixed across kits. Open collection and Save collection use portable JSON. Read FM1 retrieves the current samples. Stop all external sequencers and playback before Write to FM1; FM1 enters PANIC MODE, ignores notes, writes and verifies the collection, then activates it immediately. No restart or reflash. An interrupted write can erase the collection; save both the old and new collections first. Samples are not included in complete kit/project backups. Before firmware updates, save samples separately with the previous Web Library; reimport them if erased. Earlier 32+32 kit backups can be imported as portable collections, not restored directly. Earlier dual-bank sample collections must be exported before updating.
+### Troubleshooting
 
-## 8. Emulator and installation
+WAITING CLOCK: check the selected input, master clock enable, correct Bluetooth slot or TRS wiring, and host routing. Notes without playback mean that the controller may not be sending clock; use INT for manual operation. If both devices run at the same tempo but start at different times, use a shared START with RX ON and prepare songs first. Avoid two clock masters and feedback routes. If an external synth sustains unexpectedly, stop/panic and check its receive channel, sustain and host routing. Bluetooth/USB jitter and hardware timing require real-device testing.
 
-Open the [emulator](https://mishamashinamm.github.io/mashina-drums-fw/emu/) in your browser. Switch on and play with the MIDI test panel or controller; export emulator data before changing versions.
+## 7. Saving, Web Library and installation
 
-Install MASHINA DRUMS using the [Web Installer](https://mishamashinamm.github.io/mashina-drums-fw/webapp/installer/) in Chrome or Edge. Back up kits, projects and samples using the matching previous firmware tools before changing firmware. Connect just one FM1 by USB and do not unplug or power off during installation. Incompatible firmware data is erased; keep DRUMS and MASHINA backups separate.
+Patterns and songs: SAVE on SEQ/EDIT 1/2 or LFO, name with SELECT and K1, confirm OCT+. LIVE and MIDI global settings: SAVE while stopped on SEL or either MIDI page. Kit saving is separate (SAVE from ENV). Save new patterns before referencing them in songs or LIVE; save dirty bank assignments before changing banks. Power-cycle to check persistence, not reflash.
 
-## 9. Credits
+Use the matching **sequencer-starter-web-library** artifact from the sequencer test build. Extract and serve it locally; connect one FM1 by USB in Chrome/Edge. USER manages eight kits. BACKUP reads supported kits and current performance; save the complete backup to a JSON file and verify it is readable. For samples open SAMPLES, click Read FM1, then Save collection. Keep the sample JSON separately. Import audio with Add audio files; select 8, 11.025, 16, 22.05 or 32 kHz, review the shared memory meter, assign slots and Write to FM1. Samples are mono and share memory; lower rates allow longer audio. To restore samples after installation, Open collection, then Write to FM1. Keep kit slot references consistent. Wait until writing finishes and follow any restart prompt. Backup does not include patterns, songs, LIVE assignments, sequencer MIDI settings or Bluetooth pairings.
 
-MASHINA DRUMS by Misha Mashina, based on JIANT by Juan Ignacio Antonucci (Juan Jiant) and Felucca by Hügelton Instruments. Classic engine code adapted from Charles Vestal's X0X; Bluetooth MIDI based on Melodee / Optimist. GPL-3.0-only; original source and third-party notices retained.
+**Every firmware installation destroys your sample collection and sequence data.** Restore samples from the saved JSON afterward. Pattern/song/LIVE backup is not implemented; do not use irreplaceable sequences in hardware testing. Older MASHINA/DRUMS data are incompatible; use matching backups for recovery. Download the matching hardware-test installer from a successful sequencer-ui workflow run, extract it completely, start a local HTTP server (Windows: py -m http.server 8000), open http://localhost:8000 in Chrome/Edge and read READ-ME-FIRST.txt. Keep recovery firmware available. Connect exactly one known-supported FM1; never interrupt a firmware write.
 
-**CPU clock:** New installations default to 320 MHz. The optional 360 MHz setting may be unstable on some FM1 units, particularly with two cores and Bluetooth enabled. If crashes occur, use 320 MHz or one core. Existing saved CPU preferences are retained; the clock selection takes effect after a complete power cycle. Automatic single-core recovery remains enabled.
+## 8. Credits
+
+Based on MASHINA DRUMS, Jiant and Felucca. See the source repository for licences and original notices.
