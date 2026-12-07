@@ -36,8 +36,15 @@ static void sq_play_toggle(uint32_t restart){
 /* Remote song starts must do cache/kit I/O in foreground. */
 static void sq_sync_service(void){
     if(!sq_sync_remote)return;
-    uint32_t f=irq_save();sq_sync_remote=0;irq_restore(f);
-    if(!sq_running&&!sq_live_on&&sq_midi.source&&!sq_store_busy()){sq_rec_armed=0;sq_play_toggle(0);}
+    if(sq_running||sq_live_on||!sq_midi.source||sq_store_busy()){sq_sync_remote=0;return;}
+    uint32_t mode=sq_mode,pat=sq_p,id=sq_s;
+    if((mode&&(!sq_editor.meta.rows||udl_recall(sq_editor.meta.kit-1)))||!sq_cache_prepare_start(mode,pat,id)){
+        sq_sync_remote=0;sq_msg("CLOCK START PREPARE ERROR");return;
+    }
+    uint32_t f=irq_save();
+    if(sq_sync_remote&&!sq_running&&!sq_live_on&&sq_midi.source){sq_sync_remote=0;sq_rec_armed=0;sq_start(mode,pat,id);}
+    irq_restore(f);
+    sq_msg(sq_running?"WAITING FOR CLOCK":"CLOCK START CANCELLED");
 }
 static int sq_is_page(void){return ud_ui_page==UDUI_SEQ||ud_ui_page==UDUI_EDIT||ud_ui_page==UDUI_LFO||ud_ui_page==UDUI_REC;}
 static int sq_turn(uint32_t role,int32_t range,uint32_t id){return ud_speed(role,panel_enc(role),range,(31u<<16)|id);}

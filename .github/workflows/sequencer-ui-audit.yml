@@ -130,6 +130,7 @@ jobs:
           node tests/sequencer_persistence_wasm_test.mjs
           node tests/sequencer_live_banks_wasm_test.mjs
           node tests/sequencer_browser_wasm_test.mjs
+          node tests/sequencer_midi_wasm_test.mjs
           node tests/sequencer_starter_wasm_test.mjs
           cp web/emu/drums-library-protocol.mjs web/drums-library-protocol.mjs
           node tests/expanded_sampler_wasm_test.mjs

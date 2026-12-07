@@ -212,7 +212,7 @@ static void sq_sync_receive(uint32_t source,uint32_t st,uint32_t ms){
         if(sq_running&&sq_sync_wait&&(sq_sync_wait==2||!sq_sync_grid)){sq_sync_wait=0;sq_sync_rendered=sq_sync_phase;}
         return;
     }
-    if(!sq_midi.transport_rx||!sq_init_done||ud_smp_flash_busy||ud_save_quiet)return;
+    if(!sq_midi.transport_rx||!sq_init_done||ud_smp_flash_busy)return;
     if(st==0xfau){
         sq_sync_reset_grid();sq_sync_paused=0;sq_tx_flush=1;
         if(sq_live_on){

@@ -2504,7 +2504,7 @@ static void events_block(uint32_t n)
         }
         if(st==0xB0u){if(!ud_save_quiet&&!ud_smp_flash_busy)ud_cm_receive(ch,d1,d2);continue;}
         /* Do not route unified MIDI into legacy melodic tracks. */
-        if(status>=0xF8u)sq_sync_receive(source,status,ms);
+        if(status>=0xF8u&&(status==0xF8u||!ud_save_quiet))sq_sync_receive(source,status,ms);
         continue;
 #endif
 #if MIDI_BLE_INPUT

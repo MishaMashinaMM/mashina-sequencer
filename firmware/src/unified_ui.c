@@ -298,6 +298,7 @@ static void udg_enter(void)
     if(udg_page==UDG_BT)for(uint32_t i=0;i<NPAGES;++i)if(str_eq(PAGES[i].title,"BLUETOOTH")){ui.page=i;break;}
 #endif
 }
+static char sq_notice[40];
 static void udg_input(void)
 {
     int32_t d=panel_enc(EN_SELECT);
@@ -358,6 +359,7 @@ static void udg_input(void)
             else global_eq_on=clamp(global_eq_on+d,0,1);
             break;
         case UDG_SYNC:case UDG_MIDIOUT:
+            sq_notice[0]=0;
             if(!sq_running&&!sq_live_on){
                 if(udg_page==UDG_SYNC){uint8_t *v=k==0?&sq_midi.source:k==1?&sq_midi.clock_out:k==2?&sq_midi.transport_rx:&sq_midi.transport_tx;*v=clamp((int32_t)*v+d,0,k?1:4);if(!k){sq_sync_config_source=sq_midi.source;sq_sync_reset_grid();sq_sync_bpm=0;sq_sync_period_q8=0;}}
                 else if(k==0)sq_midi.note_out=clamp((int32_t)sq_midi.note_out+d,0,1);
@@ -400,7 +402,7 @@ static void udg_footer(void)
     char b[8];fmt_int(b,udg_page+1);str_cpy(b+str_len(b),"/10",4);
     if(udg_page!=UDG_BT){
         lcd_fill(0,202,240,20,T_BG);
-        draw_text_line(4,204,232,&AF_X,hint[udg_page],T_TEXT,T_BG,0);
+        draw_text_line(4,204,232,&AF_X,udg_page>=UDG_SYNC&&sq_notice[0]?sq_notice:hint[udg_page],T_TEXT,T_BG,0);
     }
     cv_begin(240,18,T_BG);
     cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"GLO",T_INK,T_VALUE);
