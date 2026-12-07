@@ -231,4 +231,7 @@
 #include "console.c"
 #endif
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
+#if defined(FELUCCA_USB_BANK) && FELUCCA_USB_BANK && FELUCCA_UNIFIED_DRUMS && FELUCCA_FLASH
+#include "sequencer_usb_loader.c"
+#endif
 #include "main.c"

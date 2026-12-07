@@ -68,7 +68,8 @@ export function initSamples(bridge){
       button('Clear',()=>{slots=stageSample(slots,i,null);render();},!s);
       actions.append(row);tr.append(actions);Array.from(tr.cells).forEach((cell,j)=>cell.dataset.label=['Slot','Name','Rate','Duration','Size','Actions'][j]);rows.append(tr);
     }
-    for(const id of ['sample-add','sample-open','sample-save','sample-factory','sample-clear','sample-rate'])$(id).disabled=working||externalBusy;
+    for(const id of ['sample-add','sample-open','sample-save','sample-usb','sample-factory','sample-clear','sample-rate'])$(id).disabled=working||externalBusy;
+    $('sample-usb').disabled=working||externalBusy||!b.fits;
     $('sample-read').disabled=working||externalBusy||!deviceCap;
     $('sample-write').disabled=working||externalBusy||!deviceCap?.writable||!b.fits;
     $('sample-write').title=b.fits?'Replace the entire sample bank':'Sample bank exceeds capacity';
@@ -87,6 +88,13 @@ export function initSamples(bridge){
   $('sample-open').onclick=()=>$('sample-collection').click();
   $('sample-collection').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;task(async()=>{const next=fromJSON(JSON.parse(await file.text()));if(slots.some(Boolean)&&!confirm('Replace the offline sample collection?'))return;slots=next;status('Collection loaded. No device changes.');});};
   $('sample-save').onclick=()=>{try{const j=toJSON(slots);downloadJSON(j,'mashina-sequencer-samples.json');status('Sample collection download requested.');}catch(e){status(e.message);}};
+  $('sample-usb').onclick=()=>{try{
+    const data=encodeSampleBank(slots,capacity);
+    const folder=prompt('Choose collection number (0–2147483647). Create mashina-sequencer-N on a FAT32 stick and put BANK.SMP inside it.','1');
+    if(folder===null)return;if(!/^\d{1,10}$/.test(folder)||Number(folder)>2147483647)throw Error('Invalid collection number');
+    const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})),a=el('a');a.href=url;a.download='BANK.SMP';a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status('Copy BANK.SMP into mashina-sequencer-'+Number(folder)+' on the FAT32 USB stick. This export does not change FM1.');
+  }catch(e){status(e.message);}};
   $('sample-factory').onclick=()=>task(async()=>{
     if(slots.some(Boolean)&&!confirm('Replace staged samples with the starter collection? Save your current collection first. FM1 is not changed until Write to FM1.'))return;
     const response=await fetch('starter-samples.json',{cache:'no-cache'});if(!response.ok)throw Error('Starter collection unavailable: '+response.status);

@@ -30,6 +30,7 @@
 #define FM1_USB_EP4_CNT (*(volatile uint32_t *)0x11834u)
 #define FM1_USB_EP4_TADR (*(volatile uint32_t *)0x11838u)
 #define FM1_USB_EP4_RADR (*(volatile uint32_t *)0x1183Cu)
+#define FM1_USB_IO_CON1 (*(volatile uint32_t *)0x51004u)
 #define FM1_USB_IO_CON0 (*(volatile uint32_t *)0x51000u)
 #define FM1_CLK_CON1 (*(volatile uint32_t *)0x10010u)
 
@@ -109,6 +110,25 @@ FM1_INLINE void fm1_usb_ep4_send(void *p, uint32_t n)
  * ep 4); the count is read through the SIE (RXCOUNT, usb.c uin_rx) */
 FM1_INLINE void fm1_usb_ep4_rxbuf(void *p) { FM1_USB_EP4_RADR = (uint32_t)(uintptr_t)p; }
 FM1_INLINE void fm1_usb_rx_sync(void) { __asm__ volatile("ssync" ::: "memory"); }
+
+/* Host mode adapted from PHREAK a5b32b3c1ed9b4618fc6dfc0089ddec3646a615d; GPL-3.0-only. */
+FM1_INLINE void fm1_usb_host_off(void)
+{
+    FM1_USB_CON0 = 0;
+    FM1_USB_CON1 = 0;
+    FM1_USB_IO_CON0 = 0;
+    FM1_USB_IO_CON1 = 0;
+}
+FM1_INLINE void fm1_usb_host_on(void *ep0)
+{
+    FM1_CLK_CON1 &= ~3u;                                /* USB clock = PLL48M */
+    FM1_USB_EP0_ADR = (uint32_t)(uintptr_t)ep0;
+    FM1_USB_IO_CON0 |= (1u << 10) | (1u << 9);          /* DP / DM digital in */
+    FM1_USB_IO_CON0 &= ~0xC0u;                          /* no pull-ups */
+    FM1_USB_IO_CON0 |= 0x30u;                           /* the host's pull-downs */
+    FM1_USB_IO_CON0 &= ~((1u << 8) | (1u << 11));
+    FM1_USB_CON0 |= 0x25u;                              /* PHY_ON, USB_NRST, VBUS; CID 0 = host */
+}
 
 FM1_INLINE void fm1_usb_ep_enable(uint32_t eps) { FM1_USB_CON0 &= ~(eps << 19); }
 
