@@ -2207,7 +2207,7 @@ static int ud_cm_input(uint32_t *edges,uint32_t sections){
     *edges=pressed;
     if (cm_ui_open && !ui.menu) {
         s=panel_enc(EN_SELECT);
-        if(s<0&&!cm_delete&&!ud_cm_settle){cm_ui_open=0;if(cm_wait==1)cm_wait=0;ud_ui_page=UDUI_GLO;udg_page=clamp((int32_t)UDG_MACROS+s,0,UDG_MACROS-1);udg_enter();return 1;}
+        if(s&&!cm_delete&&!ud_cm_settle){cm_ui_open=0;if(cm_wait==1)cm_wait=0;ud_ui_page=UDUI_GLO;udg_page=clamp((int32_t)UDG_MACROS+s,0,UDG_COUNT-1);udg_enter();return 1;}
         uint32_t up = (pressed & (1u << panel.btn[B_OCTUP])) != 0u;
         uint32_t down = (pressed & (1u << panel.btn[B_OCTDN])) != 0u;
         if (cm_pick >= cm_count) cm_pick = cm_count ? cm_count - 1u : 0u;

@@ -73,6 +73,9 @@ static int sq_store_restore(void){
     if(rc)return rc;sq_store_live_map(&v);
     rc=sqob_live_global_load(&sq_store,&v);
     if(!rc)sq_store_live_settings(&v);
+    uint8_t raw[9];uint32_t size=0;int sr=sqst_get(&sq_store,SQ_SYNC_KEY,raw,sizeof raw,&size);
+    if(!sr&&size==sizeof raw&&raw[0]==1){sq_midi_cfg_t c;memcpy(&c,raw+1,sizeof c);if(sq_midi_valid(&c))sq_midi=c;}
+    sq_sync_config_source=sq_midi.source;
     return rc;
 }
 static int sq_store_busy(void){return sq_store_req!=0;}
@@ -108,11 +111,12 @@ static int sq_store_poll(void){
     else if(op==3&&i==sq_live_bank){sqob_live_t v;sq_store_live_from_ram(&v);rc=sqob_live_save(&sq_store,i+1u,&v);if(!rc){sq_live_dirty=0;rc=sqob_live_global_save(&sq_store,&v);}}
     else if(op==4&&i<SQ_ID_LIMIT){rc=sq_refs(i)?SQOB_REFERENCED:sqob_pattern_delete(&sq_store,i+1u);if(!rc)sq_store_remove_pattern(i);}
     else if(op==5&&i==sq_s){rc=sqob_song_delete(&sq_store,i+1u);if(!rc)sq_store_remove_song(i);}
+    else if(op==6){uint8_t raw[9]={1};memcpy(raw+1,&sq_midi,sizeof sq_midi);rc=sqst_put(&sq_store,SQ_SYNC_KEY,raw,sizeof raw);}
     /* Manifest commit is final even if optional orphan cleanup fails. */
     if(!rc&&(op==2||op==5))(void)sqob_sweep(&sq_store);
     udl_io=0;sq_store_result=rc;sq_store_req=0;
     if(!sq_store.ready)(void)sq_store_mount();
-    sq_msg(!rc?(op>=4?"DELETED":"SAVED"):rc==SQOB_REFERENCED?"PATTERN REFERENCED":rc==SQST_FULL?"STORAGE FULL":rc==SQST_INVALID?"SAVE REFERENCED PATTERNS FIRST":"STORAGE ERROR");
+    sq_msg(!rc?(op==4||op==5?"DELETED":"SAVED"):rc==SQOB_REFERENCED?"PATTERN REFERENCED":rc==SQST_FULL?"STORAGE FULL":rc==SQST_INVALID?"SAVE REFERENCED PATTERNS FIRST":"STORAGE ERROR");
     if(ud_save_quiet==1u)ud_save_quiet=2u;
     return 1;
 }

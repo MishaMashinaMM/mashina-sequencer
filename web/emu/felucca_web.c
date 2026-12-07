@@ -343,6 +343,7 @@ static void web_frame(void)
     ui_input();
     settings_poll();
 #if FELUCCA_UNIFIED_DRUMS
+    sq_sync_service();
     sq_prefetch_poll();
     ud_store_poll();
 #else
@@ -642,9 +643,13 @@ EXPORT uint32_t web_ud_device_kit_load(uint32_t n){return ud_kit_load(&ud_device
 EXPORT uint32_t web_ud_device_midi(uint32_t source,uint32_t status,uint32_t d1,uint32_t d2){
     if(source<1||source>4)return 0;
     if(!status&&(source==3||source==4))return midi_enqueue(0,source);
+    if(status==0xf8||status==0xfa||status==0xfb||status==0xfc)return midi_enqueue(15u|(status<<8),source);
     if(status<0x80||status>=0xf0)return 0;
     return midi_enqueue((status>>4)|(status<<8)|((d1&127u)<<16)|((d2&127u)<<24),source);
 }
+EXPORT void web_sq_usb_connected(uint32_t on){usb.config=on?1:0;mo_r=mo_w;}
+EXPORT uint32_t web_sq_usb_pop(void){return mo_r==mo_w?0:midi_out_q[mo_r++%MQ];}
+EXPORT uint32_t web_sq_sync_state(uint32_t f){return f==0?sq_midi.source:f==1?sq_midi.clock_out:f==2?sq_midi.transport_rx:f==3?sq_midi.transport_tx:f==4?sq_midi.note_out:f==5?sq_midi.channel:f==6?sq_midi.local:f==7?sq_midi.gate:f==8?sq_sync_wait:f==9?sq_sync_paused:f==10?sq_sync_bpm:f==11?sq_elapsed:f==12?sq_sync_seen:sq_sync_grid;}
 EXPORT void web_ud_device_panic(void){panic_all_req=1;}
 EXPORT uint32_t web_ud_device_fx_input(void){
     uint32_t c=0,d=0,r=0;

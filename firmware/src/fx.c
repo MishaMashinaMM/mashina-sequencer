@@ -2540,7 +2540,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
 #endif
     events_block(n);
 #if FELUCCA_UNIFIED_DRUMS
-    sq_block(n);
+    sq_block(sq_sync_tick(n));
 #endif
     drum_delay_process(n);           /* deferred drum hits, before audio rendering */
 #if FELUCCA_UNIFIED_DRUMS

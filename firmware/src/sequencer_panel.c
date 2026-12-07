@@ -31,7 +31,13 @@ static void sq_play_toggle(uint32_t restart){
     if(sq_mode&&udl_recall(sq_editor.meta.kit-1)){sq_msg("SAVE ASSIGNED USER KIT FIRST");return;}
     if(!sq_mode&&sq_rec_armed&&sq_recmode){ud_ui_page=UDUI_REC;sq_confirm=6;ud_ui_dirty=1;return;}
     if(!sq_cache_prepare_start(sq_mode,sq_p,sq_s)){sq_msg("SAVE PATTERNS TO FREE CACHE");return;}
-    uint32_t irq=irq_save();sq_start(sq_mode,sq_p,sq_s);irq_restore(irq);sq_prefetch_poll();sq_msg("PLAYING");
+    uint32_t irq=irq_save();sq_start(sq_mode,sq_p,sq_s);irq_restore(irq);sq_prefetch_poll();sq_msg(sq_midi.source?"WAITING FOR CLOCK":"PLAYING");
+}
+/* Remote song starts must do cache/kit I/O in foreground. */
+static void sq_sync_service(void){
+    if(!sq_sync_remote)return;
+    uint32_t f=irq_save();sq_sync_remote=0;irq_restore(f);
+    if(!sq_running&&!sq_live_on&&sq_midi.source&&!sq_store_busy()){sq_rec_armed=0;sq_play_toggle(0);}
 }
 static int sq_is_page(void){return ud_ui_page==UDUI_SEQ||ud_ui_page==UDUI_EDIT||ud_ui_page==UDUI_LFO||ud_ui_page==UDUI_REC;}
 static int sq_turn(uint32_t role,int32_t range,uint32_t id){return ud_speed(role,panel_enc(role),range,(31u<<16)|id);}
@@ -72,7 +78,7 @@ static int sq_live_input(uint32_t pressed){
          * ordinary page keys or record accidentally. GLO+OCT- remains panic. */
         for(uint32_t k=0;k<4;k++){int32_t d=sq_turn(EN_K1+k,127,0x600|k);if(!d)continue;
             uint32_t irq=irq_save();
-            if(!k)sq_live_bpm=clamp((int32_t)sq_live_bpm+d,30,300);
+            if(!k){if(!sq_midi.source)sq_live_bpm=clamp((int32_t)sq_live_bpm+d,30,300);}
             else if(k==1)sq_live_level=clamp((int32_t)sq_live_level+d,0,100);
             else if(k==2)song.g[G_DJF]=clamp((int32_t)song.g[G_DJF]+d,-64,63);
             else sq_live_trn=clamp((int32_t)sq_live_trn+d,-36,36);
@@ -232,7 +238,7 @@ static void sq_pct(uint32_t k,const char *label,int32_t val,uint32_t y,uint32_t 
 static void sq_inline(uint32_t k,const char *label,const char *val,uint32_t y){uint16_t bg=RGB(36,36,36);cv_begin(115,10,bg);char b[3]={'K',(char)('1'+k),0};cv_text(2,CAP_IN(X,10),&AF_X,b,T_VALUE);cv_text(19,CAP_IN(X,10),&AF_X,label,T_TEXT);cv_text_r(112,CAP_IN(X,10),&AF_X,val,T_VALUE,bg);cv_blit(3+(k&1)*119,y+(k>>1)*10);}
 static void sq_format_ref(char *b,uint32_t ref){if(ref<1000u){b[0]='0'+ref/100;b[1]='0'+ref/10%10;b[2]='0'+ref%10;b[3]=0;}else fmt_int(b,ref);}
 static void sq_live_label(char *b,uint32_t ref){if(!ref){str_cpy(b,"EMPTY",24);return;}sq_format_ref(b,ref);uint32_t n=str_len(b);b[n++]=' ';if(!sq_pattern_name(ref-1u,b+n))str_cpy(b+n,"MISSING",17);}
-static void sq_live_settings_draw(int compact){char b[24];const char *unit;fmt_int(b,sq_live_bpm);draw_engine_grid_cell_sized(0,"BPM",b,T_VALUE,(sq_live_bpm-30)*1000/270,0,compact);fmt_int(b,sq_live_level);str_cpy(b+str_len(b),"%",2);draw_engine_grid_cell_sized(1,"LEVEL",b,T_VALUE,sq_live_level*10,0,compact);djf_format(song.g[G_DJF],b,&unit);str_cpy(b+str_len(b),unit,sizeof b-str_len(b));draw_engine_grid_cell_sized(2,"DJ FILTER",b,T_VALUE,-1,0,compact);udg_num(b,sq_live_trn,1);draw_engine_grid_cell_sized(3,"TRANSPOSE",b,T_VALUE,(sq_live_trn+36)*1000/72,0,compact);}
+static void sq_live_settings_draw(int compact){char b[24];const char *unit;fmt_int(b,sq_sync_bpm_display(sq_live_bpm));draw_engine_grid_cell_sized(0,sq_midi.source?"EXT BPM":"BPM",b,T_VALUE,(sq_live_bpm-30)*1000/270,0,compact);fmt_int(b,sq_live_level);str_cpy(b+str_len(b),"%",2);draw_engine_grid_cell_sized(1,"LEVEL",b,T_VALUE,sq_live_level*10,0,compact);djf_format(song.g[G_DJF],b,&unit);str_cpy(b+str_len(b),unit,sizeof b-str_len(b));draw_engine_grid_cell_sized(2,"DJ FILTER",b,T_VALUE,-1,0,compact);udg_num(b,sq_live_trn,1);draw_engine_grid_cell_sized(3,"TRANSPOSE",b,T_VALUE,(sq_live_trn+36)*1000/72,0,compact);}
 static int sq_live_draw(void){
     if(ud_ui_page!=UDUI_LIVE)return 0;static uint32_t last=~0u,last_reps=~0u;uint32_t sig=((uint32_t)sq_live_on<<24)|((uint32_t)sq_live_stop<<23)|((uint32_t)sq_running<<22)|((uint32_t)sq_live_key<<12)|((uint32_t)sq_live_queued<<4)|sq_play_step;
     if(sig!=last||last_reps!=sq_live_reps){last=sig;last_reps=sq_live_reps;ud_ui_dirty=1;}if(!ud_ui_dirty&&!ui.force)return 1;ud_ui_dirty=0;ui.force=1;ud_ui_edit_signature=~0u;ud_glo_drawn=255;lcd_fill(0,0,240,240,T_BG);char b[32];
@@ -326,8 +332,8 @@ static int sq_panel_draw(void){
     uint32_t irq=irq_save();
     uint32_t following=sq_running&&sq_run_mode==1&&sq_run_song==sq_s&&ud_ui_page==UDUI_LFO&&sq_page==0;
     uint32_t playing_row=following?sq_play_row:SQ_ROW_NONE;
-    uint32_t playing_bpm=sq_running?sq_play_bpm:sq_editor.meta.bpm;
-    uint32_t now=(sq_running?(1u<<31):0u)|((uint32_t)sq_play_pattern<<8)|sq_play_step;
+    uint32_t playing_bpm=sq_sync_bpm_display(sq_running?sq_play_bpm:sq_editor.meta.bpm);
+    uint32_t now=(sq_running?(1u<<31):0u)|((uint32_t)sq_play_pattern<<8)|sq_play_step|((uint32_t)sq_sync_wait<<25)|((uint32_t)sq_sync_paused<<27);
     irq_restore(irq);
     static uint32_t last_draw_step=~0u,last_draw_row=~0u,last_draw_bpm=~0u,last_follow=~0u;
     if(now!=last_draw_step||playing_row!=last_draw_row||playing_bpm!=last_draw_bpm||following!=last_follow){last_draw_step=now;last_draw_row=playing_row;last_draw_bpm=playing_bpm;last_follow=following;ud_ui_dirty=1;}
@@ -340,7 +346,7 @@ static int sq_panel_draw(void){
     const char *group=ud_ui_page==UDUI_REC?"SETTINGS":ud_ui_page!=UDUI_LFO?"PATTERN":sq_page==0?"ARRANGE":sq_page==1?"SETTINGS":sq_page==2?"TOOLS":"PERFORMANCE";
     cv_begin(240,27,T_BG);
     fmt_int(b,playing_bpm);str_cpy(b+str_len(b)," BPM",5);cv_text_r(237,1,&AF_S,b,T_TEXT,T_BG);
-    if(sq_running)cv_text(3,1,&AF_S,following&&playing_row==SQ_ROW_NONE?"COUNT-IN":sq_run_mode==1?"SONG PLAY":"PAT PLAY",T_VALUE);
+    if(sq_running)cv_text(3,1,&AF_S,sq_sync_paused?"CLOCK STOP":sq_sync_wait?"CLOCK WAIT":following&&playing_row==SQ_ROW_NONE?"COUNT-IN":sq_run_mode==1?"SONG PLAY":"PAT PLAY",T_VALUE);
     else if(ud_ui_page==UDUI_REC)cv_text(3,1,&AF_S,sq_rec_armed?"REC ARMED":"REC SETTINGS",T_VALUE);
     else if(ud_ui_page==UDUI_SEQ||ud_ui_page==UDUI_EDIT){fmt_int(b,p->len);str_cpy(b+str_len(b)," STEPS",7);cv_text(3,1,&AF_S,b,T_TEXT);}
     else{fmt_int(b,s->rows);str_cpy(b+str_len(b)," ENTRIES",9);cv_text(3,1,&AF_S,b,T_TEXT);}

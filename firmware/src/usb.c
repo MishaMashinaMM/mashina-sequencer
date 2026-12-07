@@ -281,6 +281,13 @@ static int midi_enqueue(uint32_t pkt, uint32_t source)
     return 1;
 }
 
+#if FELUCCA_UNIFIED_DRUMS
+static int sq_usb_connected(void){return usb.config!=0;}
+static int sq_usb_send(uint32_t pkt,uint32_t reserve){
+    if(!usb.config||mo_w-mo_r>=MQ-reserve)return 0;
+    midi_out_q[mo_w%MQ]=pkt;RING_PUBLISH();mo_w++;return 1;
+}
+#endif
 static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 {
     if (usb.config && mo_w - mo_r < MQ) {

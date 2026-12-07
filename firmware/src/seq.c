@@ -2365,14 +2365,14 @@ static int32_t click_beat_now(void)
 static void events_block(uint32_t n)
 {
     uint32_t i, pr, fo, seq_n = n;
-    uint32_t clock_mode = (uint32_t)song.g[G_CLOCK];
+    uint32_t clock_mode = FELUCCA_UNIFIED_DRUMS?0u:(uint32_t)song.g[G_CLOCK];
     if (midi_clock.mode != clock_mode) {
         seq_stop();
         memset(&midi_clock, 0, sizeof midi_clock);
         midi_clock.mode = (uint8_t)clock_mode;
         midi_beat_samples = 0;
     }
-    mo_block(n);                                    /* (0.6.72) MIDI OUT: its setting, the clock */
+    if(!FELUCCA_UNIFIED_DRUMS)mo_block(n);                                    /* (0.6.72) MIDI OUT: its setting, the clock */
 #if !FELUCCA_NO_SEQUENCER
     if (cin_left && !clock_mode)
         cin_block(n);
@@ -2494,7 +2494,7 @@ static void events_block(uint32_t n)
          * One-shot notes ignore releases. CC120/123 and BLE disconnect are
          * scoped to source/channel. Clock continues into the old clock path. */
         if(!pkt&&(source==3u||source==4u)){
-            ud_release_source(&ud_device,source,16);continue;
+            ud_release_source(&ud_device,source,16);sq_sync_disconnect(source);continue;
         }
         if(status>=0x80u&&status<0xf0u)ud_preview_rx[ch]++;
         if(st==0x90u){if(d2&&!ud_save_quiet&&!ud_smp_flash_busy){if(!sq_live_midi(d1,ch)){sq_record_note(d1,d2,ch);ud_hit_from(&ud_device,d1,d2,source,ch);}}continue;}
@@ -2504,7 +2504,8 @@ static void events_block(uint32_t n)
         }
         if(st==0xB0u){if(!ud_save_quiet&&!ud_smp_flash_busy)ud_cm_receive(ch,d1,d2);continue;}
         /* Do not route unified MIDI into legacy melodic tracks. */
-        if(status<0xF8u)continue;
+        if(status>=0xF8u)sq_sync_receive(source,status,ms);
+        continue;
 #endif
 #if MIDI_BLE_INPUT
         if(source==3u || source==4u){
