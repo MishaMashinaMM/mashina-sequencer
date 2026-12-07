@@ -144,7 +144,7 @@ static uint32_t flash_off(const uint8_t *lg)        /* flash.bin offset in the l
 static int check(const char *what, int ok) { printf("%-56s %s\n", what, ok ? "ok" : "FAIL"); return ok ? 0 : 1; }
 
 /* the installed app area, decrypted with the chip key: app.bin's slot size and CRC, where the region ends */
-static int app_area(uint32_t want_slot)
+static int app_area(uint32_t want_slot,int sequencer)
 {
     static uint8_t d[0x93000 - 0x4000];
     uint32_t key, blk, app_sz, cfg_sz, end, i;
@@ -162,12 +162,13 @@ static int app_area(uint32_t want_slot)
                  0x120u + app_sz <= blk && ota_crc16(d + 0x120, app_sz, 0) == ota_rd16(d + 32 + 2));
     cfg_sz = ota_rd32(d + blk + 8);
     end = 0x4000u + blk + cfg_sz;
-    printf("  app.bin slot %u B (%#x), region [0x4000, %#x), %u B of 0xFF up to 0x93000\n", app_sz, app_sz, end, 0x93000u - end);
+    uint32_t blank_end=sequencer?0x71000u:0x93000u,app_end=sequencer?0x59000u:0x93000u;
+    printf("  app.bin slot %u B (%#x), region [0x4000, %#x), blank padding up to %#x\n", app_sz, app_sz, end, blank_end);
     if (want_slot) bad += check("app.bin slot is the packager's APP_SLOT", app_sz == want_slot);
     bad += check("cfg directory entry decrypts", ota_crc16(d + blk + 2, 30, 0) == ota_rd16(d + blk) &&
                  ota_memeq(d + blk + 16, (const uint8_t *)"cfg", 4));
-    for (i = end; i < 0x93000u && nor[i] == 0xFF; i++) {}
-    bad += check("region ends inside the loader's range, then 0xFF", end <= 0x93000u && i == 0x93000u);
+    for (i = end; i < blank_end && nor[i] == 0xFF; i++) {}
+    bad += check("region ends inside the loader's range, then 0xFF", end <= app_end && i == blank_end);
     return bad;
 }
 
@@ -257,7 +258,7 @@ int main(int argc, char **argv)
                  nor[0xE7F06u]==0x41u);
     bad += check("no write outside the allowed windows", bad_range == 0);
     bad += check("[0x93000, 1 MiB) byte-identical but the record sectors", !memcmp(nor + 0x93000, store, sizeof store));
-    bad += app_area(argc > 3 ? (uint32_t)strtoul(argv[3], NULL, 0) : 0u);
+    bad += app_area(argc > 3 ? (uint32_t)strtoul(argv[3], NULL, 0) : 0u,argc>4&&!strcmp(argv[4],"sequencer"));
     if(argc>4 && !strcmp(argv[4],"sequencer")){
         for(i=0x59000u;i<0x93000u;i++)nor[i]=(uint8_t)(i*17u+11u);
         erases=0;rc=ldr_session();

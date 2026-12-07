@@ -27,7 +27,7 @@ for p in (out/"fm1pkg.mjs",out/"fm1ota.mjs"):
     p.write_text(p.read_text().replace("./fm1pkg.js","./fm1pkg.mjs").replace("./fm1ota.js","./fm1ota.mjs"))
 (out/"web-library").mkdir(exist_ok=True)
 (out/"manual").mkdir(exist_ok=True)
-(out/"manual/index.html").write_text("""<!doctype html><meta charset="utf-8"><title>Sequencer hardware test</title><h1>MASHINA SEQUENCER hardware test</h1><p>SEQ: PRESET pattern, ALGORITHM pad, SELECT step. K1 hit/velocity, K2 timing, K3 transpose, K4 layer. EDIT: length 1–32, duplicate, clear, delete. LFO: arrange, settings, tools, performance. REC: hold for settings; tap to arm. SAVE names and commits pattern or song while stopped. Hold SEL to arm LIVE, press a white key to start or queue; SEL stops at boundary. SAVE on LIVE commits assignments. Save all referenced patterns before saving songs or LIVE. Save a dirty song before changing songs.</p><p>Read READ-ME-FIRST.txt before flashing.</p>""",encoding="utf-8")
+(out/"manual/index.html").write_text("""<!doctype html><meta charset="utf-8"><title>Sequencer hardware test</title><h1>MASHINA SEQUENCER hardware test</h1><p>SEQ: PRESET pattern, ALGORITHM pad, SELECT step. K1 hit/velocity, K2 timing, K3 transpose, K4 layer. EDIT: length 1–32, duplicate, clear, delete. LFO: arrange, settings, tools, performance. REC: hold for settings; tap to arm. SAVE names and commits pattern or song while stopped. Hold SEL to arm LIVE, press a white key to start or queue; SEL stops at boundary. PRESET selects one of 16 banks during setup or performance; switching never changes the current or queued pattern. SAVE on stopped SEL stores the current bank and shared performance controls. Save modified bank assignments before switching. Save all referenced patterns before saving songs or LIVE. Save a dirty song before changing songs.</p><p>Read READ-ME-FIRST.txt before flashing.</p>""",encoding="utf-8")
 (out/"web-library/guide.html").write_text("""<!doctype html><meta charset="utf-8"><title>Web Library test</title><h1>Web Library</h1><p>Use the matching sequencer-starter-web-library artifact to back up and restore samples. Patterns, songs and LIVE backup is not implemented. Every installation erases these objects and replaces samples.</p>""",encoding="utf-8")
 # Node parses the same package and confirms structural checks used by browser.
 subprocess.run(["node","--input-type=module","-e", """
@@ -37,7 +37,7 @@ const raw=new Uint8Array(fs.readFileSync('firmware/mashina-sequencer-0.1-device-
 const p=new Package(raw);assert.equal(productOf(raw),'FM-1_919');assert.equal(p.product,'FM-1_919');
 assert.equal(p.flashSize,0x93000);assert.equal(p.app.size,0x54A90);assert.equal(p.appBase,0x4000);assert.equal(p.appOff,0x4120);
 assert.ok(p.entries.some(e=>e.name==='ota.bin'));assert.equal(logicalImage(raw).length,raw.length-20);
-console.log('PASS: DRUMS FWSC identity, layout and OTA entry');
+console.log('PASS: SEQUENCER FWSC identity, layout and OTA entry');
 """],cwd=out,check=True)
 (out/"READ-ME-FIRST.txt").write_text("""MASHINA SEQUENCER v0.1 — hardware test, not a public release.
 IMPORTANT: Every installation resets saved patterns, songs, LIVE assignments
