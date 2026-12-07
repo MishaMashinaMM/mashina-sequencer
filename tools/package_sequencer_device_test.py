@@ -26,6 +26,13 @@ for src,dst in (("sequencer-installer.html","index.html"),("drums-installer.css"
 for p in (out/"fm1pkg.mjs",out/"fm1ota.mjs"):
     p.write_text(p.read_text().replace("./fm1pkg.js","./fm1pkg.mjs").replace("./fm1ota.js","./fm1ota.mjs"))
 (out/"web-library").mkdir(exist_ok=True)
+library=root/"build/starter-web-library"
+for p in library.iterdir():
+    if p.is_file() and p.name!="guide.html":
+        shutil.copy(p,out/"web-library"/p.name)
+assert (out/"web-library/index.html").is_file()
+assert (out/"web-library/felucca.wasm").is_file()
+assert (out/"web-library/sequencer-library-ui.mjs").is_file()
 (out/"manual").mkdir(exist_ok=True)
 # Render all six user manuals and their Web Library chapters from Markdown.
 (out/"web-library/guide.html").write_text("", encoding="utf-8")
@@ -42,9 +49,11 @@ console.log('PASS: SEQUENCER FWSC identity, layout and OTA entry');
 """],cwd=out,check=True)
 (out/"READ-ME-FIRST.txt").write_text("""MASHINA SEQUENCER v0.1 — hardware test, not a public release.
 IMPORTANT: Every installation resets saved patterns, songs, LIVE assignments
-and all sample audio to the starter collection. Pattern/song/LIVE backup is
-not yet implemented. Use disposable test data. Back up existing firmware's
-kits, projects, settings and samples with its own tools before installing.
+and all sample audio to the starter collection. Stop playback, save edits,
+and use the included Web Library BACKUP > Read and save complete backup
+before EVERY installation; restore it afterward. User samples are NOT kept.
+Older preview builds cannot export sequence objects; use disposable test
+sequences on those builds and back up kits/samples with their matching tools.
 Fresh incompatible layout initializes USER 001 STARTER KIT (other slots empty).
 Connect exactly one known-supported FM1. Keep working recovery firmware handy.
 Extract the whole archive; run py -m http.server 8000 in the extracted folder.

@@ -4,7 +4,7 @@ M-VAVE FM1用のサンプルベースのドラムマシン／MIDIシーケンサ
 
 ## 1. はじめに
 
-**ファームウェアをインストールするたびに、サンプル、パターン、ソング、LIVEの割り当て、シーケンサーのグローバル設定が消去されます。** 対応するWeb Libraryでサンプルを別に保存し、インストール後に書き戻してください。パターン、ソング、LIVEのバックアップにはまだ対応していません。失ってもよいテストデータを使用してください。
+**ファームウェアをインストールするたびに、サンプル、パターン、ソング、LIVEの割り当て、シーケンサーのグローバル設定が消去されます。** 更新前にWeb Library > BACKUP > Read and save complete backupで保存し、インストール後に復元します。ユーザーサンプルは書き換え時に保持されません。シーケンスのバックアップに未対応の旧版ではテストデータと対応するバックアップツールを使用してください。
 
 USER 01 STARTER KITを読み込みます。SEQでALGORITHMを回してパッド1、SELECTでステップ1を選び、K1をOFFからONにします。ステップ5、9、13や別のパッドにも入力します。PLAYで再生／停止、再生中の長押しで先頭から再生します。SAVEで名前入力：SELECTで位置、K1で文字、OCT+で確定、OCT−で取消。GLO + OCT−はパニック停止です。構造の変更や保存は停止中に行います。
 
@@ -89,9 +89,19 @@ WAITING CLOCKの場合はソース、BTスロット、ケーブル、ルーテ�
 
 SEQ/EDIT 1/2またはLFOでSAVE、名前を入力しOCT+。SELやMIDIページではバンク／グローバル設定を保存します。参照するパターンを先に保存してください。保存確認は再インストールではなく電源再投入で行います。
 
-成功したテストビルドから対応するsequencer-starter-web-libraryを取得し展開、ローカルHTTPサーバーで起動。Chrome/EdgeでUSB接続します。USERは8キット、BACKUP → Save complete backupでキットと現在のperformanceをJSON保存。SAMPLES → Read FM1 → Save collectionでサンプルを別保存。Add audio filesで追加、8/11.025/16/22.05/32 kHzを選び、共用メモリー量とスロットを確認しWrite to FM1。モノラルです。インストール後はOpen collection → Write to FM1。書込み完了と再起動指示を待ちます。バックアップにパターン、ソング、LIVE、シーケンサーMIDI設定、BTペアリングは含まれません。
+対応するテストインストーラー内のWeb Library、または個別のsequencer-starter-web-libraryを使用します。展開してローカルサーバーを起動し、Chrome/EdgeでFM1を1台USB接続します。
 
-**インストールのたびにサンプルとシーケンスが消去されます。** テストデータを使用してください。旧MASHINA/DRUMSバックアップは非互換。対応hardware-test installerを展開、py -m http.server 8000を実行してChrome/Edgeでhttp://localhost:8000を開き、READ-ME-FIRST.txtを読みます。対応確認済みFM1を1台のみ接続し復旧用ファームウェアを用意。書込みを中断しないでください。
+### 完全バックアップ
+
+再生と外部MIDIソースを停止し、LIVEを終了。編集したパターン、ソング、LIVEバンクとグローバルLIVE/SYNC/MIDI OUT設定を保存します。BACKUP → **Read and save complete backup**で読み込み・検証し、JSONをPCに保存します。8 USERスロット、現在のperformance（ミキサー、FX、パッド、CCマクロ）、サンプル、保存済みパターン、ソング、LIVEバンク、共通設定を含みます。BTペアリングと機器固有のシステム設定は含みません。インストール後に接続し、Open complete backupでファイルを選び、概要を確認してWrite complete backupを確定します。含まれないオブジェクト・サンプルは削除され、IDを保持し、現在のperformanceを保存します。DJ FILTERが異なる場合、保存済みLIVE設定が優先されます。検証終了後に電源を入れ直してください。全体の復元は一括の原子的処理ではなく、中断で一部だけ復元されたりサンプルが失われたりします。JSONを保持し、再試行前に機器を読み込んでください。
+
+### 個別コレクション
+
+USERは8キット。SAMPLES → Read FM1 → Save collectionでサンプルを別保存。Add audio files、8/11.025/16/22.05/32 kHzを選択、メモリーとスロットを確認してWrite to FM1。Open collectionでJSONを開きます。モノラル。キットとサンプルのスロット番号を合わせてください。
+
+SEQUENCES → Read FM1で保存済みデータを読み込み、名前/ID検索、Pattern、Song、LIVE、Settingsで絞り込み。名前を直接編集し、複数選択・準備中リストから削除できます。Save selected + dependenciesはソング/LIVEに必要なパターンも保存。Save collectionは全件を保存。Open collectionは準備リストを置換、Merge collectionは他IDを保持し一致IDの置換を確認します。同じIDのパターン置換は参照先すべてに影響します。ソング/LIVEには対応するキットとサンプルも復元します。Read FM1で現状を読み込み、Write sequence collectionで確認・書込み、含まれないオブジェクトは削除。Discard changesは最後の読込状態に戻します。参照は保護され、不完全なソングは公開されません。容量不足になる場合があります。BACKUP下部はキット/performanceのみ。復元したperformanceを永続化するにはFM1でSAVE ALLを使用します。
+
+**毎回のインストールでサンプルとシーケンスが消去されます。** 更新前に完全バックアップを保存します。旧MASHINA/DRUMSは非互換。テストインストーラーを展開しpy -m http.server 8000、Chrome/Edgeでhttp://localhost:8000を開きREAD-ME-FIRST.txtを読みます。対応FM1を1台のみ接続し復旧用ファームウェアを用意。書込みを中断しないでください。実機でのバックアップ検証は今後必要です。
 
 ## 8. クレジット
 

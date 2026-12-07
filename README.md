@@ -14,13 +14,13 @@ Turn the M-VAVE FM1 into a sample-based drum machine, live pattern launcher and 
 - Record hits from the FM1 keys, a keyboard or a pad controller; two simultaneous Bluetooth MIDI controller connections are supported.
 - **MIDI Clock sync:** follow a computer, hardware sequencer, or clock-capable controller over USB, TRS or Bluetooth. Send clock and transport over USB. Choose whether external Start/Stop controls playback.
 - **MIDI note output:** sequence a connected synthesizer or drum machine over USB, with adjustable MIDI channel, note gate and optional internal sample playback.
-- Save patterns, songs and LIVE banks on the FM1; use Web Library for kit collections and replaceable samples.
+- Save patterns, songs and LIVE banks on the FM1. **Web Library:** complete JSON backup/restore of saved sequences, LIVE, MIDI settings, kits, current performance and sample audio; searchable sequence collections, rename, selective export with pattern dependencies and merge by stable ID.
 
 ## Guides
 
 [English](docs/MASHINA_MANUAL.md) · [Español](docs/MASHINA_MANUAL.es.md) · [日本語](docs/MASHINA_MANUAL.ja.md) · [Русский](docs/MASHINA_MANUAL.ru.md) · [Српски](docs/MASHINA_MANUAL.sr.md) · [हिन्दी](docs/MASHINA_MANUAL.hi.md)
 
-The [MIDI and synchronization chapter](docs/MASHINA_MANUAL.md#6-midi-clock-and-midi-output) includes examples for a DAW, two FM1s, a hardware sequencer, a keyboard and a pad controller. The hardware-test installer includes a browsable six-language manual and Web Library guide.
+The [MIDI and synchronization chapter](docs/MASHINA_MANUAL.md#6-midi-clock-and-midi-output) includes examples for a DAW, two FM1s, a hardware sequencer, a keyboard and a pad controller. The hardware-test installer includes the matching Web Library, browsable six-language manuals and Web Library guide.
 
 ## Try the hardware-test candidate
 
@@ -28,7 +28,7 @@ The [MIDI and synchronization chapter](docs/MASHINA_MANUAL.md#6-midi-clock-and-m
 
 This is a hardware-test candidate, not a public release. Automated regression and memory checks pass; physical FM1 synchronization and timing still require testing.
 
-**Every firmware installation replaces your samples and erases saved patterns, songs, LIVE assignments and their global sequencer settings.** Back up samples separately in Web Library before installing and reload them afterward. Pattern/song/LIVE backup is not yet available: use disposable test sequences. Back up other firmware using its matching tools. Do not reflash to test saving; power-cycle instead.
+**Every firmware installation replaces your samples and erases saved patterns, songs, LIVE assignments and their global sequencer settings.** Before every install, save a complete JSON backup in Web Library and restore it afterward. User samples will NOT be retained. Previous builds without the sequence backup protocol can only back up kits and samples; use disposable test sequences when upgrading from those builds. Hardware backup/restore testing remains outstanding. Back up other firmware using its matching tools. Do not reflash to test saving; power-cycle instead.
 
 ## Credits
 

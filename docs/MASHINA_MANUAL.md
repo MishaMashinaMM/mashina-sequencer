@@ -4,7 +4,7 @@ A sample-based drum machine and MIDI sequencer for the M-VAVE FM1. One track, 16
 
 ## 1. Getting started
 
-**Before installing:** every firmware installation replaces all sample audio and erases patterns, songs, LIVE assignments and sequencer settings. Save your sample collection separately using the matching Web Library and reload it after installation. Pattern/song/LIVE backup is not yet available. Use disposable test sequences. Back up your old firmware with its own tools.
+**Before installing:** every firmware installation replaces all sample audio and erases patterns, songs, LIVE assignments and sequencer settings. Before every update, use Web Library > BACKUP > Read and save complete backup, then restore it after installing. User samples will NOT be kept by flashing. If coming from a firmware without sequence backup support, use disposable sequences and its matching backup tools.
 
 For the first rhythm, load USER 01 STARTER KIT, press SEQ, select pad 1 with ALGORITHM, select step 1 with SELECT, and turn K1 from OFF to ON. Add hits on steps 5, 9 and 13; choose another pad and add hits. Press PLAY to hear the loop. Press PLAY again to stop. SAVE opens the name dialog; SELECT moves the character cursor, K1 changes the character, OCT+ confirms, OCT− cancels.
 
@@ -115,9 +115,24 @@ WAITING CLOCK: check the selected input, master clock enable, correct Bluetooth 
 
 Patterns and songs: SAVE on SEQ/EDIT 1/2 or LFO, name with SELECT and K1, confirm OCT+. LIVE and MIDI global settings: SAVE while stopped on SEL or either MIDI page. Kit saving is separate (SAVE from ENV). Save new patterns before referencing them in songs or LIVE; save dirty bank assignments before changing banks. Power-cycle to check persistence, not reflash.
 
-Use the matching **sequencer-starter-web-library** artifact from the sequencer test build. Extract and serve it locally; connect one FM1 by USB in Chrome/Edge. USER manages eight kits. BACKUP reads supported kits and current performance; save the complete backup to a JSON file and verify it is readable. For samples open SAMPLES, click Read FM1, then Save collection. Keep the sample JSON separately. Import audio with Add audio files; select 8, 11.025, 16, 22.05 or 32 kHz, review the shared memory meter, assign slots and Write to FM1. Samples are mono and share memory; lower rates allow longer audio. To restore samples after installation, Open collection, then Write to FM1. Keep kit slot references consistent. Wait until writing finishes and follow any restart prompt. Backup does not include patterns, songs, LIVE assignments, sequencer MIDI settings or Bluetooth pairings.
+Use Web Library inside the matching hardware-test installer (or the separate sequencer-starter-web-library download). Extract the archive, serve locally, and connect one FM1 with Chrome/Edge via USB.
 
-**Every firmware installation destroys your sample collection and sequence data.** Restore samples from the saved JSON afterward. Pattern/song/LIVE backup is not implemented; do not use irreplaceable sequences in hardware testing. Older MASHINA/DRUMS data are incompatible; use matching backups for recovery. Download the matching hardware-test installer from a successful sequencer-ui workflow run, extract it completely, start a local HTTP server (Windows: py -m http.server 8000), open http://localhost:8000 in Chrome/Edge and read READ-ME-FIRST.txt. Keep recovery firmware available. Connect exactly one known-supported FM1; never interrupt a firmware write.
+### Complete backup and restore
+
+1. Stop playback and external MIDI sources; exit LIVE PERFORMANCE. Save edited patterns, the current song, modified LIVE banks and global LIVE/SYNC/MIDI OUT settings on FM1.
+2. In BACKUP, click **Read and save complete backup**. Wait for the verified read and save the JSON on your computer. It includes all eight USER slots, current performance (mixer, FX, pad settings and CC macros), all 16 sample slots, saved patterns and songs, saved LIVE banks, shared LIVE controls and saved SYNC/MIDI OUT settings. Empty slots/banks remain empty/default. Bluetooth pairings and device-specific system preferences are excluded.
+3. After installing, reconnect the FM1. Click **Open complete backup**, select the JSON and review the summary; click **Write complete backup** and confirm. Omitted sequence objects and samples are removed; matching IDs are preserved. Current performance is saved on the device at the end. If the saved LIVE DJ FILTER differs from the current performance, the saved LIVE setting wins.
+4. Wait until verification finishes. Power-cycle and check your sounds and sequences. An interrupted whole-device restore can leave a partially restored collection; the single sample bank can be lost during interruption. Keep the original JSON and reconnect/read before retrying. Stop other devices and never disconnect or operate FM1 during transfer.
+
+### Individual collections
+
+USER manages eight kits with offline collections and staged writes. SAMPLES: Read FM1 → Save collection backs up audio alone. Add audio files, choose 8, 11.025, 16, 22.05 or 32 kHz, check shared memory and slot assignments, then Write to FM1. Use Open collection to load your sample JSON. Samples are mono. Kit and sample slot numbers must match the original setup.
+
+SEQUENCES: Read FM1 reads saved data. Search by name or ID; filter Pattern, Song, LIVE or Settings. Edit names inline, select multiple items, remove them from the staged collection, or Save selected + dependencies to export a song or LIVE bank together with the patterns it uses. Save collection exports everything in the staged sequence collection. Open collection replaces the staged list; Merge collection keeps unrelated IDs and prompts before replacing matching IDs. A replacement pattern at the same ID affects every song and LIVE mapping referencing it. To copy/import a selected song, merge its dependency-inclusive collection; restore the matching kit/sample slots separately. Read FM1 before writing so the actual saved contents are known. **Write sequence collection** reviews and commits changes; omitted objects are deleted. References are protected and incomplete transfers do not publish new songs. Discard changes returns to the last read. Restore can stop if storage is full, so keep backups. No firmware reflash is required.
+
+The lower BACKUP panels still support kit/performance-only backups and offline workspaces. They do not include samples/sequences; current performance restored through those panels is RAM-only until saved using SAVE ALL on FM1.
+
+**Every firmware installation destroys your sample collection and sequence data.** Use the complete backup before every update. Older MASHINA/DRUMS data are incompatible. Download the matching hardware-test installer from a successful sequencer-ui workflow run, extract it completely, start a local HTTP server (Windows: py -m http.server 8000), open http://localhost:8000 in Chrome/Edge and read READ-ME-FIRST.txt. Keep recovery firmware available; connect exactly one known-supported FM1. Physical-device backup/restore still needs testing.
 
 ## 8. Credits
 

@@ -4,7 +4,7 @@ Caja de ritmos por muestras y secuenciador MIDI para M-VAVE FM1: una pista, 16 p
 
 ## 1. Primeros pasos
 
-**Cada instalación del firmware borra las muestras, patrones, canciones, asignaciones LIVE y ajustes globales del secuenciador.** Guarda las muestras por separado en la Web Library correspondiente y recárgalas después. Todavía no hay copia de patrones, canciones ni LIVE. Usa datos de prueba prescindibles.
+**Cada instalación del firmware borra las muestras, patrones, canciones, asignaciones LIVE y ajustes globales del secuenciador.** Antes de actualizar, usa Web Library > BACKUP > Read and save complete backup y restaura después. Las muestras de usuario NO se conservan al instalar. En versiones antiguas sin copia de secuencias, usa datos de prueba y su herramienta de copia correspondiente.
 
 Carga USER 01 STARTER KIT. En SEQ, elige pad 1 con ALGORITHM y paso 1 con SELECT; gira K1 de OFF a ON. Añade golpes en 5, 9 y 13 y en otro pad. PLAY inicia/detiene; mantenlo pulsado durante la reproducción para reiniciar. SAVE abre el nombre: SELECT posición, K1 carácter, OCT+ confirma, OCT− cancela. GLO + OCT− es pánico. Detén antes de editar estructuras o guardar.
 
@@ -89,9 +89,19 @@ WAITING CLOCK: comprueba fuente, ranura BT, cables y rutas. INT para tocar sin r
 
 SAVE en SEQ/EDIT 1/2 o LFO nombra y guarda con OCT+. En SEL y páginas MIDI guarda banco/ajustes globales. Guarda patrones antes de referenciarlos. Reinicia apagando/encendiendo para probar persistencia, no reinstales.
 
-Descarga sequencer-starter-web-library de una prueba correcta, descomprime y sirve localmente. Chrome/Edge y USB. USER gestiona ocho kits; BACKUP → Save complete backup guarda kits y performance actual en JSON. SAMPLES → Read FM1 → Save collection guarda muestras aparte. Add audio files, elige 8/11.025/16/22.05/32 kHz, comprueba memoria compartida, asigna posiciones y Write to FM1. Muestras mono. Después de instalar: Open collection → Write to FM1. Espera a que finalice y sigue el aviso de reinicio. La copia no incluye patrones, canciones, LIVE, ajustes MIDI del secuenciador ni emparejamientos BT.
+Usa Web Library dentro del instalador de prueba correspondiente o descarga sequencer-starter-web-library. Descomprime, sirve localmente y conecta un FM1 por USB en Chrome/Edge.
 
-**Cada instalación borra las muestras y secuencias.** Usa datos prescindibles. Copias antiguas MASHINA/DRUMS incompatibles. Descarga el instalador de prueba correspondiente, descomprime, ejecuta py -m http.server 8000 y abre http://localhost:8000 en Chrome/Edge. Lee READ-ME-FIRST.txt, conecta un solo FM1 compatible y prepara firmware de recuperación. No interrumpas la escritura.
+### Copia completa
+
+Detén reproducción y fuentes MIDI externas, sal de LIVE y guarda los patrones editados, canción, bancos LIVE y ajustes globales LIVE/SYNC/MIDI OUT. BACKUP → **Read and save complete backup** lee y verifica todo; guarda el JSON en el ordenador. Incluye ocho slots USER, performance actual (mezclador, FX, pads, macros CC), muestras, patrones, canciones, bancos LIVE y ajustes globales guardados. No incluye emparejamientos BT ni preferencias específicas del dispositivo. Tras instalar, conecta y elige Open complete backup, revisa el resumen y confirma Write complete backup. Se eliminan objetos y muestras ausentes, se conservan los IDs y se guarda el performance actual. Si difieren los valores DJ FILTER, prevalece el ajuste LIVE guardado. Espera la verificación y reinicia para probar. La restauración total no es una transacción única; una interrupción puede dejar datos parciales o borrar el banco de muestras. Conserva el JSON y vuelve a leer antes de reintentar.
+
+### Colecciones individuales
+
+USER gestiona ocho kits. SAMPLES → Read FM1 → Save collection guarda muestras aparte. Add audio files, elige 8/11.025/16/22.05/32 kHz, revisa memoria y posiciones, Write to FM1. Open collection abre el JSON. Muestras mono; conserva posiciones de kits y muestras.
+
+SEQUENCES → Read FM1 lee datos guardados. Busca nombre/ID y filtra Pattern, Song, LIVE, Settings. Renombra en línea, selecciona varios y elimina de la colección preparada. Save selected + dependencies incluye los patrones referenciados; Save collection exporta todo. Open collection reemplaza la lista preparada; Merge collection conserva IDs ajenos y pide permiso para sustituir coincidencias. Reemplazar un patrón afecta todas sus referencias. Al importar canciones/LIVE, restaura los kits y muestras correspondientes. Lee el FM1 antes de Write sequence collection, revisa cambios y confirma; se eliminan objetos omitidos. Discard changes vuelve al último estado leído. Se protegen referencias y canciones incompletas no se publican. Puede faltar memoria. Guarda siempre una copia. Los paneles inferiores de BACKUP guardan solo kits/performance; para persistir su performance restaurado usa SAVE ALL en FM1.
+
+**Cada instalación borra muestras y secuencias.** Guarda la copia completa antes de actualizar. Copias antiguas MASHINA/DRUMS incompatibles. Descomprime el instalador de prueba, py -m http.server 8000, abre http://localhost:8000 en Chrome/Edge y lee READ-ME-FIRST.txt. Conecta un solo FM1 compatible, prepara firmware de recuperación, no interrumpas escritura. Falta probar copias en un FM1 real.
 
 ## 8. Créditos
 

@@ -210,6 +210,10 @@ jobs:
           set -o pipefail
           python3 tools/build.py --sequencer-device-test 2>&1 | tee build/sequencer-device-build.log
           test -s build/mashina-sequencer-0.1-device-test.fwsc
+      - uses: actions/download-artifact@v4
+        with:
+          name: sequencer-starter-web-library
+          path: build/starter-web-library
       - name: Assemble and validate standalone WebMIDI installer
         run: |
           python3 tools/package_sequencer_device_test.py
