@@ -9,3 +9,7 @@ With the stick and adapter connected, hold OCT+ alone at power-on. PRESET select
 The combined regression includes the corrected mobile Web Library fixture and BANK.SMP export verification. The experimental branch disables the optional serial diagnostic console in its installer; the full-console configuration does not fit. No changes to production branch. The production branch remains unchanged.
 
 First full-size cross-compile overflowed the app slot by 2944 bytes. Native FAT32 / SMP3 transaction reference test passed. The current revision removes the duplicated on-device commit path and is subject to a new size audit. Native reference tests exercise the bank format and storage commit reference, not the physical USB transport or exact firmware Web Library path.
+
+### Standalone Web Library regression
+
+After building the sequencer emulator (same environment as the CI emulator job), run `cp web/emu/drums-library-protocol.mjs web/drums-library-protocol.mjs` and `node tests/sequencer_library_starter_roundtrip_test.mjs` from the repository root. This checks the exact starter sample initialization needed by the mobile regression, and the real firmware transfer/restore path, without Chromium or a physical device. The mobile Chromium acceptance and installer gate remain mandatory. A zero-job GitHub Actions startup failure is not a successful build or regression result.

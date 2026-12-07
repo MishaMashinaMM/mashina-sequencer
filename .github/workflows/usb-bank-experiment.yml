@@ -150,6 +150,7 @@ jobs:
           cp web/emu/drums-library-protocol.mjs web/drums-library-protocol.mjs
           node tests/expanded_sampler_wasm_test.mjs
           node tests/sequencer_library_wasm_test.mjs
+          node tests/sequencer_library_starter_roundtrip_test.mjs
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
