@@ -11,7 +11,7 @@
 #define DATA 632u
 static uint8_t *disk;
 static uint8_t sector[512],nor[0x100000],bank[1536],h[512];
-static unsigned erases,programs,fail_read;
+static unsigned erases,programs,fail_read=UINT32_MAX;
 static uint8_t *at(uint32_t lba){assert(lba<BLOCKS);return disk+lba*512u;}
 static int read_disk(void *ctx,uint32_t lba){(void)ctx;if(lba>=BLOCKS||lba==fail_read)return -1;memcpy(sector,at(lba),512);return 0;}
 static uint8_t *clu(uint32_t c){return at(DATA+c-2);}
@@ -51,7 +51,7 @@ int main(void){
  memset(nor,255,sizeof nor);const smp_io_t io={nr,ne,np,0};
  /* Invalid payload must not erase or program anything. */
  clu(9)[12]^=1;assert(smp_commit(&io,h,sq_usb_source,&v,smp_get32(h+16),1)==SMP_INVALID);assert(!erases&&!programs);clu(9)[12]^=1;
- fail_read=DATA+9-2;assert(smp_commit(&io,h,sq_usb_source,&v,smp_get32(h+16),1)==SMP_IO);assert(!erases&&!programs);fail_read=0;
+ fail_read=DATA+9-2;assert(smp_commit(&io,h,sq_usb_source,&v,smp_get32(h+16),1)==SMP_IO);assert(!erases&&!programs);fail_read=UINT32_MAX;
  assert(smp_commit(&io,h,sq_usb_source,&v,smp_get32(h+16),1)==SMP_OK);assert(erases==SMP_BANK_SECTORS);
  uint8_t actual[512],audio[1024];assert(smp_valid(&io,0,actual));assert(!smp_read(&io,0,512,audio,1024));assert(!memcmp(audio,bank+512,1024));
  /* Check each byte outside the sample partition remains erased. */
