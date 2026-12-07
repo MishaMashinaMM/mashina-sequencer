@@ -183,7 +183,7 @@ static void sq_record_pad(uint32_t pad,uint32_t vel){
     p->hit[pad][step]=(sq_hit_t){sq_recvel?sq_recvel:vel,timing,0,sq_reclayer};sq_cache_mark(early&&sq_next_valid?sq_next_pat:sq_play_pattern);if(early)sq_next_fired|=1u<<pad;else sq_fired[step]|=1u<<pad;
 }
 static void sq_record_note(uint32_t note,uint32_t vel,uint32_t channel){
-    if(!sq_running||sq_run_mode||!sq_rec_armed)return;
+    if(!sq_running||sq_sync_wait||sq_sync_paused||sq_run_mode||!sq_rec_armed)return;
     uint32_t rx=ud_effective_rx(&ud_device,0);if(rx&&rx!=channel+1u)return;
     sq_pat_t *p=sq_pat_cached(sq_play_pattern);if(!p)return;uint32_t nearest=(sq_elapsed+sq_step_frames/2u)/sq_step_frames;
     int32_t delta=(int32_t)sq_elapsed-(int32_t)(nearest*sq_step_frames);
@@ -217,6 +217,10 @@ static void sq_sync_receive(uint32_t source,uint32_t st,uint32_t ms){
         sq_sync_reset_grid();sq_sync_paused=0;sq_tx_flush=1;
         if(sq_live_on){
             if(sq_running&&sq_pat_cached(sq_play_pattern)){sq_elapsed=sq_play_step=0;sq_live_queued=255;sq_live_reps=1;sq_prepare();sq_sync_arm();}
+        }else if(sq_running&&sq_run_mode==1&&sq_pat_cached(sq_active_song.countpat?sq_active_song.countpat-1u:sq_start_first.pattern-1u)){
+            /* A locally armed or playing song already has its kit and first
+             * row prepared. Restart without foreground I/O at the first F8. */
+            sq_rec_armed=0;sq_restart();
         }else{
             sq_stop();sq_rec_armed=0;
             if(!sq_mode&&sq_pat_cached(sq_p))sq_start(0,sq_p,sq_s);
@@ -239,22 +243,26 @@ static uint32_t sq_sync_tick(uint32_t n){
     if(sq_sync_config_source!=sq_midi.source){
         sq_sync_config_source=sq_midi.source;sq_sync_reset_grid();sq_sync_bpm=0;sq_sync_period_q8=0;
     }
+    if(sq_sync_wait==3&&!sq_usb_connected())sq_sync_wait=0;
     uint32_t running=sq_running&&!sq_sync_paused&&!sq_sync_wait;
     if(!sq_midi.source&&sq_usb_connected()){
         if(sq_tx_started&&(!running||!sq_midi.transport_tx)){
             if(sq_tx_rt(0xfcu))sq_tx_started=0;
         }
-        if(running&&!sq_tx_was_running){
-            sq_tx_acc=0;
-            if(sq_midi.transport_tx&&sq_tx_rt(0xfau))sq_tx_started=1;
+        if(running&&!sq_tx_was_running&&sq_midi.transport_tx){
+            sq_tx_acc=0;sq_tx_grid=0;
+            if(sq_tx_rt(0xfau))sq_tx_started=1;
             if(sq_midi.clock_out)sq_tx_rt(0xf8u);
         }else if(sq_midi.clock_out){
             uint32_t bpm=sq_live_on?sq_live_bpm:sq_editor.meta.bpm;
             if(!bpm)bpm=120;
-            uint32_t step=running?sq_step_frames:(FS*15u+bpm/2u)/bpm;
+            uint32_t step=sq_running?sq_step_frames:(FS*15u+bpm/2u)/bpm;
             sq_tx_acc+=6u*n;
-            while(sq_tx_acc>=step){sq_tx_acc-=step;sq_tx_rt(0xf8u);}
-        }else sq_tx_acc=0;
+            while(sq_tx_acc>=step){
+                sq_tx_acc-=step;sq_tx_grid=(sq_tx_grid+1u)%6u;sq_tx_rt(0xf8u);
+                if(!sq_tx_grid&&sq_sync_wait==3){sq_sync_wait=0;running=1;}
+            }
+        }else{sq_tx_acc=0;sq_tx_grid=0;}
     }else{if(sq_tx_started&&sq_usb_connected()){if(sq_tx_rt(0xfcu))sq_tx_started=0;}sq_tx_acc=0;}
     sq_tx_was_running=running;
     if(!sq_midi.source)return n;
@@ -265,6 +273,9 @@ static uint32_t sq_sync_tick(uint32_t n){
     uint32_t sub=dt*65536u/period;if(sub>=SQ_SYNC_PULSE)sub=SQ_SYNC_PULSE-1u;
     uint32_t target=sq_sync_phase+sub;
     uint32_t adv=(int32_t)(target-sq_sync_rendered)>0?target-sq_sync_rendered:0;
+    /* BLE or USB may deliver several delayed pulses in one block. Catch
+     * up in bounded increments so no complete step (and its hits) is skipped. */
+    if(running&&adv>SQ_SYNC_PULSE)adv=SQ_SYNC_PULSE;
     sq_sync_rendered+=adv;
     return running?adv:0;
 }
