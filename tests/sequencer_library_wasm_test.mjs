@@ -6,7 +6,7 @@ import {PAT,SONG,LIVE,MIDI,SequenceProtocol,sequenceJSON,importSequences,describ
 import {capture,applyChanges,equal} from '../web/drums-library-core.mjs';
 import {createValidator} from '../web/drums-library-validator.mjs';
 import {encodeSampleBank,decodeSampleBank} from '../web/drums-sample-core.mjs';
-import {fullJSON,importFull} from '../web/sequencer-library-ui.mjs';
+import {fullJSON,importFull,captureComplete,restoreComplete} from '../web/sequencer-library-ui.mjs';
 
 const wasm=readFileSync('build/emu/felucca.wasm'),{validate}=await createValidator(wasm);
 async function boot(snapshot){
@@ -59,15 +59,30 @@ await assert.rejects(()=>source.s.write(PAT|40,original,edited),/Save all edited
 source=await boot(source.snapshot());
 sameMap(m,await source.s.capture());
 // Complete backup schema includes exact kit, current, sample and sequence data.
-const kc=await capture(source.p,validate),sc=await source.p.sampleCapability(),sample=await source.p.readSampleBank();
-const normalized=encodeSampleBank(decodeSampleBank(sample.data,sc.capacity),sc.capacity);
+// Change the kit and sample bank so a full restore must actually write
+// all domains instead of testing sequence-only restoration.
+source.e.web_ud_device_set(0,0,4,73);
+assert.equal(source.e.web_ud_capture_track(0,0,1),0);
+const sc=await source.p.sampleCapability(),sample=await source.p.readSampleBank();
+const slots=decodeSampleBank(sample.data,sc.capacity);
+slots[0]={name:'BACKUP TEST',rate:8000,pcm:Int8Array.from({length:513},(_,i)=>i%127-63)};
+const normalized=encodeSampleBank(slots,sc.capacity);
+await source.p.writeSampleBank(normalized,sample.fingerprint);
+const complete=await captureComplete(source.p,validate);
+const kc=complete.kits;
+assert.deepEqual(complete.samples,normalized);
+sameMap(m,complete.sequences);
 const whole=fullJSON(kc,m,normalized),decoded=importFull(JSON.parse(JSON.stringify(whole)),validate,sc.capacity);
 sameMap(m,decoded.sequences);assert.deepEqual(decoded.samples,normalized);assert.deepEqual(decoded.kits,kc);
 // Import onto genuinely fresh storage, including the 300-row song and all banks.
 let target=await boot();
-const targetBefore=await target.s.capture();
-const result=await target.s.restore(targetBefore,decoded.sequences);sameMap(m,result);
-target=await boot(target.snapshot());sameMap(m,await target.s.capture());
+const targetBefore=await captureComplete(target.p,validate);
+const result=await restoreComplete(target.p,validate,targetBefore,decoded);sameMap(m,result.sequences);
+target=await boot(target.snapshot());const restored=await captureComplete(target.p,validate);
+sameMap(m,restored.sequences);
+assert.deepEqual(restored.kits,kc);
+assert.deepEqual(restored.samples,normalized);
+console.log('PASS: actual complete backup restore, including changed kit, current performance flash save and changed sample bank, verified after reboot');
 assert.equal(target.e.web_sq_store_song_rows(400),300);
 assert.equal(target.e.web_sq_sync_state(0),2);
 assert.equal(target.e.web_sq_sync_state(5),12);

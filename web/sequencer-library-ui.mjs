@@ -15,6 +15,35 @@ export function importFull(j,validate,capacity=SAMPLE_MAX){
  const samples=encodeSampleBank(decodeSampleBank(raw,capacity),capacity);
  return {kits,sequences,samples};
 }
+export async function captureComplete(p,validate,progress=()=>{}){
+  const seq=new SequenceProtocol(p),cap=await p.sampleCapability();
+  const sequences=await seq.capture(progress);
+  const kits=await capture(p,validate,progress);
+  const raw=await p.readSampleBank(progress),samples=encodeSampleBank(decodeSampleBank(raw.data,cap.capacity),cap.capacity);
+  // Verify the sequence catalog did not change while reading other domains.
+  const again=await seq.capture(progress);
+  if(again.size!==sequences.size||[...sequences].some(([k,d])=>!again.has(k)||!equal(d,again.get(k))))throw Error('Sequences changed during backup; no file saved');
+  return {kits,sequences,samples,fingerprint:raw.fingerprint,capacity:cap.capacity};
+ }
+export async function restoreComplete(p,validate,before,desired,progress=()=>{}){
+    // Check all domains again after confirmation before the first write.
+    const a=await captureComplete(p,validate,progress);
+    if(!equal(a.samples,before.samples)||a.sequences.size!==before.sequences.size||[...before.sequences].some(([k,d])=>!a.sequences.has(k)||!equal(d,a.sequences.get(k)))||a.kits.kits.some((d,i)=>!equal(d,before.kits.kits[i]))||!equal(a.kits.current,before.kits.current))throw Error('FM1 changed after preflight; no writes performed');
+    await applyChanges(p,a.kits,desired.kits,validate,{restoreCurrent:true,allowReferenced:true,progress:progress});
+    const result=await new SequenceProtocol(p).restore(a.sequences,desired.sequences,progress);
+    if(!equal(a.samples,desired.samples)){
+     const written=await p.writeSampleBank(desired.samples,a.fingerprint,progress);
+     const normalized=encodeSampleBank(decodeSampleBank(written.data,a.capacity),a.capacity);
+     if(!equal(normalized,desired.samples))throw Error('Sample restore readback mismatch');
+    }
+    const kits=await capture(p,validate,progress);
+    if(kits.kits.some((d,i)=>!equal(d,desired.kits.kits[i])))throw Error('Kit verification failed');
+    // LIVE global filter also belongs to the current performance; when
+    // the saved LIVE record differs, the restored LIVE setting wins.
+    await new SequenceProtocol(p).saveCurrent(kits.current);
+    return {kits,sequences:result};
+}
+
 export function initSequences(bridge){
  if(!$('seq-rows'))return {render(){},reset(){}};
  let base=null,staged=null,selected=new Set(),full=null,sourceName='',page=0;
@@ -51,16 +80,7 @@ export function initSequences(bridge){
   $('full-info').textContent=full?sourceName+' · '+full.sequences.size+' sequencer records · '+full.kits.kits.filter(d=>d[0]).length+' kits · '+(full.samples.length-512)+' audio bytes':'No complete backup selected.';
  }
  const act=(id,fn)=>$(id).onclick=async()=>{if(bridge.busy())return;try{await fn();}catch(e){bridge.error(e);}};
- async function captureAll(progress){
-  const link=conn(),p=link.protocol,seq=new SequenceProtocol(p),cap=await p.sampleCapability();
-  const sequences=await seq.capture(progress);
-  const kits=await capture(p,bridge.validate(),progress);
-  const raw=await p.readSampleBank(progress),samples=encodeSampleBank(decodeSampleBank(raw.data,cap.capacity),cap.capacity);
-  // Verify the sequence catalog did not change while reading other domains.
-  const again=await seq.capture(progress);
-  if(again.size!==sequences.size||[...sequences].some(([k,d])=>!again.has(k)||!equal(d,again.get(k))))throw Error('Sequences changed during backup; no file saved');
-  return {kits,sequences,samples,fingerprint:raw.fingerprint,capacity:cap.capacity};
- }
+ async function captureAll(progress){return captureComplete(conn().protocol,bridge.validate(),progress);}
  async function load(merge){
   const f=await bridge.readFile();if(!f)return;const m=importSequences(f.json);
   if(merge){
@@ -118,21 +138,7 @@ export function initSequences(bridge){
   await bridge.task('Write complete backup',async()=>{
    const link=conn(),p=link.protocol;
    try{
-    // Check all domains again after confirmation before the first write.
-    const a=await captureAll(bridge.progress);
-    if(!equal(a.samples,before.samples)||a.sequences.size!==before.sequences.size||[...before.sequences].some(([k,d])=>!a.sequences.has(k)||!equal(d,a.sequences.get(k)))||a.kits.kits.some((d,i)=>!equal(d,before.kits.kits[i]))||!equal(a.kits.current,before.kits.current))throw Error('FM1 changed after preflight; no writes performed');
-    await applyChanges(p,a.kits,desired.kits,bridge.validate(),{restoreCurrent:true,allowReferenced:true,progress:bridge.progress});
-    const result=await new SequenceProtocol(p).restore(a.sequences,desired.sequences,bridge.progress);
-    if(!equal(a.samples,desired.samples)){
-     const written=await p.writeSampleBank(desired.samples,a.fingerprint,bridge.progress);
-     const normalized=encodeSampleBank(decodeSampleBank(written.data,a.capacity),a.capacity);
-     if(!equal(normalized,desired.samples))throw Error('Sample restore readback mismatch');
-    }
-    const kits=await capture(p,bridge.validate(),bridge.progress);
-    if(kits.kits.some((d,i)=>!equal(d,desired.kits.kits[i])))throw Error('Kit verification failed');
-    // LIVE global filter also belongs to the current performance; when
-    // the saved LIVE record differs, the restored LIVE setting wins.
-    await new SequenceProtocol(p).saveCurrent(kits.current);
+    const {kits,sequences:result}=await restoreComplete(p,bridge.validate(),before,desired,bridge.progress);
     bridge.setWorkspace(kits,false);set(result);
     bridge.status('Complete backup restored, verified and saved on FM1.');
    }catch(e){base=null;bridge.disconnect('Restore stopped. Reconnect and inspect actual data before retrying.');throw e;}
