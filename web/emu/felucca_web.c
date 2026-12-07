@@ -477,6 +477,8 @@ EXPORT int32_t web_ud_hit_state(uint32_t track,uint32_t pad,uint32_t layer,uint3
     const ud_voice_t *best=0;for(uint32_t k=0;k<UD_VOICES;++k){const ud_voice_t *v=&ud_device.voice[k];if(v->active&&v->track==track&&v->pad==pad&&v->layer==layer&&(!best||v->age>best->age))best=v;}
     if(!best)return -9999;switch(field){case 0:return best->hit_gain;case 1:return best->pitch16;case 2:return best->velocity;case 3:return best->wait;case 4:return 0;default:return -9999;}}
 EXPORT void web_sq_test_init(void){sq_init();}
+EXPORT uint32_t web_sq_management(uint32_t f){return f==0?sq_p:f==1?sq_s:f==2?sq_modal:f==3?sq_save_mode:f==4?sq_save_dest:f==5?sq_editor.dirty:0;}
+EXPORT const char *web_sq_notice(void){return sq_notice;}
 static int web_sq_long_row(void *ctx,uint32_t i,sqob_row_t *r){(void)ctx;*r=(sqob_row_t){(uint16_t)(256u+i%24u),0,1};return 0;}
 EXPORT int32_t web_sq_seed_long(void){
     sq_init();if(sq_running||!sq_store.ready)return -99;

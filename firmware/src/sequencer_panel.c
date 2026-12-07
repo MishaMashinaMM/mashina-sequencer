@@ -18,7 +18,7 @@ static void sq_store_request(uint32_t op,uint32_t slot);
 static void sq_msg(const char *s){str_cpy(sq_notice,s,sizeof sq_notice);ud_ui_dirty=1;}
 static int sq_newpat(uint32_t id){sq_pat_t *p=sq_cache_get(id,1);if(!p)return 0;memset(p,0,sizeof *p);p->used=1;p->len=16;str_cpy(p->name,"PATTERN",17);sq_cache_mark(id);return 1;}
 static void sq_newsong(uint32_t id){sq_s=id;sqse_new(&sq_editor,id+1u);}
-static void sq_init(void){if(sq_init_done)return;sq_init_done=1;sq_newsong(0);sq_live_defaults();if(sq_store_restore())sq_msg("STORAGE UNAVAILABLE");if(!sq_pat_cached(sq_p)&&sq_newpat(sq_p))sq_cache_flags[sq_cache_find(sq_p)]&=(uint8_t)~SQ_CACHE_DIRTY;}
+static void sq_init(void){if(sq_init_done)return;sq_init_done=1;sq_newsong(0);sq_live_defaults();if(sq_store_restore())sq_msg("STORAGE UNAVAILABLE");if(!sq_pat_cached(sq_p)&&sq_newpat(sq_p))sq_cache_flags[sq_cache_find(sq_p)]=SQ_CACHE_VALID|SQ_CACHE_PLACEHOLDER;}
 static uint32_t sq_refs(uint32_t p){
     uint32_t n=0;for(uint32_t k=0;k<16;k++)if(sq_live_pat[k]==p+1u)n++;
     if(sq_editor.meta.countpat==p+1u)n++;
@@ -208,8 +208,8 @@ static int sq_panel_input(uint32_t pressed){
                 else sq_msg("SONG LOAD ERROR");
             }
         }
-        else{uint32_t id=sq_pattern_turn(sq_p,d,1);
-            if(id!=sq_p){if(sq_cache_get(id,0)){sq_p=id;sq_step=0;if(sq_running&&!sq_run_mode)sq_pending_pattern=sq_p;}
+        else{uint32_t id=sq_pattern_turn(sq_p,d,0);
+            if(id!=sq_p){if(sq_cache_get(id,0)){uint32_t oldk=sq_cache_find(sq_p);if(oldk<SQ_CACHE_N&&(sq_cache_flags[oldk]&SQ_CACHE_PLACEHOLDER))sq_cache_flags[oldk]=0;sq_p=id;sq_step=0;if(sq_running&&!sq_run_mode)sq_pending_pattern=sq_p;}
             else sq_msg("SAVE A PATTERN FIRST");}}
         sq_action=0;ud_ui_dirty=1;
     }

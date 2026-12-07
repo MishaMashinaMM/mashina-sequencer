@@ -145,7 +145,9 @@ static int sqw_publish(void){
     if(kind==SQOB_SONG)(void)sqw_sweep(); /* old manifest is no longer published */
     if(kind==SQOB_PAT){
         if(!n)sq_store_remove_pattern(id-1u);
-        else{uint32_t k=sq_cache_find(id-1u);if(k<SQ_CACHE_N)sq_cache_flags[k]=0;
+        else{uint32_t current=sq_cache_find(sq_p);
+            if(current<SQ_CACHE_N&&(sq_cache_flags[current]&SQ_CACHE_PLACEHOLDER)){sq_cache_flags[current]=0;sq_p=id-1u;sq_step=0;}
+            uint32_t k=sq_cache_find(id-1u);if(k<SQ_CACHE_N)sq_cache_flags[k]=0;
             if(sq_p==id-1u&&!sq_cache_get(sq_p,0))return SQST_IO;
             sqb_refresh_pending=1;}
     }else if(kind==SQOB_SONG&&sq_s==id-1u){

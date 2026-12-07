@@ -19,7 +19,7 @@ static sq_pat_t sq_cache_pool[SQ_CACHE_POOL] __attribute__((section(".pool"),ali
 static volatile uint16_t sq_cache_id[SQ_CACHE_N];
 static volatile uint8_t sq_cache_flags[SQ_CACHE_N];
 static uint32_t sq_cache_age[SQ_CACHE_N],sq_cache_clock;
-enum {SQ_CACHE_VALID=1,SQ_CACHE_DIRTY=2};
+enum {SQ_CACHE_VALID=1,SQ_CACHE_DIRTY=2,SQ_CACHE_PLACEHOLDER=4};
 static uint8_t sq_cache_live_pin,sq_prefetch_miss;
 static volatile uint8_t sq_web_busy;
 static uint16_t sq_p;

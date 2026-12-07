@@ -73,7 +73,8 @@ press(5);assert.equal(e.web_ud_ui_state(0),6);turn(6,-20);assert.ok(e.web_sq_tes
 press(2);assert.equal(e.web_ud_ui_state(0),0);shot('08-env-map');
 for(const page of [1,2,7]){turn(0,1);assert.equal(e.web_ud_ui_state(0),page);}
 press(5);turn(0,7);assert.equal(e.web_sq_live_state(9),7);assert.equal(e.web_sq_live_state(10),1);shot('09-macros');turn(0,-1);assert.equal(e.web_sq_live_state(9),6);assert.equal(e.web_sq_live_state(10),0);turn(0,-6);
-press(9);turn(0,3);assert.equal(e.web_sq_live_state(8),3);turn(2,1);assert.equal(e.web_sq_live_state(8),0);
+press(9);turn(0,3);assert.equal(e.web_sq_live_state(8),3);
+press(7);turn(4,2);press(13);settle();assert.equal(e.web_sq_store_result(),0);assert.equal(e.web_sq_live_state(8),0);
 press(2);press(7);assert.equal(e.web_ud_ui_state(0),5);assert.equal(e.web_sq_live_state(11),0);shot('10-save');turn(0,1);assert.equal(e.web_sq_live_state(11),1);turn(0,1);assert.equal(e.web_sq_live_state(11),1);
 // Real song transport uses the assigned saved kit, not the direct runtime probe.
 assert.equal(e.web_ud_capture_track(0,0,1),0);press(3);assert.equal(e.web_ud_ui_state(0),8);
@@ -144,10 +145,10 @@ assert.equal(e.web_sq_test_get(0,0,31,0),128,'hidden hit survives shortening');
 press(9);turn(0,32);assert.equal(e.web_sq_live_state(8),15);press(4);turn(3,32);assert.equal(e.web_sq_test_length(0),32);
 assert.equal(e.web_sq_test_get(0,0,31,0),128);
 assert.ok(e.web_sq_test_encoded(0)>0);
-turn(4,1);press(13);let duplicate=e.web_sq_live_state(13);
+turn(4,1);press(13);assert.equal(e.web_sq_live_state(13),0,'copy does not select until confirmed');press(13);settle();let duplicate=e.web_sq_live_state(13);
 assert.notEqual(duplicate,0);assert.equal(e.web_sq_test_length(duplicate),32);
 assert.equal(e.web_sq_test_get(duplicate,0,16,0),128);assert.equal(e.web_sq_test_get(duplicate,0,31,0),128);
-press(12);press(9);turn(2,-20);
+press(9);turn(2,-20);
 for(let pad=0;pad<16;pad++)for(let step=0;step<32;step++)e.web_sq_test_hit(0,pad,step,0,0,0,0);
 for(const step of [0,15,16,31])e.web_sq_test_hit(0,0,step,100,0,0,1);
 assert.equal(e.web_sq_test_encoded(0),8+7+4*4);assert.equal(e.web_sq_test_encoding(),0);

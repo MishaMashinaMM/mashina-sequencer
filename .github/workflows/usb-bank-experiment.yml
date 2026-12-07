@@ -144,6 +144,7 @@ jobs:
           node tests/sequencer_preview_wasm_test.mjs
           node tests/sequencer_redraw_wasm_test.mjs
           node tests/sequencer_page_memory_wasm_test.mjs
+          node tests/sequencer_management_wasm_test.mjs
           node tests/sequencer_persistence_wasm_test.mjs
           node tests/sequencer_live_banks_wasm_test.mjs
           node tests/sequencer_browser_wasm_test.mjs

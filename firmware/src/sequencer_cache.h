@@ -11,7 +11,7 @@ static uint32_t sq_cache_find(uint32_t id){
     return SQ_CACHE_N;
 }
 static sq_pat_t *sq_pat_cached(uint32_t id){uint32_t k=sq_cache_find(id);return k<SQ_CACHE_N?sq_cache_ptr(k):0;}
-static void sq_cache_mark(uint32_t id){uint32_t k=sq_cache_find(id);if(k<SQ_CACHE_N)sq_cache_flags[k]|=SQ_CACHE_DIRTY;}
+static void sq_cache_mark(uint32_t id){uint32_t k=sq_cache_find(id);if(k<SQ_CACHE_N)sq_cache_flags[k]=(sq_cache_flags[k]|SQ_CACHE_DIRTY)&(uint8_t)~SQ_CACHE_PLACEHOLDER;}
 static int sq_cache_pinned(uint32_t k){
     uint32_t id=sq_cache_id[k];
     if(sq_cache_flags[k]&SQ_CACHE_DIRTY)return 1;
@@ -69,7 +69,7 @@ static uint32_t sq_pattern_neighbor(uint32_t id,int direction){
             }
         }
     }
-    for(uint32_t k=0;k<SQ_CACHE_N;k++)if(sq_cache_flags[k]&SQ_CACHE_VALID){
+    for(uint32_t k=0;k<SQ_CACHE_N;k++)if((sq_cache_flags[k]&SQ_CACHE_VALID)&&!(sq_cache_flags[k]&SQ_CACHE_PLACEHOLDER)){
         uint32_t v=sq_cache_id[k];
         if(direction>0&&(id==SQ_NO_PAT||v>id)&&(best==SQ_NO_PAT||v<best))best=v;
         if(direction<0&&(id==SQ_NO_PAT||v<id)&&(best==SQ_NO_PAT||v>best))best=v;

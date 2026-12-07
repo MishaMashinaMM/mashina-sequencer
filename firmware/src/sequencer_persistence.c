@@ -93,11 +93,11 @@ static void sq_store_request(uint32_t op,uint32_t slot){
 static void sq_store_remove_pattern(uint32_t id){
     uint32_t k=sq_cache_find(id);if(k<SQ_CACHE_N)sq_cache_flags[k]=0;
     if(sq_p==id){uint32_t next=sq_pattern_neighbor(SQ_NO_PAT,1);sq_p=next==SQ_NO_PAT?0:next;
-        if(!sq_cache_get(sq_p,1))sq_msg("SAVE A PATTERN FIRST");else if(next==SQ_NO_PAT)sq_cache_flags[sq_cache_find(sq_p)]&=(uint8_t)~SQ_CACHE_DIRTY;sq_step=0;}
-    if(ud_ui_page==UDUI_EDIT&&sq_edit_page)sqb_refresh_pending=1;
+        if(!sq_cache_get(sq_p,1))sq_msg("SAVE A PATTERN FIRST");else if(next==SQ_NO_PAT)sq_cache_flags[sq_cache_find(sq_p)]=SQ_CACHE_VALID|SQ_CACHE_PLACEHOLDER;sq_step=0;}
+    sqb_refresh_pending=1;
 }
 static void sq_store_remove_song(uint32_t slot){
-    (void)slot;uint32_t id=sq_song_neighbor(SQ_NO_PAT,1);sq_s=id==SQ_NO_PAT?0:id;
+    if(slot!=sq_s)return;uint32_t id=sq_song_neighbor(SQ_NO_PAT,1);sq_s=id==SQ_NO_PAT?0:id;
     if(sqse_open(&sq_editor,&sq_store,sq_s+1u))sq_newsong(sq_s);sq_row=0;
 }
 /* Called only from the existing quiet foreground store service, after
@@ -108,8 +108,8 @@ static void sq_store_remove_song(uint32_t slot){
 static int sq_store_pattern_named(uint32_t id){
     uint32_t src=sq_p;int fresh=sq_save_mode!=SQ_SAVE_OVERWRITE;
     sq_pat_t *p=sq_pat_cached(src);if(!p)return SQST_INVALID;
+    if(fresh&&sq_pattern_new_id()!=id)return SQST_INVALID;
     if(fresh&&id!=src){
-        if(sq_pattern_new_id()!=id)return SQST_INVALID;
         sq_pat_t *dst=sq_cache_get(id,1);if(!dst)return SQST_SMALL;
         if(sq_save_mode==SQ_SAVE_COPY)*dst=*p;
         p=dst;
@@ -121,12 +121,13 @@ static int sq_store_pattern_named(uint32_t id){
     int rc=sqob_pattern_save(&sq_store,id+1u,p,sq_code_buf,sizeof sq_code_buf);
     uint32_t k=sq_cache_find(id);
     if(rc){if(id!=src)sq_cache_flags[k]=0;else memcpy(p->name,old,17);return rc;}
-    sq_cache_flags[k]&=(uint8_t)~SQ_CACHE_DIRTY;
+    sq_cache_flags[k]=SQ_CACHE_VALID;
     if(fresh&&id!=src){
         /* SAVE AS NEW forks the edited contents, then reloads the original
          * committed pattern on demand. Preserve unsaved source drafts. */
-        if(sqob_pattern_exists(&sq_store,src+1u)==1||!(sq_cache_flags[sq_cache_find(src)]&SQ_CACHE_DIRTY))
-            sq_cache_flags[sq_cache_find(src)]=0;
+        uint32_t oldk=sq_cache_find(src);
+        if(oldk<SQ_CACHE_N&&((sq_save_mode==SQ_SAVE_COPY&&sqob_pattern_exists(&sq_store,src+1u)==1)||!(sq_cache_flags[oldk]&SQ_CACHE_DIRTY)))
+            sq_cache_flags[oldk]=0;
         sq_p=id;sq_step=0;
     }
     sqb_refresh_pending=1;return SQST_OK;
