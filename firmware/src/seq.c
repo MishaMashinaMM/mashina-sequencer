@@ -2427,6 +2427,7 @@ static void events_block(uint32_t n)
     if (midi_in_overflow) {                            /* a lost note-off must never leave a held note */
 #if FELUCCA_UNIFIED_DRUMS
         ud_panic(&ud_device);
+        if(sq_midi.source)sq_sync_disconnect(sq_midi.source);
 #endif
         mi_r = mi_w;
         memset(midi_sel_on, 0, sizeof midi_sel_on);

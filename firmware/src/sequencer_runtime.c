@@ -68,7 +68,7 @@ static uint32_t sq_hits_played;
 #include "sequencer_midi.h"
 static uint32_t sq_rand(void){sq_rng^=sq_rng<<13;sq_rng^=sq_rng>>17;sq_rng^=sq_rng<<5;return sq_rng;}
 static uint32_t sq_frames(uint32_t bpm){return sq_midi.source?SQ_SYNC_STEP:(FS*15u+bpm/2u)/bpm;}
-static void sq_stop(void){sq_running=0;sq_sync_wait=sq_sync_paused=sq_sync_remote=0;sq_tx_flush=1;sq_cache_live_pin=0;if(sq_run_mode==2){sq_live_on=sq_live_stop=0;sq_live_key=sq_live_queued=255;sq_live_queue_pat=0;}}
+static void sq_stop(void){sq_running=0;sq_sync_wait=sq_sync_paused=sq_sync_remote=0;sq_tx_restart=0;sq_tx_flush=1;sq_cache_live_pin=0;if(sq_run_mode==2){sq_live_on=sq_live_stop=0;sq_live_key=sq_live_queued=255;sq_live_queue_pat=0;}}
 static void sq_choose_next(void){
     sq_next_epoch++;sq_next_ready=1;sq_next_need_row=sq_next_random=0;
     sq_next_valid=1;sq_next_play_row=sq_play_row;sq_next_count=sq_count_left;
@@ -249,10 +249,11 @@ static uint32_t sq_sync_tick(uint32_t n){
         if(sq_tx_started&&(!running||!sq_midi.transport_tx)){
             if(sq_tx_rt(0xfcu))sq_tx_started=0;
         }
-        if(running&&!sq_tx_was_running&&sq_midi.transport_tx){
+        if(running&&(!sq_tx_was_running||sq_tx_restart)&&sq_midi.transport_tx){
             sq_tx_acc=0;sq_tx_grid=0;
-            if(sq_tx_rt(0xfau))sq_tx_started=1;
-            if(sq_midi.clock_out)sq_tx_rt(0xf8u);
+            if(sq_tx_rt(0xfau)){sq_tx_started=1;sq_tx_restart=0;
+                if(sq_midi.clock_out)sq_tx_rt(0xf8u);}
+            else sq_tx_restart=1;
         }else if(sq_midi.clock_out){
             uint32_t bpm=sq_live_on?sq_live_bpm:sq_editor.meta.bpm;
             if(!bpm)bpm=120;

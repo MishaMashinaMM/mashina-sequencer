@@ -37,6 +37,9 @@ assert.ok(count>=47&&count<=49,'120 BPM one second pulse count '+count);
 assert.ok(events.some(x=>x[0]===0x99&&x[2]===87),'pad hit velocity');assert.ok(events.some(x=>x[0]===0x99&&x[2]===99),'second simultaneous hit');
 for(const on of events.filter(x=>x[0]===0x99))assert.ok(events.some(x=>x[0]===0x89&&x[1]===on[1]),'note off');
 assert.equal(e.web_sq_test_state(2),0,'local audio disabled');
+events=[];e.web_buttons(1<<10);render(36000);e.web_buttons(0);settle();
+assert.ok(events.some(x=>x[0]===0xfa),'hold PLAY sends START on restart');
+assert.ok(!events.some(x=>x[0]===0xfc),'restart has no intermediate STOP');
 events=[];e.web_sq_test_stop();render(1024);assert.ok(events.some(x=>x[0]===0xfc));
 press(5);turn(0,8-e.web_sq_live_state(9));turn(3,1);assert.equal(s(0),1);
 press(9);events=[];clock(2,0xfa);render(512);assert.equal(running(),0,'wrong transport source');
@@ -63,6 +66,12 @@ press(9);events=[];render(10000);e.web_sq_test_start(0);
 assert.equal(s(8),3);render(12000);assert.equal(s(8),0);assert.equal(running(),1);
 e.web_sq_test_stop();render(10000);assert.equal(events.filter(x=>x[0]===0xfa||x[0]===0xfc).length,0);
 assert.ok(events.filter(x=>x[0]===0xf8).length>=33);
+// External clock-only ignores remote transport bytes while retaining phase.
+e=await boot();press(5);turn(0,8-e.web_sq_live_state(9));turn(3,1);turn(5,-1);assert.equal(s(2),0);
+press(9);clock(1,0xfa);pulse(1);assert.equal(running(),0);press(10);
+for(let j=0;j<8;j++)pulse(1);assert.equal(running(),1);assert.equal(s(8),0);
+clock(1,0xfc);pulse(1);assert.equal(s(9),0);
+clock(1,0xfa);pulse(1);assert.equal(s(8),0);assert.equal(running(),1);
 // A locally prepared song can be restarted by incoming START on the
 // very first external pulse, including count-in and per-row BPM overrides.
 e=await boot();assert.equal(e.web_ud_capture_track(0,0,1),0);

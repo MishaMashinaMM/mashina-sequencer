@@ -13,7 +13,7 @@ static uint8_t sq_sync_grid,sq_sync_config_source;
 static uint32_t sq_sync_last,sq_sync_period_q8,sq_sync_phase,sq_sync_rendered;
 static volatile uint16_t sq_sync_bpm;
 static uint32_t sq_tx_acc;
-static uint8_t sq_tx_started,sq_tx_was_running,sq_tx_channel,sq_tx_flush,sq_tx_active,sq_tx_grid;
+static uint8_t sq_tx_started,sq_tx_was_running,sq_tx_channel,sq_tx_flush,sq_tx_active,sq_tx_grid,sq_tx_restart;
 static uint16_t sq_tx_gate[128];
 static int sq_usb_send(uint32_t pkt,uint32_t reserve);
 static int sq_usb_connected(void);
@@ -49,7 +49,7 @@ static void sq_midi_hit(uint32_t pad,uint32_t vel){
     if(sq_usb_send(sq_midi_packet(0x90u|(sq_tx_channel-1u),note,vel),16u))
         {sq_tx_gate[note]=(uint16_t)((uint32_t)FS*sq_midi.gate/1000u);sq_tx_active++;}
 }
-static void sq_sync_arm(void){sq_sync_wait=sq_midi.source?1:(sq_midi.clock_out&&!sq_midi.transport_tx&&sq_usb_connected()?3:0);sq_sync_paused=0;sq_tx_flush=1;}
+static void sq_sync_arm(void){sq_sync_wait=sq_midi.source?1:(sq_midi.clock_out&&!sq_midi.transport_tx&&sq_usb_connected()?3:0);sq_sync_paused=0;sq_tx_flush=sq_tx_restart=1;}
 static void sq_sync_reset_grid(void){
     sq_sync_seen=0;sq_sync_grid=0;sq_sync_phase=sq_sync_rendered=0;
 }
