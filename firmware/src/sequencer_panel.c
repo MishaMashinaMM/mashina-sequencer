@@ -9,7 +9,11 @@ static uint32_t sq_sel_press;
 static char sq_name[17],sq_notice[40];
 enum {SQ_SAVE_OVERWRITE,SQ_SAVE_COPY,SQ_SAVE_NEW};
 static uint8_t sq_save_mode;
-static uint16_t sq_save_dest;
+static int udl_recall(uint32_t slot);
+static uint16_t sq_save_dest,sq_leave_dest;
+static uint8_t sq_leave_new,sq_leave_choice;
+static int sq_switch_song(uint32_t id){if(sqse_open(&sq_editor,&sq_store,id+1u))return SQST_IO;sq_s=id;sq_row=0;udl_recall(sq_editor.meta.kit-1);return 0;}
+static void sq_leave_prompt(uint32_t id,uint32_t fresh){sq_leave_dest=id;sq_leave_new=fresh;sq_leave_choice=0;sq_modal=0;sq_confirm=7;sq_notice[0]=0;ud_ui_dirty=1;}
 static int udl_recall(uint32_t slot);
 static int sq_store_restore(void);
 static int sq_store_busy(void);
@@ -174,7 +178,7 @@ static int sq_panel_input(uint32_t pressed){
             uint32_t n=16;while(n&&sq_name[n-1]==' ')n--;
             if(!n)sq_msg("ENTER A NAME");
             else if(sq_save_dest==SQ_NO_PAT)sq_msg("NO FREE ID");
-            else if(sq_modal==2&&sq_save_mode==SQ_SAVE_NEW&&sq_editor.dirty)sq_msg("SAVE SONG FIRST");
+            else if(sq_modal==2&&sq_save_mode==SQ_SAVE_NEW&&sq_editor.dirty){sq_name[n]=0;sq_leave_prompt(sq_save_dest,1);}
             else{
                 sq_name[n]=0;uint32_t op=sq_modal;
                 sq_modal=0;
@@ -183,6 +187,17 @@ static int sq_panel_input(uint32_t pressed){
         }
         if(SB(B_OCTDN))sq_modal=0;
         if(d||pressed)ud_ui_dirty=1;return 1;
+    }
+    if(sq_confirm==7){
+        int32_t d=panel_enc(EN_K2);if(d){sq_leave_choice=clamp((int32_t)sq_leave_choice+d,0,2);ud_ui_dirty=1;}
+        if(SB(B_OCTDN)||SB(B_OCTUP)){
+            sq_confirm=0;ud_ui_dirty=1;
+            if(SB(B_OCTDN)||sq_leave_choice==2)sq_msg("CANCELLED");
+            else if(sq_running)sq_msg("STOP TRANSPORT FIRST");
+            else if(sq_leave_choice==0)sq_store_request(9,sq_leave_dest);
+            else if(sq_leave_new)sq_store_request(8,sq_leave_dest);
+            else if(sq_switch_song(sq_leave_dest))sq_msg("SONG LOAD ERROR");
+        }return 1;
     }
     if(sq_confirm){
         if(sq_running){sq_confirm=0;sq_msg("STOP TO CHANGE STRUCTURE");return 1;}
@@ -203,9 +218,8 @@ static int sq_panel_input(uint32_t pressed){
             uint32_t id=sq_song_turn(sq_s,d);
             if(id!=sq_s){
                 if(sq_running)sq_msg("STOP TO CHANGE SONG");
-                else if(sq_editor.dirty)sq_msg("SAVE SONG FIRST");
-                else if(!sqse_open(&sq_editor,&sq_store,id+1u)){sq_s=id;sq_row=0;udl_recall(sq_editor.meta.kit-1);}
-                else sq_msg("SONG LOAD ERROR");
+                else if(sq_editor.dirty){sq_leave_prompt(id,0);return 1;}
+                else if(sq_switch_song(id))sq_msg("SONG LOAD ERROR");
             }
         }
         else{uint32_t id=sq_pattern_turn(sq_p,d,0);
@@ -499,6 +513,12 @@ static int sq_panel_draw(void){
         cv_text_in(0,71,232,&AF_S,b,T_TEXT,bg);
         cv_text_in(0,94,232,&AF_X,sq_notice[0]?sq_notice:"OCT+ SAVE / OCT- CANCEL",T_TEXT,bg);cv_blit(4,64);
     }
-    if(sq_confirm){cv_begin(220,74,RGB(25,25,25));cv_rect(0,0,220,2,T_VALUE);cv_text_in(0,10,220,&AF_M,sq_confirm==6?"CLEAR FOR RECORD?":sq_confirm==1?"CLEAR HITS?":sq_confirm==2?"DELETE PATTERN?":sq_confirm==3?"CLEAR SONG?":sq_confirm==4?"DELETE SONG?":"REMOVE ENTRY?",T_VALUE,RGB(25,25,25));if(sq_confirm<=2){fmt_int(b,sq_refs(sq_p));str_cpy(b+str_len(b)," REFERENCES",12);cv_text_in(0,31,220,&AF_S,b,T_TEXT,RGB(25,25,25));}cv_text_in(0,53,220,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));cv_blit(10,81);}
+    if(sq_confirm==7){
+        uint16_t bg=RGB(25,25,25);cv_begin(232,100,bg);cv_rect(0,0,232,2,T_VALUE);
+        cv_text_in(0,8,232,&AF_M,"UNSAVED SONG",T_VALUE,bg);
+        str_cpy(b,sq_leave_new?"NEW SONG ":"OPEN SONG ",sizeof b);sq_format_ref(b+str_len(b),sq_leave_dest+1u);cv_text_in(0,31,232,&AF_S,b,T_TEXT,bg);
+        cv_text(8,55,&AF_X,"K2",T_MID);cv_text_in(38,49,184,&AF_M,sq_leave_choice==0?"SAVE":sq_leave_choice==1?"DISCARD":"CANCEL",T_VALUE,bg);
+        cv_text_in(0,79,232,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,bg);cv_blit(4,70);
+    }else if(sq_confirm){cv_begin(220,74,RGB(25,25,25));cv_rect(0,0,220,2,T_VALUE);cv_text_in(0,10,220,&AF_M,sq_confirm==6?"CLEAR FOR RECORD?":sq_confirm==1?"CLEAR HITS?":sq_confirm==2?"DELETE PATTERN?":sq_confirm==3?"CLEAR SONG?":sq_confirm==4?"DELETE SONG?":"REMOVE ENTRY?",T_VALUE,RGB(25,25,25));if(sq_confirm<=2){fmt_int(b,sq_refs(sq_p));str_cpy(b+str_len(b)," REFERENCES",12);cv_text_in(0,31,220,&AF_S,b,T_TEXT,RGB(25,25,25));}cv_text_in(0,53,220,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));cv_blit(10,81);}
     ui.force=0;return 1;
 }

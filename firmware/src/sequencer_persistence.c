@@ -135,7 +135,7 @@ static int sq_store_pattern_named(uint32_t id){
 static int sq_store_song_named(uint32_t id){
     if(sq_save_mode!=SQ_SAVE_OVERWRITE&&sq_song_new_id()!=id)return SQST_INVALID;
     if(sq_save_mode==SQ_SAVE_NEW){
-        if(sq_editor.dirty)return SQST_INVALID;
+        /* Explicit DISCARD may leave the source dirty until the new manifest commits. */
         sqob_song_t v={0};str_cpy(v.name,sq_name,17);v.bpm=120;v.kit=1;v.repeat=1;v.level=100;v.count=1;
         int rc=sqob_song_save(&sq_store,id+1u,&v,0,0,sq_code_buf,sizeof sq_code_buf);if(rc)return rc;
         rc=sqse_open(&sq_editor,&sq_store,id+1u);if(!rc){sq_s=id;sq_row=0;}return rc;
@@ -158,8 +158,12 @@ static int sq_store_poll(void){
     else if(op==6){uint8_t raw[9]={1};memcpy(raw+1,&sq_midi,sizeof sq_midi);rc=sqst_put(&sq_store,SQ_SYNC_KEY,raw,sizeof raw);}
     else if(op==7&&i<SQ_ID_LIMIT)rc=sq_store_pattern_named(i);
     else if(op==8&&i<SQ_ID_LIMIT)rc=sq_store_song_named(i);
+    else if(op==9&&i<SQ_ID_LIMIT){
+        rc=sqse_save(&sq_editor,&sq_store,sq_code_buf,sizeof sq_code_buf);
+        if(!rc){if(sq_leave_new)rc=sq_store_song_named(i);else rc=sq_switch_song(i);}
+    }
     /* Manifest commit is final even if optional orphan cleanup fails. */
-    if(!rc&&(op==2||op==5||op==8))(void)sqob_sweep(&sq_store);
+    if(!rc&&(op==2||op==5||op==8||op==9))(void)sqob_sweep(&sq_store);
     udl_io=0;sq_store_result=rc;sq_store_req=0;
     if(!sq_store.ready)(void)sq_store_mount();
     sq_msg(!rc?(op==4||op==5?"DELETED":"SAVED"):rc==SQOB_REFERENCED?sq_ref_message(reason):rc==SQST_SMALL?"SAVE PATTERNS FIRST":rc==SQST_FULL?"STORAGE FULL":rc==SQST_INVALID?"SAVE REFERENCED PATTERNS FIRST":"STORAGE ERROR");

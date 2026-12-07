@@ -42,7 +42,7 @@ EDIT 2/2 is the saved-pattern browser. SELECT changes EDIT pages; PRESET scrolls
 
 ## 4. Songs
 
-Press LFO and use SELECT to access four pages. PRESET chooses the song. Save changes before switching songs.
+Press LFO and use SELECT to access four pages. PRESET browses existing songs only. SAVE opens the naming dialog: K2 selects OVERWRITE, SAVE AS NEW or NEW; SELECT moves the character cursor, K1 changes the character, OCT+ confirms, OCT− cancels. New objects use the lowest available ID. When switching songs or creating a NEW song with unsaved edits, choose SAVE, DISCARD or CANCEL with K2 and confirm with OCT+. SAVE writes the current song before continuing; DISCARD leaves its last saved version intact; CANCEL keeps editing. OCT− also cancels.
 
 | Page | K1 / K2 / K3 / K4 |
 | --- | --- |
