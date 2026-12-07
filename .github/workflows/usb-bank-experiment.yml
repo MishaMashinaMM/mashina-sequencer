@@ -142,6 +142,7 @@ jobs:
           node tests/drum_smp_wire_wasm_test.mjs
           node tests/single_track_wasm_test.mjs
           node tests/sequencer_preview_wasm_test.mjs
+          node tests/sequencer_redraw_wasm_test.mjs
           node tests/sequencer_persistence_wasm_test.mjs
           node tests/sequencer_live_banks_wasm_test.mjs
           node tests/sequencer_browser_wasm_test.mjs

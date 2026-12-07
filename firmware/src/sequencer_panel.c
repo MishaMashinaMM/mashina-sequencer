@@ -240,30 +240,84 @@ static int sq_panel_input(uint32_t pressed){
     return 1;
 #undef SB
 }
+/* LCD transfers, not canvas clears, cause the visible blanking on the
+ * physical panel. Retain signatures of independently composed regions.
+ * Clear only on layout/overlay transitions, wake or explicit invalidation.
+ * No extra framebuffer: the existing canvas is reused for changed strips. */
+static uint32_t sq_draw_layout=~0u,sq_draw_region;
+static uint32_t sq_draw_keys[32],sq_draw_sigs[32];
+static uint8_t sq_draw_full;
+static void sq_draw_begin(uint32_t layout){
+    sq_draw_full=ui.force||sq_draw_layout!=layout;
+    sq_draw_layout=layout;sq_draw_region=0;
+    if(sq_draw_full){memset(sq_draw_keys,0,sizeof sq_draw_keys);lcd_fill(0,0,240,240,T_BG);}
+    ui.force=sq_draw_full;
+}
+static int sq_region_changed(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint32_t sig){
+    uint32_t k=sq_draw_region++,key=x|(y<<8)|(w<<16)|(h<<24);
+    if(k>=32u)return 1;
+    int changed=sq_draw_full||sq_draw_keys[k]!=key||sq_draw_sigs[k]!=sig;
+    sq_draw_keys[k]=key;sq_draw_sigs[k]=sig;return changed;
+}
+static void sq_blit(uint32_t x,uint32_t y){
+    uint32_t sig=2166136261u;
+    for(uint32_t i=0;i<cv_w*cv_h;i++)sig=(sig^cv_px[i])*16777619u;
+    if(sq_region_changed(x,y,cv_w,cv_h,sig))cv_blit(x,y);
+}
+static void sq_text_line(uint32_t x,uint32_t y,uint32_t w,const aafont_t *f,const char *s,uint16_t c,uint16_t bg,int align){
+    cv_begin(w,f->h,bg);cv_text(align?ink_in(f,s,(int32_t)w):0,0,f,s,c);sq_blit(x,y);
+}
+static uint16_t sq_row_bg(uint32_t pad){return pad==sq_pad?RGB(48,48,48):pad&1?RGB(23,23,23):RGB(36,36,36);}
+/* One canvas per vertical step strip. Its exact signature encodes the
+ * visible hit mask, length, edit selection and play cursor. Normal playback
+ * updates only the two strips containing the old and new cursor. */
+static void sq_grid_draw(const sq_pat_t *p,uint32_t base,uint32_t cursor){
+    if(sq_region_changed(0,41,22,160,sq_pad)){
+        cv_begin(22,160,T_BG);
+        for(uint32_t pad=0;pad<16;pad++){uint16_t bg=sq_row_bg(pad);char b[8];cv_rect(0,pad*10,22,10,bg);fmt_int(b,pad+1);cv_text_in(1,pad*10+CAP_IN(X,10),18,&AF_X,b,pad==sq_pad?T_VALUE:T_MID,bg);}
+        cv_blit(0,41);
+    }
+    for(uint32_t st=0;st<16;st++){
+        uint32_t pos=base+st,mask=0;
+        for(uint32_t pad=0;pad<16;pad++)if(p->hit[pad][pos].vel)mask|=1u<<pad;
+        uint32_t sig=mask|((uint32_t)sq_pad<<16)|((pos>=p->len)<<20)|((pos==sq_step)<<21)|((pos==cursor)<<22);
+        uint32_t x=22+st*13;
+        if(!sq_region_changed(x,41,13,160,sig))continue;
+        cv_begin(13,160,T_BG);
+        for(uint32_t pad=0;pad<16;pad++){
+            uint32_t y=pad*10;cv_rect(0,y,13,10,sq_row_bg(pad));
+            uint16_t col=pos>=p->len?RGB(18,18,18):mask&(1u<<pad)?T_VALUE:pos%4==0?RGB(67,67,67):RGB(44,44,44);
+            cv_rect(0,y+1,11,8,col);if(pos==cursor)cv_rect(0,y+1,1,8,T_TEXT);if(pad==sq_pad&&pos==sq_step)cv_frame(0,y,11,10,T_TEXT);
+        }cv_blit(x,41);
+    }
+    if(sq_region_changed(230,41,10,160,sq_pad)){
+        cv_begin(10,160,T_BG);for(uint32_t pad=0;pad<16;pad++)cv_rect(0,pad*10,10,10,sq_row_bg(pad));cv_blit(230,41);
+    }
+}
 static void sq_value(uint32_t k,const char *label,int32_t val,uint32_t y,uint32_t h){char b[20];fmt_int(b,val);sq_card(k,label,b,y,h);}
 static void sq_pct(uint32_t k,const char *label,int32_t val,uint32_t y,uint32_t h){char b[20];udg_num(b,val,0);str_cpy(b+str_len(b),"%",2);sq_card(k,label,b,y,h);}
-static void sq_inline(uint32_t k,const char *label,const char *val,uint32_t y){uint16_t bg=RGB(36,36,36);cv_begin(115,10,bg);char b[3]={'K',(char)('1'+k),0};cv_text(2,CAP_IN(X,10),&AF_X,b,T_VALUE);cv_text(19,CAP_IN(X,10),&AF_X,label,T_TEXT);cv_text_r(112,CAP_IN(X,10),&AF_X,val,T_VALUE,bg);cv_blit(3+(k&1)*119,y+(k>>1)*10);}
+static void sq_inline(uint32_t k,const char *label,const char *val,uint32_t y){uint16_t bg=RGB(36,36,36);cv_begin(115,10,bg);char b[3]={'K',(char)('1'+k),0};cv_text(2,CAP_IN(X,10),&AF_X,b,T_VALUE);cv_text(19,CAP_IN(X,10),&AF_X,label,T_TEXT);cv_text_r(112,CAP_IN(X,10),&AF_X,val,T_VALUE,bg);sq_blit(3+(k&1)*119,y+(k>>1)*10);}
 static void sq_format_ref(char *b,uint32_t ref){if(ref<1000u){b[0]='0'+ref/100;b[1]='0'+ref/10%10;b[2]='0'+ref%10;b[3]=0;}else fmt_int(b,ref);}
 static void sq_live_label(char *b,uint32_t ref){if(!ref){str_cpy(b,"EMPTY",24);return;}sq_format_ref(b,ref);uint32_t n=str_len(b);b[n++]=' ';if(!sq_pattern_name(ref-1u,b+n))str_cpy(b+n,"MISSING",17);}
 static void sq_live_settings_draw(int compact){char b[24];const char *unit;fmt_int(b,sq_sync_bpm_display(sq_live_bpm));draw_engine_grid_cell_sized(0,sq_midi.source?"EXT BPM":"BPM",b,T_VALUE,(sq_live_bpm-30)*1000/270,0,compact);fmt_int(b,sq_live_level);str_cpy(b+str_len(b),"%",2);draw_engine_grid_cell_sized(1,"LEVEL",b,T_VALUE,sq_live_level*10,0,compact);djf_format(song.g[G_DJF],b,&unit);str_cpy(b+str_len(b),unit,sizeof b-str_len(b));draw_engine_grid_cell_sized(2,"DJ FILTER",b,T_VALUE,-1,0,compact);udg_num(b,sq_live_trn,1);draw_engine_grid_cell_sized(3,"TRANSPOSE",b,T_VALUE,(sq_live_trn+36)*1000/72,0,compact);}
 static int sq_live_draw(void){
     if(ud_ui_page!=UDUI_LIVE)return 0;static uint32_t last=~0u,last_reps=~0u,last_sync=~0u;uint32_t sig=((uint32_t)sq_live_on<<24)|((uint32_t)sq_live_stop<<23)|((uint32_t)sq_running<<22)|((uint32_t)sq_live_key<<12)|((uint32_t)sq_live_queued<<4)|sq_play_step;
     uint32_t sync=sq_sync_bpm|((uint32_t)sq_sync_wait<<16)|((uint32_t)sq_sync_paused<<20);
-    if(sig!=last||last_reps!=sq_live_reps||sync!=last_sync){last=sig;last_reps=sq_live_reps;last_sync=sync;ud_ui_dirty=1;}if(!ud_ui_dirty&&!ui.force)return 1;ud_ui_dirty=0;ui.force=1;ud_ui_edit_signature=~0u;ud_glo_drawn=255;lcd_fill(0,0,240,240,T_BG);char b[32];
+    if(sig!=last||last_reps!=sq_live_reps||sync!=last_sync){last=sig;last_reps=sq_live_reps;last_sync=sync;ud_ui_dirty=1;}if(!ud_ui_dirty&&!ui.force)return 1;ud_ui_dirty=0;ud_ui_edit_signature=~0u;ud_glo_drawn=255;sq_draw_begin(0x100u|(sq_live_on?4u:sq_live_page));char b[32];
     if(sq_live_on){
-        draw_text_line(3,1,234,&AF_M,"LIVE PERFORMANCE",T_VALUE,T_BG,1);
+        sq_text_line(3,1,234,&AF_M,"LIVE PERFORMANCE",T_VALUE,T_BG,1);
         if(sq_running){
             cv_begin(240,19,T_BG);sq_live_label(b,sq_play_pattern+1);cv_text_fit(3,0,&AF_M,b,T_TEXT,T_BG,163);
             b[0]='x';fmt_int(b+1,sq_live_reps);if(sq_live_reps==999999u)str_cpy(b+str_len(b),"+",2);
-            cv_text_r(237,CAP_IN(S,19),&AF_S,b,T_TEXT,T_BG);cv_blit(0,19);
-        }else draw_text_line(3,19,234,&AF_M,"PRESS WHITE KEY",T_TEXT,T_BG,0);
+            cv_text_r(237,CAP_IN(S,19),&AF_S,b,T_TEXT,T_BG);sq_blit(0,19);
+        }else sq_text_line(3,19,234,&AF_M,"PRESS WHITE KEY",T_TEXT,T_BG,0);
         if(sq_sync_paused)str_cpy(b,"CLOCK STOP",sizeof b);else if(sq_sync_wait)str_cpy(b,"CLOCK WAIT",sizeof b);else if(sq_live_stop)str_cpy(b,"STOP AT END",sizeof b);else if(sq_live_queued<16)sq_live_label(b,sq_live_queue_pat+1u);else str_cpy(b,"NO QUEUED PATTERN",sizeof b);
-        draw_text_line(3,38,234,&AF_S,b,T_VALUE,T_BG,0);cv_begin(240,9,T_BG);uint32_t steps=sq_running&&sq_pat_cached(sq_play_pattern)->len>16u?SQ_STEPS:16u,cell=steps==SQ_STEPS?7u:15u;for(uint32_t st=0;st<steps;st++)cv_rect(3+st*cell,1,cell-2u,7,sq_running&&st==sq_play_step?T_TEXT:sq_running&&st<sq_pat_cached(sq_play_pattern)->len?T_VALUE:RGB(42,42,42));cv_blit(0,54);sq_live_settings_draw(1);
-        draw_text_line(3,205,234,&AF_X,sq_notice[0]?sq_notice:"PRESET: BANK / SEL: STOP AT END",T_TEXT,T_BG,0);
-        cv_begin(240,18,T_BG);cv_rect(3,1,234,16,T_VALUE);str_cpy(b,"BANK ",sizeof b);fmt_int(b+5,sq_live_bank+1u);str_cpy(b+str_len(b),"/16",4);cv_text(8,1,&AF_S,b,T_INK);cv_text_r(232,1,&AF_S,"PRESET",T_INK,T_VALUE);cv_blit(0,222);
-    }else if(sq_live_page==1){draw_text_line(3,1,234,&AF_M,"LIVE SETTINGS",T_VALUE,T_BG,1);sq_live_settings_draw(0);}
+        sq_text_line(3,38,234,&AF_S,b,T_VALUE,T_BG,0);cv_begin(240,9,T_BG);uint32_t steps=sq_running&&sq_pat_cached(sq_play_pattern)->len>16u?SQ_STEPS:16u,cell=steps==SQ_STEPS?7u:15u;for(uint32_t st=0;st<steps;st++)cv_rect(3+st*cell,1,cell-2u,7,sq_running&&st==sq_play_step?T_TEXT:sq_running&&st<sq_pat_cached(sq_play_pattern)->len?T_VALUE:RGB(42,42,42));sq_blit(0,54);sq_live_settings_draw(1);
+        sq_text_line(3,205,234,&AF_X,sq_notice[0]?sq_notice:"PRESET: BANK / SEL: STOP AT END",T_TEXT,T_BG,0);
+        cv_begin(240,18,T_BG);cv_rect(3,1,234,16,T_VALUE);str_cpy(b,"BANK ",sizeof b);fmt_int(b+5,sq_live_bank+1u);str_cpy(b+str_len(b),"/16",4);cv_text(8,1,&AF_S,b,T_INK);cv_text_r(232,1,&AF_S,"PRESET",T_INK,T_VALUE);sq_blit(0,222);
+    }else if(sq_live_page==1){sq_text_line(3,1,234,&AF_M,"LIVE SETTINGS",T_VALUE,T_BG,1);sq_live_settings_draw(0);}
     else if(!sq_live_page){
-        draw_text_line(3,1,234,&AF_M,"LIVE PATTERNS",T_VALUE,T_BG,1);
+        sq_text_line(3,1,234,&AF_M,"LIVE PATTERNS",T_VALUE,T_BG,1);
         /* All 16 keys remain visible: 01..08 left, 09..16 right.
          * Separate canvases preserve the existing LCD scratch size. */
         for(uint32_t col=0;col<2;col++){
@@ -274,37 +328,37 @@ static int sq_live_draw(void){
                 cv_rect(0,y,115,16,bg);b[0]='0'+(k+1)/10;b[1]='0'+(k+1)%10;b[2]=0;
                 cv_text(3,y+CAP_IN(X,16),&AF_X,b,ink);
                 sq_live_label(b,sq_live_pat[k]);cv_text_fit(24,y+CAP_IN(X,16),&AF_X,b,ink,bg,88);
-            }cv_blit(3+col*119,26);
+            }sq_blit(3+col*119,26);
         }
         if(sq_live_pat[sq_live_pick])fmt_int(b,sq_live_pat[sq_live_pick]);else str_cpy(b,"EMPTY",6);sq_inline(0,"PAT",b,181);
         fmt_int(b,sq_live_pick+1);sq_inline(1,"MOVE",b,181);
-        draw_text_line(3,198,234,&AF_X,sq_notice[0]?sq_notice:"PRESET: BANK / OCT- CLEAR",T_TEXT,T_BG,0);
+        sq_text_line(3,198,234,&AF_X,sq_notice[0]?sq_notice:"PRESET: BANK / OCT- CLEAR",T_TEXT,T_BG,0);
     }else{
-        draw_text_line(3,1,234,&AF_M,"LIVE MIDI MAP",T_VALUE,T_BG,1);
+        sq_text_line(3,1,234,&AF_M,"LIVE MIDI MAP",T_VALUE,T_BG,1);
         uint32_t first=sq_live_pick>=10?sq_live_pick-9:0;
         cv_begin(240,150,T_BG);cv_text(5,0,&AF_X,"KEY",T_MID);cv_text(48,0,&AF_X,sq_live_page==2?"CHANNEL":"PATTERN",T_MID);if(sq_live_page==2)cv_text(163,0,&AF_X,"NOTE",T_MID);
         for(uint32_t row=0;row<10;row++){uint32_t k=first+row;if(k>=16)break;uint32_t y=10+row*14;uint16_t bg=k==sq_live_pick?T_VALUE:k&1?RGB(23,23,23):RGB(36,36,36),ink=k==sq_live_pick?T_INK:T_TEXT;cv_rect(0,y,240,14,bg);fmt_int(b,k+1);cv_text(5,y+CAP_IN(X,14),&AF_X,b,ink);
             if(sq_live_page==2){fmt_int(b,sq_live_ch[k]);cv_text(48,y+CAP_IN(X,14),&AF_X,b,ink);fmt_int(b,sq_live_note[k]);cv_text(163,y+CAP_IN(X,14),&AF_X,b,ink);}else{sq_live_label(b,sq_live_pat[k]);cv_text_fit(48,y+CAP_IN(X,14),&AF_X,b,ink,bg,185);}
-        }cv_blit(0,26);
+        }sq_blit(0,26);
         if(sq_live_page==2){fmt_int(b,sq_live_ch[sq_live_pick]);sq_inline(0,"CH",b,181);fmt_int(b,sq_live_note[sq_live_pick]);sq_inline(1,"NOTE",b,181);}else{if(sq_live_pat[sq_live_pick])fmt_int(b,sq_live_pat[sq_live_pick]);else str_cpy(b,"EMPTY",6);sq_inline(0,"PAT",b,181);fmt_int(b,sq_live_pick+1);sq_inline(1,"MOVE",b,181);}
-        draw_text_line(3,198,234,&AF_X,sq_notice[0]?sq_notice:sq_live_page==2?"PRESET: BANK / ALGO: KEY":"PRESET: BANK / OCT- CLEAR",T_TEXT,T_BG,0);
+        sq_text_line(3,198,234,&AF_X,sq_notice[0]?sq_notice:sq_live_page==2?"PRESET: BANK / ALGO: KEY":"PRESET: BANK / OCT- CLEAR",T_TEXT,T_BG,0);
     }
-    if(!sq_live_on){cv_begin(240,18,T_BG);cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"SEL",T_INK,T_VALUE);str_cpy(b,"BANK ",sizeof b);fmt_int(b+5,sq_live_bank+1u);str_cpy(b+str_len(b),"/16",4);if(sq_live_dirty)str_cpy(b+str_len(b)," *",3);cv_text(51,1,&AF_S,b,T_TEXT);fmt_int(b,sq_live_page+1);str_cpy(b+str_len(b),"/3",3);cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);cv_blit(0,222);}
+    if(!sq_live_on){cv_begin(240,18,T_BG);cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"SEL",T_INK,T_VALUE);str_cpy(b,"BANK ",sizeof b);fmt_int(b+5,sq_live_bank+1u);str_cpy(b+str_len(b),"/16",4);if(sq_live_dirty)str_cpy(b+str_len(b)," *",3);cv_text(51,1,&AF_S,b,T_TEXT);fmt_int(b,sq_live_page+1);str_cpy(b+str_len(b),"/3",3);cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);sq_blit(0,222);}
     ui.force=0;return 1;
 }
 static int sqb_draw(void){
     if(ud_ui_page!=UDUI_EDIT||!sq_edit_page)return 0;
     static uint8_t last_running=255;if(last_running!=sq_running){last_running=sq_running;ud_ui_dirty=1;}
     if(!ud_ui_dirty&&!ui.force)return 1;
-    ud_ui_dirty=0;ui.force=1;ud_ui_edit_signature=~0u;ud_glo_drawn=255;lcd_fill(0,0,240,240,T_BG);
+    ud_ui_dirty=0;ud_ui_edit_signature=~0u;ud_glo_drawn=255;sq_draw_begin(0x200u|(sqb_confirm?1u:0u)|(!sqb_count?2u:0u));
     char b[40],v[24];
-    draw_text_line(3,1,234,&AF_M,"PATTERN BROWSER",T_VALUE,T_BG,1);
+    sq_text_line(3,1,234,&AF_M,"PATTERN BROWSER",T_VALUE,T_BG,1);
     cv_begin(240,17,T_BG);cv_text(3,2,&AF_X,"FILTER",T_MID);
     const char *filter=sqb_filter==0?"ID":sqb_filter==1?"A-Z":sqb_filter==28?"0-9":sqb_filter==29?"#":v;
     v[0]='A'+sqb_filter-2;v[1]=0;
     cv_rect(49,0,42,16,T_VALUE);cv_text_in(49,1,42,&AF_S,filter,T_INK,T_VALUE);
     fmt_int(b,sqb_total?sqb_pos+1u:0);str_cpy(b+str_len(b),"/",2);fmt_int(b+str_len(b),sqb_total);
-    cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);cv_blit(0,19);
+    cv_text_r(237,1,&AF_S,b,T_VALUE,T_BG);sq_blit(0,19);
     for(uint32_t col=0;col<2;col++){
         cv_begin(115,144,T_BG);
         for(uint32_t row=0;row<8;row++){
@@ -314,16 +368,16 @@ static int sqb_draw(void){
             cv_rect(0,y,115,17,bg);sq_format_ref(b,sqb_list[k].id+1u);
             uint32_t n=str_len(b);b[n++]=' ';str_cpy(b+n,sqb_list[k].name,17);
             cv_text_fit(3,y+CAP_IN(X,17),&AF_X,b,ink,bg,109);
-        }cv_blit(3+col*119,37);
+        }sq_blit(3+col*119,37);
     }
-    if(!sqb_count)draw_text_line(3,88,234,&AF_S,"NO MATCHING SAVED PATTERNS",T_MID,T_BG,1);
+    if(!sqb_count)sq_text_line(3,88,234,&AF_S,"NO MATCHING SAVED PATTERNS",T_MID,T_BG,1);
     fmt_int(b,sqb_total?sqb_first/16u+1u:0);str_cpy(b+str_len(b),"/",2);fmt_int(b+str_len(b),(sqb_total+15u)/16u);sq_inline(0,"PAGE",b,183);
     sq_inline(1,"END","FIRST/LAST",183);
     fmt_int(b,sqb_length);sq_inline(2,"LENGTH",sqb_length?b:"ALL",183);
     fmt_int(b,sqb_pads?sqb_pads-1u:0u);sq_inline(3,"PADS",sqb_pads?b:"ALL",183);
-    draw_text_line(3,205,234,&AF_X,sq_notice[0]?sq_notice:"ALGO: FILTER / PRESET: BROWSE",T_TEXT,T_BG,0);
-    draw_text_line(3,214,234,&AF_X,"OCT+: SELECT / OCT-: DELETE / PLAY",T_MID,T_BG,0);
-    cv_begin(240,18,T_BG);cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"EDIT",T_INK,T_VALUE);cv_text(51,1,&AF_S,"PATTERN BROWSER",T_TEXT);cv_text_r(237,1,&AF_S,"2/2",T_VALUE,T_BG);cv_blit(0,222);
+    sq_text_line(3,205,234,&AF_X,sq_notice[0]?sq_notice:"ALGO: FILTER / PRESET: BROWSE",T_TEXT,T_BG,0);
+    sq_text_line(3,214,234,&AF_X,"OCT+: SELECT / OCT-: DELETE / PLAY",T_MID,T_BG,0);
+    cv_begin(240,18,T_BG);cv_rect(3,1,43,16,T_VALUE);cv_text_in(5,1,39,&AF_S,"EDIT",T_INK,T_VALUE);cv_text(51,1,&AF_S,"PATTERN BROWSER",T_TEXT);cv_text_r(237,1,&AF_S,"2/2",T_VALUE,T_BG);sq_blit(0,222);
     if(sqb_confirm){
         uint32_t id=sqb_selected();sq_live_label(b,id==SQ_NO_PAT?0:id+1u);
         cv_begin(220,74,RGB(25,25,25));cv_rect(0,0,220,2,T_VALUE);cv_text_in(0,10,220,&AF_M,"DELETE PATTERN?",T_VALUE,RGB(25,25,25));
@@ -334,7 +388,7 @@ static int sqb_draw(void){
 static int sq_panel_draw(void){
     if(sq_live_draw())return 1;
     if(sqb_draw())return 1;
-    if(!sq_is_page())return 0;
+    if(!sq_is_page()){sq_draw_layout=~0u;return 0;}
     /* Snapshot transport fields together; never move the edit cursor in
      * response to audio playback. Repeated pattern IDs can be distinct rows. */
     uint32_t irq=irq_save();
@@ -346,8 +400,8 @@ static int sq_panel_draw(void){
     static uint32_t last_draw_step=~0u,last_draw_row=~0u,last_draw_bpm=~0u,last_follow=~0u;
     if(now!=last_draw_step||playing_row!=last_draw_row||playing_bpm!=last_draw_bpm||following!=last_follow){last_draw_step=now;last_draw_row=playing_row;last_draw_bpm=playing_bpm;last_follow=following;ud_ui_dirty=1;}
     if(!ud_ui_dirty&&!ui.force)return 1;
-    sq_init();if(!sq_pat_cached(sq_p)&&!sq_cache_get(sq_p,1))return 1;ud_ui_dirty=ui.force=0;ud_ui_edit_signature=~0u;ud_glo_drawn=255;
-    lcd_fill(0,0,240,240,T_BG);ui.force=1;sq_pat_t *p=sq_pat_cached(sq_p);sq_song_t *s=&sq_editor.meta;char b[40],v[24];
+    sq_init();if(!sq_pat_cached(sq_p)&&!sq_cache_get(sq_p,1))return 1;ud_ui_dirty=0;ud_ui_edit_signature=~0u;ud_glo_drawn=255;
+    sq_draw_begin(0x300u|((uint32_t)ud_ui_page<<4)|(ud_ui_page==UDUI_LFO?sq_page:0u)|((uint32_t)!!sq_modal<<12)|((uint32_t)sq_confirm<<13));sq_pat_t *p=sq_pat_cached(sq_p);sq_song_t *s=&sq_editor.meta;char b[40],v[24];
     /* The section, page and selected object belong to the permanent
      * bottom breadcrumb, just as in the original DRUMS editor. */
     const char *section=ud_ui_page==UDUI_SEQ?"SEQ":ud_ui_page==UDUI_EDIT?"EDIT":ud_ui_page==UDUI_REC?"REC":"LFO";
@@ -360,18 +414,12 @@ static int sq_panel_draw(void){
     else{fmt_int(b,s->rows);str_cpy(b+str_len(b)," ENTRIES",9);cv_text(3,1,&AF_S,b,T_TEXT);}
     const char *hint=following?"PLAY: STOP / SELECT: PAGE":sq_notice[0]?sq_notice:ud_ui_page==UDUI_SEQ?"PRESET: PAT / ALGO: PAD / SEL: STEP":ud_ui_page==UDUI_LFO?sq_page==0?"SEL: PAGE / ALGO: ROW / OCT+ ADD":"SELECT: PAGE / PRESET: SONG":"SAVE: STORE / OCT+: CONFIRM";
     cv_text_fit(3,ud_ui_page==UDUI_REC?13:18,&AF_X,hint,T_MID,T_BG,234);
-    cv_blit(0,0);
+    sq_blit(0,0);
     if(ud_ui_page==UDUI_SEQ){
         uint32_t base=sq_step&16u;
         cv_begin(240,12,T_BG);
-        for(uint32_t st=0;st<16;st++){uint32_t pos=base+st;fmt_int(b,pos+1);cv_text_in(22+st*13,0,13,&AF_X,b,pos==sq_step?T_VALUE:T_TEXT,T_BG);}cv_blit(0,29);
-        for(uint32_t band=0;band<2;band++){cv_begin(240,80,T_BG);
-          for(uint32_t r=0;r<8;r++){uint32_t pad=band*8+r,y=r*10;uint16_t bg=pad==sq_pad?RGB(48,48,48):pad&1?RGB(23,23,23):RGB(36,36,36);
-            cv_rect(0,y,240,10,bg);fmt_int(b,pad+1);cv_text_in(1,y+CAP_IN(X,10),18,&AF_X,b,pad==sq_pad?T_VALUE:T_MID,bg);
-            for(uint32_t st=0;st<16;st++){uint32_t pos=base+st;uint16_t col=p->hit[pad][pos].vel?T_VALUE:pos%4==0?RGB(67,67,67):RGB(44,44,44);if(pos>=p->len)col=RGB(18,18,18);
-                cv_rect(22+13*st,y+1,11,8,col);if(sq_running&&sq_play_pattern==sq_p&&sq_play_step==pos)cv_rect(22+13*st,y+1,1,8,T_TEXT);if(pad==sq_pad&&pos==sq_step)cv_frame(22+13*st,y,11,10,T_TEXT);
-            }
-          }cv_blit(0,41+band*80);}
+        for(uint32_t st=0;st<16;st++){uint32_t pos=base+st;fmt_int(b,pos+1);cv_text_in(22+st*13,0,13,&AF_X,b,pos==sq_step?T_VALUE:T_TEXT,T_BG);}sq_blit(0,29);
+        sq_grid_draw(p,base,(now>>31)&&((now>>8)&65535u)==sq_p?(now&255u):~0u);
         sq_hit_t *h=&p->hit[sq_pad][sq_step];fmt_int(b,h->vel);sq_inline(0,"HIT",h->vel==0?"OFF":h->vel==128?"ON":b,201);
         udg_num(b,h->timing,1);str_cpy(b+str_len(b),"%",2);sq_inline(1,"TIME",b,201);
         udg_num(b,h->pitch,1);sq_inline(2,"TRN",b,201);sq_inline(3,"LAYER",h->layer==1?"A":h->layer==2?"B":"BOTH",201);
@@ -382,7 +430,7 @@ static int sq_panel_draw(void){
          * Draw in two bands to stay within the shared LCD canvas. */
         uint32_t focus=following?(playing_row<s->rows?playing_row:0):sq_row;
         uint32_t first=focus>=10?focus-9:0;
-        cv_begin(240,12,T_BG);cv_text(4,0,&AF_X,"POS   PATTERN",T_MID);cv_text(170,0,&AF_X,"REP   BPM",T_MID);cv_blit(0,29);
+        cv_begin(240,12,T_BG);cv_text(4,0,&AF_X,"POS   PATTERN",T_MID);cv_text(170,0,&AF_X,"REP   BPM",T_MID);sq_blit(0,29);
         for(uint32_t band=0;band<2;band++){
             cv_begin(240,80,T_BG);
             for(uint32_t k=0;k<5;k++){
@@ -393,7 +441,7 @@ static int sq_panel_draw(void){
                 if(j==s->rows){cv_text(35,y+CAP_IN(S,15),&AF_S,"+ ADD PATTERN",ink);continue;}
                 sqob_row_t row;if(sq_editor_row(j,&row)){cv_text(35,y+CAP_IN(S,15),&AF_S,"READ ERROR",ink);continue;}sqob_row_t *r=&row;sq_live_label(b,r->pattern);cv_text_fit(35,y+CAP_IN(S,15),&AF_S,b,ink,bg,130);
                 fmt_int(b,r->repeat);cv_text(172,y+CAP_IN(S,15),&AF_S,b,ink);fmt_int(b,r->bpm);cv_text(209,y+CAP_IN(S,15),&AF_S,r->bpm?b:"DEF",ink);
-            }cv_blit(0,41+band*80);
+            }sq_blit(0,41+band*80);
         }
         sqob_row_t row;uint32_t pos=following?playing_row:sq_row;sqob_row_t *r=pos<s->rows&&!sq_editor_row(pos,&row)?&row:0;
         if(following&&!r)str_cpy(b,"--",3);else fmt_int(b,r?r->pattern:sq_p+1);sq_inline(0,"PATTERN",b,201);
@@ -412,8 +460,8 @@ static int sq_panel_draw(void){
         uint32_t x=52+gw;cv_text_fit(x,CAP_IN(X,18),&AF_X,b,T_VALUE,T_BG,207-x);
     }
     if(ud_ui_page==UDUI_LFO){fmt_int(v,sq_page+1);str_cpy(v+str_len(v),"/4",3);}else if(ud_ui_page==UDUI_SEQ&&p->len>16u)str_cpy(v,sq_step>=16u?"2/2":"1/2",4);else str_cpy(v,ud_ui_page==UDUI_EDIT?"1/2":"1/1",4);
-    cv_text_r(237,1,&AF_S,v,T_VALUE,T_BG);cv_blit(0,222);
+    cv_text_r(237,1,&AF_S,v,T_VALUE,T_BG);sq_blit(0,222);
     if(sq_modal){cv_begin(232,84,RGB(25,25,25));cv_rect(0,0,232,2,T_VALUE);cv_text_in(0,8,232,&AF_M,"SAVE NAME",T_VALUE,RGB(25,25,25));for(uint32_t j=0;j<16;j++){char c[2]={sq_name[j],0};uint16_t bg=j==sq_pos?T_VALUE:RGB(45,45,45);cv_rect(4+j*14,33,13,22,bg);cv_text_in(4+j*14,36,13,&AF_S,c,j==sq_pos?T_INK:T_TEXT,bg);}cv_text_in(0,65,232,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));cv_blit(4,77);}
-    if(sq_confirm){cv_begin(220,74,RGB(25,25,25));cv_rect(0,0,220,2,T_VALUE);cv_text_in(0,10,220,&AF_M,sq_confirm==6?"CLEAR FOR RECORD?":sq_confirm==1?"CLEAR HITS?":sq_confirm==2?"DELETE PATTERN?":sq_confirm==3?"CLEAR SONG?":sq_confirm==4?"DELETE SONG?":"REMOVE ENTRY?",T_VALUE,RGB(25,25,25));if(sq_confirm<=2){fmt_int(b,sq_refs(sq_p));str_cpy(b+str_len(b)," REFERENCES",12);cv_text_in(0,31,220,&AF_S,b,T_TEXT,RGB(25,25,25));}cv_text_in(0,53,220,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));cv_blit(10,81);}
+    if(sq_confirm){cv_begin(220,74,RGB(25,25,25));cv_rect(0,0,220,2,T_VALUE);cv_text_in(0,10,220,&AF_M,sq_confirm==6?"CLEAR FOR RECORD?":sq_confirm==1?"CLEAR HITS?":sq_confirm==2?"DELETE PATTERN?":sq_confirm==3?"CLEAR SONG?":sq_confirm==4?"DELETE SONG?":"REMOVE ENTRY?",T_VALUE,RGB(25,25,25));if(sq_confirm<=2){fmt_int(b,sq_refs(sq_p));str_cpy(b+str_len(b)," REFERENCES",12);cv_text_in(0,31,220,&AF_S,b,T_TEXT,RGB(25,25,25));}cv_text_in(0,53,220,&AF_X,"OCT+ OK / OCT- CANCEL",T_TEXT,RGB(25,25,25));sq_blit(10,81);}
     ui.force=0;return 1;
 }
