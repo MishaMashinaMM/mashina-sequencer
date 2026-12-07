@@ -1,11 +1,17 @@
-name: Experimental USB sample bank memory audit
+name: Experimental USB sample bank regression and installer
 on:
   push:
     branches: [usb-sample-bank]
 permissions:
   contents: read
 jobs:
+  startup-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: echo 'GitHub runner started successfully'
   measure:
+    needs: startup-check
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -22,77 +28,10 @@ jobs:
         run: |
           test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
           sh tools/fetch_ble_experiment.sh
-      - name: Validate flash map
+      - name: Validate USB bank filesystem and guarded import
         run: |
-          python3 tests/expanded_sampler_map_test.py
-          python3 tests/sequencer_starter_package_test.py
-      - name: Build application only using v1.1 production options
-        env:
-          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
-          MASHINA_BLE_EXPERIMENT: "1"
-          FELUCCA_LIB96: "1"
-          FELUCCA_LIB32: "1"
-          FELUCCA_LIB32_WRITE: "1"
-          FELUCCA_PROJECT_REFS: "1"
-          FELUCCA_PROJECT_REFS_WRITE: "1"
-          FELUCCA_PROJECT_REFS_FORMAT: "1"
-          FELUCCA_CLEAN_INSTALL_LAYOUT: "1"
-          FELUCCA_PUBLIC_LAYOUT: "1"
-          FELUCCA_INITIALIZED_UPDATE: "0"
-          FELUCCA_FLASH_DIAG: "0"
-          FELUCCA_FLASH: "1"
-          FELUCCA_SQ_WRITE: "1"
-          FELUCCA_USB_BANK: "1"
-          FELUCCA_OTA: "1"
-          FELUCCA_NO_SEQUENCER: "1"
-          FELUCCA_UNIFIED_DRUMS: '1'
-          UD_CLASSIC: '1'
-        run: |
-          set -o pipefail
-          mkdir -p measurements
-          python3 - <<'PY' 2>&1 | tee measurements/build.log
-          import sys
-          sys.path.insert(0,"tools")
-          import build as b
-          b.PRODUCT="FM-1_919"
-          b.VERSION="v0.1-sequencer-test"
-          b.generate()
-          img,syms,dis,rt=b.build_app()
-          errors,notes=b.check(img,syms,dis,rt)
-          errors+=b.mmio_check()
-          for n in notes: print("OK",n)
-          for e in errors: print("FAIL",e)
-          print("APP_FLASH_BYTES",len(img),"FREE_BYTES",b.APP_SLOT-len(img))
-          sections=b.tc("common/bin/objdump","-h",b.OUT/"felucca.elf")
-          print(sections)
-          (b.SRC/"measurements"/"sections.txt").write_text(sections)
-          (b.SRC/"measurements"/"symbols.txt").write_text(syms)
-          if errors: raise SystemExit(1)
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: sampler-only-measurements
-          path: measurements/
-          if-no-files-found: warn
-
-  measure-without-serial-console:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - run: python3 -m pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
-      - uses: actions/cache@v4
-        with:
-          path: ~/.jieli
-          key: jieli-ac79-v1.2.1-toolchain
-      - name: Install compiler and pinned BLE sources
-        run: |
-          test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
-          sh tools/fetch_ble_experiment.sh
+          cc -O2 -Wall -Wextra tests/sequencer_usb_bank_test.c -o /tmp/sq-usb-bank
+          /tmp/sq-usb-bank
       - name: Validate flash map
         run: |
           python3 tests/expanded_sampler_map_test.py
@@ -145,15 +84,189 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: usb-bank-no-serial-measurements
+          name: sampler-only-measurements
           path: measurements/
           if-no-files-found: warn
-
-
-  native-usb-bank:
+  native-storage:
+    needs: startup-check
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          cc -O2 -Wall -Wextra tests/sequencer_usb_bank_test.c -o /tmp/sq-usb-bank
-          /tmp/sq-usb-bank
+      - name: Validate map and native sampler transactions
+        run: |
+          python3 tests/expanded_sampler_map_test.py
+          cc -O2 -Wall -Wextra -Werror tests/sequencer_pattern_codec_test.c -o /tmp/sq-codec
+          /tmp/sq-codec
+          cc -O2 -Wall -Wextra -Werror -DSQST_SECTOR=128u -DSQST_SECTORS=6u -DSQST_RESERVE=2u tests/sequencer_store_test.c -o /tmp/sq-store-small
+          /tmp/sq-store-small
+          cc -O2 -Wall -Wextra -Werror tests/sequencer_store_test.c -o /tmp/sq-store
+          /tmp/sq-store
+          cc -O2 -Wall -Wextra -Werror tests/sequencer_objects_test.c -o /tmp/sq-objects
+          /tmp/sq-objects
+          cc -O2 -Wall -Wextra -Werror tests/sequencer_song_edit_test.c -o /tmp/sq-song-edit
+          /tmp/sq-song-edit
+          cc -O2 -DSMP_EXPANDED_HOST_TEST=1 tests/drum_smp_bank_test.c -o /tmp/smp-bank
+          /tmp/smp-bank
+          cc -O2 tests/drum_smp_long_play_test.c -o /tmp/smp-play
+          /tmp/smp-play
+  emulator:
+    needs: startup-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: emscripten-core/setup-emsdk@v15
+      - name: Generate assets and fetch BLE
+        run: |
+          python3 -m pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+          python3 -c "import sys;sys.path.insert(0,'tools');import build;build.generate()"
+          sh tools/fetch_ble_experiment.sh
+      - name: Build MASHINA SEQUENCER emulator
+        env:
+          MASHINA_EMU_REFS: '1'
+          MASHINA_EMU_LIB96: '1'
+          MASHINA_EMU_BLE: '1'
+          FELUCCA_UNIFIED_DRUMS: '1'
+          UD_CLASSIC: '1'
+          EMU_VERSION: 'sequencer-ui-preview'
+          EMU_PREVIEW: '1'
+          EMU_STORE_SUFFIX: '-mashina-sequencer-starter-v1'
+        run: sh web/emu/build.sh
+      - name: Validate sampler bank and existing playback
+        run: |
+          node tests/drum_smp_wasm_test.mjs
+          node tests/drum_smp_wire_wasm_test.mjs
+          node tests/single_track_wasm_test.mjs
+          node tests/sequencer_preview_wasm_test.mjs
+          node tests/sequencer_persistence_wasm_test.mjs
+          node tests/sequencer_live_banks_wasm_test.mjs
+          node tests/sequencer_browser_wasm_test.mjs
+          node tests/sequencer_midi_wasm_test.mjs
+          node tests/sequencer_starter_wasm_test.mjs
+          cp web/emu/drums-library-protocol.mjs web/drums-library-protocol.mjs
+          node tests/expanded_sampler_wasm_test.mjs
+          node tests/sequencer_library_wasm_test.mjs
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          for p in Path('build/emu/screens').glob('*.ppm'):
+              Image.open(p).save(p.with_suffix('.png')); p.unlink()
+          PY
+      - name: Prepare Web Library starter collection
+        run: |
+          mkdir -p build/starter-web-library
+          cp web/drums-library* web/drums-sample-core.mjs web/sequencer-library-*.mjs build/starter-web-library/
+          cp web/emu/drums-library-protocol.mjs build/starter-web-library/
+          cp build/emu/starter-samples.json build/emu/starter-samples.bin build/emu/felucca.wasm build/starter-web-library/
+          cp web/drums-library.html build/starter-web-library/index.html
+          cp web/mashina-nav.css web/mashina-nav.js web/mashina-manual-locale.js build/starter-web-library/
+          mkdir -p build/starter-web-library/web-library
+          touch build/starter-web-library/web-library/guide.html
+          python3 web/make_site.py manual build/starter-web-library
+          cp build/starter-web-library/web-library/guide.html build/starter-web-library/guide.html
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('build/starter-web-library/guide.html')
+          p.write_text(p.read_text().replace('../mashina-', './mashina-').replace('href="../manual/"','href="./manual/"').replace('href="../"','href="./"'), encoding='utf-8')
+          PY
+      - name: Test touch Web Library with mobile Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node tests/sequencer_library_mobile_test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sequencer-mobile-web-library-screens
+          path: build/mobile-screens/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sequencer-starter-web-library
+          path: build/starter-web-library/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sequencer-emulator-preview
+          path: build/emu/
+  installer:
+    needs: [measure, native-storage, emulator]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: charlesvestal/fm1-x0x
+          ref: 37dbb026c7445a04f01b1c77e23fbdf8d362450e
+          path: build/upstream-x0x
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          key: jieli-ac79-v1.2.1
+      - name: Install pinned toolchain and SDK
+        run: |
+          set -e
+          retry() { for d in 0 5 15 30; do sleep "$d"; "$@" && return 0; done; return 1; }
+          T="$HOME/fw-AC79_AIoT_SDK/cpu/wl82/tools"
+          test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || retry sh tools/get_toolchain.sh "$HOME/.jieli"
+          if [ ! -s "$T/uboot.boot" ] || [ ! -s "$T/cfg_tool.bin" ] || [ ! -s "$T/cfg/eq_cfg_hw.bin" ]; then
+            rm -rf "$HOME/fw-AC79_AIoT_SDK"
+            retry git clone --filter=blob:none --no-checkout https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+            cd "$HOME/fw-AC79_AIoT_SDK"
+            git sparse-checkout set --no-cone /cpu/wl82/tools/uboot.boot /cpu/wl82/tools/cfg_tool.bin /cpu/wl82/tools/cfg/eq_cfg_hw.bin
+            retry git checkout d179b4484759423312073f5fbb232501aa491047
+          fi
+      - run: python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+      - name: Build validated app, loader and firmware package
+        env:
+          FELUCCA_USB_BANK: "1"
+          FELUCCA_CDC: "0"
+          FELUCCA_CDC_DEFAULT: "0"
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+          AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+        run: |
+          set -o pipefail
+          python3 tools/build.py --sequencer-device-test 2>&1 | tee build/sequencer-device-build.log
+          test -s build/mashina-sequencer-0.1-device-test.fwsc
+      - uses: actions/download-artifact@v4
+        with:
+          name: sequencer-starter-web-library
+          path: build/starter-web-library
+      - name: Assemble and validate standalone WebMIDI installer
+        run: |
+          python3 tools/package_sequencer_device_test.py
+          node --check web/sequencer-installer.mjs
+          node tests/drums_installer_progress_test.mjs
+          cc -O2 tests/ldr_test.c -o /tmp/drums-loader-test
+          /tmp/drums-loader-test build/mashina-sequencer-0.1-device-test.fwsc build/mashina-sequencer-0.1-device-test.fwsc 0x54A90 sequencer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mashina-sequencer-hardware-test-web-installer
+          path: build/sequencer-device-installer/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mashina-sequencer-hardware-test-firmware
+          path: |
+            build/mashina-sequencer-0.1-device-test.fwsc
+            build/sequencer-device-build.log
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mashina-sequencer-device-symbols
+          path: |
+            build/felucca.elf
+            build/felucca.dis
+            build/felucca.symbols.txt
+          if-no-files-found: error
