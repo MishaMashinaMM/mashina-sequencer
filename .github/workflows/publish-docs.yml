@@ -1,4 +1,4 @@
-name: Publish MASHINA DRUMS documentation
+name: Publish MASHINA SEQUENCER documentation
 on:
   workflow_dispatch:
 permissions:

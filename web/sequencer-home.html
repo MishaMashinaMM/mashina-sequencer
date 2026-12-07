@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MASHINA SEQUENCER — FM1 SAMPLE SEQUENCER</title>
+<style>:root{color-scheme:dark;background:#0b0b0b;color:#ededed;font:16px/1.65 system-ui,sans-serif}body{max-width:1000px;margin:auto;padding:24px}h1{color:#30d7ed;font-size:clamp(28px,5vw,48px);line-height:1.2}a{color:#30d7ed}nav{display:flex;flex-wrap:wrap;gap:18px}img{max-width:100%;height:auto}.notice{border-left:3px solid #30d7ed;background:#191919;padding:14px}footer{margin-top:24px;color:#bbb}</style>
+<link rel="stylesheet" href="mashina-nav.css"><script defer src="mashina-nav.js"></script></head>
+<body><nav id="mashina-langs"></nav><header><a class="mashina-brand" href="https://github.com/MishaMashinaMM/mashina-sequencer"><strong>MASHINA SEQUENCER</strong><span>FM1 SAMPLE SEQUENCER</span></a></header>
+<main><h1>Sample sequencer and live pattern launcher for M-VAVE FM1</h1>
+<nav><a href="webapp/installer/" data-nav-label="installer">Installer</a><a href="web-library/">Web Library</a><a href="emu/" data-nav-label="emu">Emulator</a><a href="manual/">User manual</a><a href="web-library/guide.html">Web Library guide</a></nav>
+<p>16 dual-layer pads, 16 replaceable sample slots, eight USER kits, 32-step patterns, song arrangements and 16 LIVE banks. USB MIDI clock and note output, TRS and Bluetooth MIDI input.</p>
+<img src="sequencer-overview.svg" alt="MASHINA SEQUENCER panel and workflow">
+<h2>Web Library on Android</h2><p>Open the HTTPS Web Library in Chrome, connect FM1 over USB data/OTG, and grant MIDI/SysEx permission. Replace samples, manage patterns and songs, and save complete backups. Actual Android USB-host compatibility remains unverified.</p>
+<h2>Experimental USB sample-bank loader</h2><p>Export BANK.SMP collections from Web Library for use on a FAT32 USB stick with a compatible powered OTG adapter. <a href="USB-SAMPLE-BANK-EXPERIMENT.md">Instructions and limitations.</a> Physical USB-host testing is pending.</p>
+<p class="notice"><strong>v0.1 hardware-test candidate (FM-1_919 package).</strong> Every firmware installation replaces sample audio and erases saved patterns, songs and LIVE assignments. Save a complete backup before flashing. The installer checks device identity; do not bypass it.</p>
+</main><footer><a href="https://github.com/MishaMashinaMM/mashina-sequencer">Source and licensing</a></footer></body></html>

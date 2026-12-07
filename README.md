@@ -8,6 +8,7 @@ Turn the M-VAVE FM1 into a sample-based drum machine, live pattern launcher and 
 
 - One instrument track, 16 pads with two independent sample layers, 16 shared sample slots and eight USER kits.
 - Patterns of 1–32 steps with per-hit velocity, timing, pitch and layer selection. Patterns are independent of kits.
+- Explicit NEW, OVERWRITE and SAVE AS NEW operations; browse existing patterns and songs only, reuse the lowest available ID, and SAVE/DISCARD/CANCEL prompts for unsaved song changes.
 - Pattern browser: 16 entries on screen, numerical or alphabetical sorting, character, length and used-pad filters.
 - Song arrangements with pattern repetitions, tempo changes, kit selection, count-in and random playback.
 - LIVE PERFORMANCE: 16 banks of 16 assignable patterns, independent MIDI launch mappings and boundary-quantized switching. Global BPM, LEVEL, DJ FILTER and TRANSPOSE.
@@ -26,11 +27,17 @@ The Web Library is designed for Chrome on Android over HTTPS with a USB data/OTG
 
 The [MIDI and synchronization chapter](docs/MASHINA_MANUAL.md#6-midi-clock-and-midi-output) includes examples for a DAW, two FM1s, a hardware sequencer, a keyboard and a pad controller. The hardware-test installer includes the matching Web Library, browsable six-language manuals and Web Library guide.
 
+## Web tools (HTTPS)
+
+[Web Installer](https://mishamashinamm.github.io/mashina-sequencer/webapp/installer/) · [Web Library](https://mishamashinamm.github.io/mashina-sequencer/web-library/) · [Web Emulator](https://mishamashinamm.github.io/mashina-sequencer/emu/) · [User manual](https://mishamashinamm.github.io/mashina-sequencer/manual/)
+
+The main-branch build publishes all three matching tools only after automated validation. The USB sample-bank loader remains experimental; see [USB preparation and limitations](docs/USB-SAMPLE-BANK-EXPERIMENT.md). The Web Library's Export USB sample bank feature prepares a BANK.SMP file for a FAT32 stick.
+
 ## Try the hardware-test candidate
 
-[Sequencer test builds and emulator artifacts](https://github.com/MishaMashinaMM/mashina-sequencer/actions/workflows/sequencer-ui-audit.yml) — select a successful run on `sequencer-ui`. Download the hardware-test web installer, emulator or matching starter Web Library artifact. Extract the entire archive and serve it locally (for example, `py -m http.server 8000` on Windows; open http://localhost:8000 in Chrome or Edge).
+[Sequencer test builds and emulator artifacts](https://github.com/MishaMashinaMM/mashina-sequencer/actions/workflows/emulator.yml) — select a successful run on `main`. Download the hardware-test web installer, emulator or matching starter Web Library artifact. Extract the entire archive and serve it locally (for example, `py -m http.server 8000` on Windows; open http://localhost:8000 in Chrome or Edge).
 
-This is a hardware-test candidate, not a public release. Automated regression and memory checks pass; physical FM1 synchronization and timing still require testing.
+This is a publicly accessible v0.1 hardware-test candidate, not a final release. Basic physical FM1 operation has been tested; USB-stick loading, Android transfers, synchronization and comprehensive peripheral testing remain outstanding.
 
 **Every firmware installation replaces your samples and erases saved patterns, songs, LIVE assignments and their global sequencer settings.** Before every install, save a complete JSON backup in Web Library and restore it afterward. User samples will NOT be retained. Previous builds without the sequence backup protocol can only back up kits and samples; use disposable test sequences when upgrading from those builds. Hardware backup/restore testing remains outstanding. Back up other firmware using its matching tools. Do not reflash to test saving; power-cycle instead.
 
