@@ -7,8 +7,6 @@
 #define USB_BANK_CATALOG 512u
 _Static_assert(sizeof udw_data>=USB_BANK_CATALOG*sizeof(sqfat_entry_t),"USB catalog scratch");
 static int usb_bank_read(void *ctx,uint32_t lba){(void)ctx;return us_read(lba);}
-static int usb_bank_erase(void *ctx,uint32_t addr){(void)ctx;int rc=st_erase(addr);fm1_wdt_feed();return rc;}
-static int usb_bank_prog(void *ctx,uint32_t addr,const void *p,uint32_t n){(void)ctx;int rc=st_prog(addr,p,n);fm1_wdt_feed();return rc;}
 static void usb_bank_halt(const char *msg){
     fm1_usb_host_off();lcd_fill(0,0,240,240,T_BG);us_line(0,"USB SAMPLE LOADER",T_VALUE);us_line(3,msg,T_TEXT);
     us_line(8,"POWER OFF / ON TO EXIT",T_TEXT);bootguard.pending=0;
@@ -55,12 +53,37 @@ static void usb_bank_start(void){
     for(;;){uint32_t k=usb_bank_keys();if(k&down)usb_bank_halt("CANCELLED");if(k==up)break;}
     usb_bank_release();
     lcd_fill(0,0,240,240,T_BG);us_line(0,"CHECKING / WRITING",T_VALUE);us_line(4,"DO NOT UNPLUG",T_TEXT);
-    /* No audio or MIDI has started; sample partition only. Existing storage
-     * map checks remain active. Preflight CRC is in smp_commit. */
-    ud_smp_flash_busy=1;ud_smp_write_target=0;udl_io=4;
-    memset(&ud_smp_bank,0,sizeof ud_smp_bank);
-    const smp_io_t io={ud_smp_boot_read,usb_bank_erase,usb_bank_prog,0};
-    rc=smp_commit(&io,h,sq_usb_source,&v,smp_get32(h+16),1);
-    udl_io=0;ud_smp_write_target=255;ud_smp_flash_busy=0;
+    /* Fully verify the external file before invoking the same bounded
+     * sample transfer used by the Web Library. No duplicate flash writer. */
+    uint8_t header[SMP_HEADER],chunk[UDW_CHUNK],req[UDW_REPLY],out[UDW_REPLY];
+    memcpy(header,h,SMP_HEADER);
+    uint32_t crc=~0u;
+    for(uint32_t off=SMP_HEADER;off<size;){
+        uint32_t z=size-off;if(z>sizeof chunk)z=sizeof chunk;
+        if(sf_file(&v,off,chunk,z))usb_bank_halt("BANK READ ERROR");
+        crc=smp_crc_add(crc,chunk,z);off+=z;
+    }
+    if(~crc!=smp_get32(header+16))usb_bank_halt("BANK CRC ERROR");
+    /* Verify the header again immediately before writing and stream
+     * the exact preflighted header. Payload CRC is rechecked by COMMIT. */
+    if(sq_usb_header(&v,h)||memcmp(h,header,SMP_HEADER))usb_bank_halt("BANK CHANGED");
+    if(udw_smp_select(udw_data,&rc))usb_bank_halt("STORAGE ERROR");
+    req[0]=UDW_SMP_PREPARE;udw_p32(req+1,smp_get32(udw_data+SMP_HEADER_CRC));req[6]=0x59;
+    out[1]=UDL_INVALID;
+    if(udw_sample_reply(req,7,out,0,1)!=4||out[1])usb_bank_halt("STORAGE LOCKED");
+    /* Startup has no ISR/voices, hence there is nothing to panic. */
+    panic_all_req=0;
+    uint32_t token=udw_u14(out+2);
+    for(uint32_t off=0;off<size;){
+        uint32_t z=(off<SMP_HEADER?SMP_HEADER:size)-off;if(z>sizeof chunk)z=sizeof chunk;
+        if(off<SMP_HEADER)memcpy(chunk,header+off,z);
+        else if(sf_file(&v,off,chunk,z))usb_bank_halt("LOAD FAILED / RETRY");
+        req[0]=UDW_SMP_PUT;udw_p14(req+1,token);udw_p32(req+3,off);req[8]=z;
+        uint32_t n=9+udw_pack(chunk,z,req+9);out[1]=UDL_INVALID;
+        if(udw_sample_reply(req,n,out,0,1)!=9||out[1])usb_bank_halt("LOAD FAILED / RETRY");
+        off+=z;
+    }
+    req[0]=UDW_SMP_COMMIT;udw_p14(req+1,token);req[3]=0x59;out[1]=UDL_INVALID;
+    rc=udw_sample_reply(req,4,out,0,1)!=7||out[1];
     usb_bank_halt(rc?"LOAD FAILED / RETRY":"BANK VERIFIED");
 }

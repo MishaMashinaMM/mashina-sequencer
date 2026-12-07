@@ -42,7 +42,7 @@ static int udw_smp_page(uint32_t logical,uint32_t n)
     if(!rc)rc=udw_smp_flash(logical,udw_data+SMP_HEADER,n);
     return rc;
 }
-static uint32_t udw_sample_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,uint32_t link)
+static __attribute__((noinline)) uint32_t udw_sample_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,uint32_t link)
 {
     const uint32_t op=a[0];
     if(op==UDW_SMP_READ&&n==1){
