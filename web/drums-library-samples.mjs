@@ -86,7 +86,24 @@ export function initSamples(bridge){
     slots=stageSample(slots,i,await decode(file,+$('sample-rate').value));status('Staged sample '+(i+1)+'.');
   });};
   $('sample-open').onclick=()=>$('sample-collection').click();
-  $('sample-collection').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;task(async()=>{const next=fromJSON(JSON.parse(await file.text()));if(slots.some(Boolean)&&!confirm('Replace the offline sample collection?'))return;slots=next;status('Collection loaded. No device changes.');});};
+  $('sample-collection').onchange=e=>{
+    const file=e.target.files[0];e.target.value='';if(!file)return;
+    task(async()=>{
+      // Android file providers often label .SMP as generic binary data.
+      // Recognize the extension case-insensitively; the decoder validates
+      // the actual format, checksums, slot metadata and negotiated capacity.
+      const binary=/\.smp$/i.test(file.name);
+      let next;
+      if(binary){
+        if(file.size<512||file.size>512+capacity)throw Error('Invalid sample bank size or bank exceeds current sample capacity');
+        next=decodeSampleBank(new Uint8Array(await file.arrayBuffer()),capacity);
+      }else{
+        next=fromJSON(JSON.parse(await file.text()));
+      }
+      if(slots.some(Boolean)&&!confirm('Replace the offline sample collection?'))return;
+      slots=next;status((binary?'SMP bank loaded: '+file.name:'Collection loaded')+'. No device changes.');
+    });
+  };
   $('sample-save').onclick=()=>{try{const j=toJSON(slots);downloadJSON(j,'mashina-sequencer-samples.json');status('Sample collection download requested.');}catch(e){status(e.message);}};
   $('sample-usb').onclick=()=>{try{
     const data=encodeSampleBank(slots,capacity);

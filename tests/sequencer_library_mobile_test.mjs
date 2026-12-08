@@ -88,6 +88,26 @@ try{
    return Array.from(encodeSampleBank(slots,392704));
   },saved);
   assert.deepEqual(binary,Uint8Array.from(expected));await waitText('#sample-status','mashina-sequencer-10');
+  // Clear the staging area, then restore the exported bank under an
+  // arbitrary mixed-case filename with a generic Android MIME type.
+  page.once('dialog',d=>d.accept());await tap('#sample-clear');
+  await waitText('#sample-status','Sample staging cleared');
+  const chooseBank=async(name,buffer)=>{
+   const picker=page.waitForEvent('filechooser');await tap('#sample-open');
+   await (await picker).setFiles({name,mimeType:'application/octet-stream',buffer:Buffer.from(buffer)});
+  };
+  await chooseBank('Industrial.SmP',binary);
+  await waitText('#sample-status','SMP bank loaded: Industrial.SmP');
+  assert.equal(await page.locator('#sample-rows tr').first().locator('input').inputValue(),'PHONE HIT');
+  assert.equal(await page.locator('#sample-count').textContent(),previousCount);
+  const bad=binary.slice();bad[bad.length-1]^=1;
+  await chooseBank('bad.SMP',bad);
+  await waitText('#sample-status','Invalid sample bank checksum');
+  assert.equal(await page.locator('#sample-rows tr').first().locator('input').inputValue(),'PHONE HIT');
+  // Compare every slot and audio byte after import, including empty slots.
+  const importedDownload=page.waitForEvent('download');await tap('#sample-save');
+  assert.deepEqual(JSON.parse(readFileSync(await (await importedDownload).path(),'utf8')),saved);
+
  }
  await tap('#sample-write');await page.getByRole('button',{name:'Write samples',exact:true}).tap();await waitText('#sample-status','Sample bank written and verified');
  await tap('#sample-read');await page.getByRole('button',{name:'Read samples',exact:true}).tap();await waitText('#sample-status','Read and verified');
