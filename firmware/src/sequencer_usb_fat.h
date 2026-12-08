@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Small read-only FAT32 reader for numbered collection directories and BANK.SMP.
+ * Small read-only FAT32 reader for named .SMP files in MASHINA-SEQUENCER.
  * One cached sector, no filesystem writes. Caller supplies the block reader.
  */
 #ifndef SQ_USB_FAT_H
@@ -9,7 +9,7 @@
 #include <string.h>
 #endif
 typedef struct {uint32_t blocks,fat,data,spc,root,max,fatsz;uint8_t *sec;int (*read)(void *,uint32_t);void *ctx;} sqfat_t;
-typedef struct {uint32_t id,cluster;} sqfat_entry_t;
+typedef struct {uint32_t cluster,size;char name[24];} sqfat_entry_t;
 static uint32_t sf_le(const uint8_t *p,uint32_t n){uint32_t v=0;while(n)v=(v<<8)|p[--n];return v;}
 static int sf_read(sqfat_t *f,uint32_t lba){return lba>=f->blocks||f->read(f->ctx,lba);}
 static int sf_cluster(sqfat_t *f,uint32_t c){return c>=2&&c<=f->max;}
@@ -39,47 +39,59 @@ static uint32_t sf_next(sqfat_t *f,uint32_t c){
 }
 static uint32_t sf_lba(sqfat_t *f,uint32_t c){return f->data+(c-2)*f->spc;}
 static uint32_t sf_checksum(const uint8_t *e){uint8_t s=0;for(unsigned i=0;i<11;i++)s=(uint8_t)(((s&1)?128:0)+(s>>1)+e[i]);return s;}
-static int sf_id(const char *s,uint32_t *id){
-    static const char prefix[]="MASHINA-SEQUENCER-";
-    for(unsigned i=0;i<sizeof(prefix)-1;i++)if(s[i]!=prefix[i])return 0;
-    s+=sizeof(prefix)-1;if(!*s)return 0;uint32_t v=0;
-    for(;*s;s++){if(*s<'0'||*s>'9'||v>214748364u||(v==214748364u&&*s>'7'))return 0;v=v*10u+(unsigned)(*s-'0');}
-    *id=v;return 1;
-}
-/* Scan only one directory. FAT LFN checksum and sequence are checked.
- * Reject ambiguous duplicate numeric IDs, and report catalog overflow.
- * File lookup uses the exact 8.3 name BANK.SMP. */
-static int sf_dir(sqfat_t *f,uint32_t c,sqfat_entry_t *entries,uint32_t cap,uint32_t *count,uint32_t *file,uint32_t *size){
+/* Scan the root for the dedicated folder, or that folder for regular
+ * .SMP files. Keep a bounded display name, not an unbounded path. Full
+ * VFAT names are checked through their final extension; valid 8.3 names
+ * work independently. Long display labels include their unique alias. */
+static char sf_upper(uint32_t x){return x>127?'?':x>='a'&&x<='z'?(char)(x-32):(char)x;}
+static int sf_dir(sqfat_t *f,uint32_t c,sqfat_entry_t *entries,uint32_t cap,uint32_t *count,uint32_t *folder){
     static const uint8_t at[13]={1,3,5,7,9,14,16,18,20,22,24,28,30};
-    char name[40];uint32_t ord=0,sum=256,steps=0;memset(name,0,sizeof name);
-    *count=0;if(file)*file=0;
+    char name[261];uint32_t ord=0,sum=256,steps=0;
+    *count=0;if(folder)*folder=0;
     while(sf_cluster(f,c)&&steps++<65536u){
         for(uint32_t s=0;s<f->spc;s++){
             if(sf_read(f,sf_lba(f,c)+s))return -1;
             for(const uint8_t *e=f->sec;e<f->sec+512;e+=32){
                 if(!e[0])return 0;
-                if(e[0]==0xe5){ord=0;continue;}
+                if(e[0]==0xe5){ord=0;sum=256;continue;}
                 if(e[11]==15){
                     uint32_t k=e[0]&31;
-                    if(e[0]&64){memset(name,0,sizeof name);ord=k<=3?k:0;sum=e[13];}
+                    if(e[0]&64){memset(name,0,sizeof name);ord=k<=20?k:0;sum=e[13];}
                     if(!ord||ord!=k||sum!=e[13]||e[12]||sf_le(e+26,2)){ord=0;sum=256;continue;}
-                    for(unsigned j=0;j<13;j++){uint32_t x=sf_le(e+at[j],2),i=(k-1)*13+j;
-                        name[i]=x==0xffff?0:x>127?'?':x>='a'&&x<='z'?(char)(x-32):(char)x;}
+                    for(unsigned j=0;j<13;j++){uint32_t x=sf_le(e+at[j],2);name[(k-1)*13+j]=x==0xffff?0:sf_upper(x);}
                     ord--;continue;
                 }
-                uint32_t clu=((sf_le(e+20,2)<<16)|sf_le(e+26,2))&0x0fffffff,id;
+                uint32_t clu=((sf_le(e+20,2)<<16)|sf_le(e+26,2))&0x0fffffff;
+                int lfn=!ord&&sum==sf_checksum(e);
                 if(!(e[11]&0x0e)&&sf_cluster(f,clu)){
-                    if(entries&&(e[11]&16)&&!ord&&sum==sf_checksum(e)&&sf_id(name,&id)){
-                        uint32_t k=0;while(k<*count&&entries[k].id<id)k++;
-                        if(k<*count&&entries[k].id==id)return -2;
+                    if(folder&&(e[11]&16)&&lfn&&!memcmp(name,"MASHINA-SEQUENCER",sizeof "MASHINA-SEQUENCER")){
+                        if(*folder)return -2;
+                        *folder=clu;
+                    }else if(entries&&!(e[11]&16)){
+                        unsigned n=0;
+                        if(lfn){
+                            while(n<255&&name[n])n++;
+                            if(name[n]||n<=4||memcmp(name+n-4,".SMP",4))goto next_entry;
+                            n-=4;
+                        }else{
+                            if(memcmp(e+8,"SMP",3))goto next_entry;
+                            while(n<8&&e[n]!=' '){name[n]=sf_upper(e[n]);n++;}
+                        }
+                        if(!n)goto next_entry;
                         if(*count==cap)return -3;
-                        for(uint32_t j=(*count)++;j>k;j--)entries[j]=entries[j-1];
-                        entries[k]=(sqfat_entry_t){id,clu};
-                    }else if(file&&!(e[11]&16)&&!memcmp(e,"BANK    SMP",11)){
-                        if(*file)return -2;*file=clu;*size=sf_le(e+28,4);
+                        sqfat_entry_t item;memset(&item,0,sizeof item);
+                        item.cluster=clu;item.size=sf_le(e+28,4);
+                        if(n<=23)memcpy(item.name,name,n);
+                        else{
+                            memcpy(item.name,name,14);item.name[14]='~';
+                            for(unsigned j=0;j<8&&e[j]!=' ';j++)item.name[15+j]=sf_upper(e[j]);
+                        }
+                        uint32_t k=*count;
+                        while(k&&memcmp(entries[k-1].name,item.name,sizeof item.name)>0){entries[k]=entries[k-1];k--;}
+                        entries[k]=item;(*count)++;
                     }
                 }
-                ord=0;sum=256;
+next_entry:     ord=0;sum=256;
             }
         }
         c=sf_next(f,c);if(c>=0x0ffffff8u)return 0;

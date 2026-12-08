@@ -18,10 +18,10 @@ static uint8_t *clu(uint32_t c){return at(DATA+c-2);}
 static void le16(uint8_t *p,unsigned x){p[0]=x;p[1]=x>>8;}
 static void fatlink(uint32_t c,uint32_t v){smp_put32(at(FAT+c/128)+(c%128)*4,v);}
 static void shortentry(uint8_t *p,const char *name,unsigned attr,unsigned c,unsigned size){memset(p,0,32);memcpy(p,name,11);p[11]=attr;le16(p+20,c>>16);le16(p+26,c);smp_put32(p+28,size);}
-static unsigned longdir(uint8_t *p,const char *name,const char *shortname,unsigned c){
+static unsigned longentry(uint8_t *p,const char *name,const char *shortname,unsigned attr,unsigned c,unsigned size){
  static const unsigned a[13]={1,3,5,7,9,14,16,18,20,22,24,28,30};
- unsigned len=strlen(name),n=(len+12)/13;assert(n<=3);
- shortentry(p+n*32,shortname,16,c,0);unsigned sum=sf_checksum(p+n*32);
+ unsigned len=strlen(name),n=(len+12)/13;assert(n<=20);
+ shortentry(p+n*32,shortname,attr,c,size);unsigned sum=sf_checksum(p+n*32);
  for(unsigned i=0;i<n;i++){unsigned k=n-i;uint8_t *e=p+i*32;memset(e,0,32);e[0]=k|(i?0:64);e[11]=15;e[13]=sum;for(unsigned j=0;j<13;j++){unsigned x=(k-1)*13+j;le16(e+a[j],x<len?(unsigned char)name[x]:x==len?0:0xffff);}}
  return (n+1)*32;
 }
@@ -32,21 +32,27 @@ int main(void){
  disk=calloc(BLOCKS,512u);assert(disk);
  uint8_t *b=at(0);le16(b+11,512);b[13]=1;le16(b+14,FAT);b[16]=1;smp_put32(b+32,BLOCKS);smp_put32(b+36,600);smp_put32(b+44,2);b[510]=0x55;b[511]=0xaa;
  fatlink(2,0x0fffffff);fatlink(3,0x0fffffff);fatlink(4,0x0fffffff);fatlink(5,0x0fffffff);fatlink(6,9);fatlink(9,7);fatlink(7,0x0fffffff);
- unsigned o=longdir(clu(2),"mashina-sequencer-125","MASHIN~1   ",3);
- o+=longdir(clu(2)+o,"mashina-sequencer-2","MASHIN~2   ",4);
- o+=longdir(clu(2)+o,"mashina-sequencer-10","MASHIN~3   ",5);
- longdir(clu(2)+o,"mashina-sequencer-no","MASHIN~4   ",3);
- shortentry(clu(4),"BANK    SMP",32,6,sizeof bank);
+ unsigned o=longentry(clu(2),"MASHINA-SEQUENCER","MASHIN~1   ",16,4,0);
+ shortentry(clu(2)+o,"OUTSIDE SMP",32,6,sizeof bank);
+ o=longentry(clu(4),"Industrial Drums.smp","INDUST~1SMP",32,6,sizeof bank);
+ shortentry(clu(4)+o,"909     SMP",32,6,sizeof bank);o+=32;
+ shortentry(clu(4)+o,"808     SMP",32,6,sizeof bank);o+=32;
+ shortentry(clu(4)+o,"SUBDIR  SMP",16,3,0);o+=32;
+ o+=longentry(clu(4)+o,"Not a bank.smpx","NOTABA~1SMP",32,6,sizeof bank);
+ shortentry(clu(4)+o,"IGNORE  TXT",32,6,sizeof bank);
  memcpy(bank,"SMP3",4);smp_put32(bank+4,3);smp_put32(bank+12,1024);
  smp_put32(bank+24,1024);smp_put32(bank+28,11025);memcpy(bank+32,"KICK",4);
  for(unsigned i=512;i<sizeof bank;i++)bank[i]=(uint8_t)(i*19);
  smp_put32(bank+16,~smp_crc_add(~0u,bank+512,1024));smp_put32(bank+508,~smp_crc_add(~0u,bank,508));
  memcpy(clu(6),bank,512);memcpy(clu(9),bank+512,512);memcpy(clu(7),bank+1024,512);
  sqfat_t f={BLOCKS,0,0,0,0,0,0,sector,read_disk,0};assert(!sf_mount(&f));assert(f.root==2);
- sqfat_entry_t list[3];uint32_t count,file,size;
- assert(!sf_dir(&f,f.root,list,3,&count,0,0)&&count==3);assert(list[0].id==2&&list[1].id==10&&list[2].id==125);
- assert(sf_dir(&f,f.root,list,2,&count,0,0)==-3);
- assert(!sf_dir(&f,4,0,0,&count,&file,&size)&&file==6&&size==sizeof bank);
+ sqfat_entry_t list[3];uint32_t count,folder;
+ assert(!sf_dir(&f,f.root,0,0,&count,&folder)&&folder==4);
+ assert(!sf_dir(&f,folder,list,3,&count,0)&&count==3);
+ assert(!strcmp(list[0].name,"808")&&!strcmp(list[1].name,"909")&&!strcmp(list[2].name,"INDUSTRIAL DRUMS"));
+ assert(sf_dir(&f,folder,list,2,&count,0)==-3);
+ assert(!sf_dir(&f,folder,list,3,&count,0)&&count==3);
+ uint32_t file=list[2].cluster,size=list[2].size;assert(file==6&&size==sizeof bank);
  sqfat_file_t v={&f,file,file,0,size};assert(!sq_usb_header(&v,h));assert(!memcmp(h,bank,512));
  memset(nor,255,sizeof nor);const smp_io_t io={nr,ne,np,0};
  /* Invalid payload must not erase or program anything. */
@@ -56,5 +62,5 @@ int main(void){
  uint8_t actual[512],audio[1024];assert(smp_valid(&io,0,actual));assert(!smp_read(&io,0,512,audio,1024));assert(!memcmp(audio,bank+512,1024));
  /* Check each byte outside the sample partition remains erased. */
  for(unsigned i=0;i<sizeof nor;i++){int inside=0;for(unsigned j=0;j<SMP_BANK_SECTORS;j++)if(i>=smp_sectors[0][j]&&i<smp_sectors[0][j]+4096)inside=1;if(!inside)assert(nor[i]==255);}
- free(disk);puts("PASS: FAT32 long names, numeric ordering, fragmented bank, capacity, CRC preflight, read failure, sample-only write and verified readback");
+ free(disk);puts("PASS: FAT32 dedicated folder, long/short SMP names, alphabetical ordering, fragmented bank, capacity, CRC preflight, read failure, sample-only write and verified readback");
 }

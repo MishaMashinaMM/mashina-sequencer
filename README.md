@@ -31,7 +31,7 @@ The [MIDI and synchronization chapter](docs/MASHINA_MANUAL.md#6-midi-clock-and-m
 
 [Web Installer](https://mishamashinamm.github.io/mashina-sequencer/webapp/installer/) · [Web Library](https://mishamashinamm.github.io/mashina-sequencer/web-library/) · [Web Emulator](https://mishamashinamm.github.io/mashina-sequencer/emu/) · [User manual](https://mishamashinamm.github.io/mashina-sequencer/manual/)
 
-The main-branch build publishes all three matching tools only after automated validation. The USB sample-bank loader remains experimental; see [USB preparation and limitations](docs/USB-SAMPLE-BANK-EXPERIMENT.md). The Web Library's Export USB sample bank feature prepares a BANK.SMP file for a FAT32 stick.
+The main-branch build publishes all three matching tools only after automated validation. The USB sample-bank loader remains experimental; see [USB preparation and limitations](docs/USB-SAMPLE-BANK-EXPERIMENT.md). The Web Library's Export USB sample bank feature prepares named .SMP files for the MASHINA-SEQUENCER folder in the root of a FAT32 stick.
 
 ## Try the hardware-test candidate
 

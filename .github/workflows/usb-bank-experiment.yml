@@ -1,7 +1,7 @@
 name: Experimental USB sample bank regression and installer
 on:
   push:
-    branches: [usb-sample-bank]
+    branches: [usb-sample-bank, usb-named-banks]
 permissions:
   contents: read
 jobs:

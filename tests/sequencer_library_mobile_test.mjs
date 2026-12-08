@@ -78,16 +78,16 @@ try{
  const dl=page.waitForEvent('download');await tap('#sample-save');const downloaded=await dl;const saved=JSON.parse(readFileSync(await downloaded.path(),'utf8'));
  assert.equal(saved.slots[0].name,'PHONE HIT');assert.equal(Buffer.from(saved.slots[0].pcm,'base64').length,800);
  if(await page.locator('#sample-usb').count()){
-  page.once('dialog',d=>d.accept('10'));
+  page.once('dialog',d=>d.accept('808.SMP'));
   const usbDownload=page.waitForEvent('download');await tap('#sample-usb');const file=await usbDownload;
-  assert.equal(file.suggestedFilename(),'BANK.SMP');
+  assert.equal(file.suggestedFilename(),'808.SMP');
   const binary=new Uint8Array(readFileSync(await file.path()));
   const expected=await page.evaluate(async saved=>{
    const {encodeSampleBank}=await import('./drums-sample-core.mjs');
    const slots=saved.slots.map(s=>s&&({name:s.name,rate:s.rate,pcm:Int8Array.from(atob(s.pcm),x=>x.charCodeAt(0))}));
    return Array.from(encodeSampleBank(slots,392704));
   },saved);
-  assert.deepEqual(binary,Uint8Array.from(expected));await waitText('#sample-status','mashina-sequencer-10');
+  assert.deepEqual(binary,Uint8Array.from(expected));await waitText('#sample-status','MASHINA-SEQUENCER');
   // Clear the staging area, then restore the exported bank under an
   // arbitrary mixed-case filename with a generic Android MIME type.
   page.once('dialog',d=>d.accept());await tap('#sample-clear');

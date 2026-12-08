@@ -107,10 +107,13 @@ export function initSamples(bridge){
   $('sample-save').onclick=()=>{try{const j=toJSON(slots);downloadJSON(j,'mashina-sequencer-samples.json');status('Sample collection download requested.');}catch(e){status(e.message);}};
   $('sample-usb').onclick=()=>{try{
     const data=encodeSampleBank(slots,capacity);
-    const folder=prompt('Choose collection number (0–2147483647). Create mashina-sequencer-N on a FAT32 stick and put BANK.SMP inside it.','1');
-    if(folder===null)return;if(!/^\d{1,10}$/.test(folder)||Number(folder)>2147483647)throw Error('Invalid collection number');
-    const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})),a=el('a');a.href=url;a.download='BANK.SMP';a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    status('Copy BANK.SMP into mashina-sequencer-'+Number(folder)+' on the FAT32 USB stick. This export does not change FM1.');
+    let name=prompt('Name this sample bank. Copy it into MASHINA-SEQUENCER on your FAT32 stick.','BANK.SMP');
+    if(name===null)return;name=name.trim();
+    if(!name||/[<>:"/\\|?*\x00-\x1f]/.test(name))throw Error('Invalid sample bank filename');
+    if(!/\.smp$/i.test(name))name+='.SMP';
+    if(name.length>255||name.length<=4)throw Error('Invalid sample bank filename');
+    const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})),a=el('a');a.href=url;a.download=name;a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status('Copy '+name+' into MASHINA-SEQUENCER on the FAT32 USB stick. This export does not change FM1.');
   }catch(e){status(e.message);}};
   $('sample-factory').onclick=()=>task(async()=>{
     if(slots.some(Boolean)&&!confirm('Replace staged samples with the starter collection? Save your current collection first. FM1 is not changed until Write to FM1.'))return;
