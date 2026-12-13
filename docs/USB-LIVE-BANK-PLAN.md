@@ -10,7 +10,7 @@ Acceptance: test success, cancel, absent drive, invalid bank, and interrupted tr
 
 ## Phase 2: named bank catalog
 
-Root folder MASHINA-SEQUENCER, named .SMP files (case-insensitive). Validate FAT LFN and short names, support fragmented files, bounded catalog and unambiguous selection; show filenames rather than numeric IDs. Keep legacy startup layout as fallback if memory allows. Establish catalog RAM and app flash budget before choosing limit. No individual WAV import.
+Implemented in the startup browser: root folder MASHINA-SEQUENCER with case-insensitive .SMP files, name ordering, FAT long and short names, fragmented files, and exact cluster/size selection. Names are displayed uppercase without the extension, with up to 23 characters; use distinct short names for easy visual selection. Catalog capacity is the existing transfer scratch size divided by 32 bytes; no new persistent allocation. If the named folder is absent, use the existing numbered layout. Native FAT regression and hardware compile are required. No individual WAV import.
 
 ## Phase 3: GLO USB STORAGE
 

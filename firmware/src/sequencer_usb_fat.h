@@ -10,6 +10,8 @@
 #endif
 typedef struct {uint32_t blocks,fat,data,spc,root,max,fatsz;uint8_t *sec;int (*read)(void *,uint32_t);void *ctx;} sqfat_t;
 typedef struct {uint32_t id,cluster;} sqfat_entry_t;
+/* Display names are bounded; cluster and length always identify the exact file. */
+typedef struct {uint32_t cluster,size;char name[24];} sqfat_named_t;
 static uint32_t sf_le(const uint8_t *p,uint32_t n){uint32_t v=0;while(n)v=(v<<8)|p[--n];return v;}
 static int sf_read(sqfat_t *f,uint32_t lba){return lba>=f->blocks||f->read(f->ctx,lba);}
 static int sf_cluster(sqfat_t *f,uint32_t c){return c>=2&&c<=f->max;}
@@ -49,10 +51,10 @@ static int sf_id(const char *s,uint32_t *id){
 /* Scan only one directory. FAT LFN checksum and sequence are checked.
  * Reject ambiguous duplicate numeric IDs, and report catalog overflow.
  * File lookup uses the exact 8.3 name BANK.SMP. */
-static int sf_dir(sqfat_t *f,uint32_t c,sqfat_entry_t *entries,uint32_t cap,uint32_t *count,uint32_t *file,uint32_t *size){
+static int sf_scan(sqfat_t *f,uint32_t c,sqfat_entry_t *entries,sqfat_named_t *named,uint32_t cap,uint32_t *count,uint32_t *file,uint32_t *size,uint32_t *folder){
     static const uint8_t at[13]={1,3,5,7,9,14,16,18,20,22,24,28,30};
-    char name[40];uint32_t ord=0,sum=256,steps=0;memset(name,0,sizeof name);
-    *count=0;if(file)*file=0;
+    char name[261];uint32_t ord=0,sum=256,steps=0;memset(name,0,sizeof name);
+    *count=0;if(file)*file=0;if(folder)*folder=0;
     while(sf_cluster(f,c)&&steps++<65536u){
         for(uint32_t s=0;s<f->spc;s++){
             if(sf_read(f,sf_lba(f,c)+s))return -1;
@@ -61,7 +63,7 @@ static int sf_dir(sqfat_t *f,uint32_t c,sqfat_entry_t *entries,uint32_t cap,uint
                 if(e[0]==0xe5){ord=0;continue;}
                 if(e[11]==15){
                     uint32_t k=e[0]&31;
-                    if(e[0]&64){memset(name,0,sizeof name);ord=k<=3?k:0;sum=e[13];}
+                    if(e[0]&64){memset(name,0,sizeof name);ord=k<=20?k:0;sum=e[13];}
                     if(!ord||ord!=k||sum!=e[13]||e[12]||sf_le(e+26,2)){ord=0;sum=256;continue;}
                     for(unsigned j=0;j<13;j++){uint32_t x=sf_le(e+at[j],2),i=(k-1)*13+j;
                         name[i]=x==0xffff?0:x>127?'?':x>='a'&&x<='z'?(char)(x-32):(char)x;}
@@ -69,7 +71,27 @@ static int sf_dir(sqfat_t *f,uint32_t c,sqfat_entry_t *entries,uint32_t cap,uint
                 }
                 uint32_t clu=((sf_le(e+20,2)<<16)|sf_le(e+26,2))&0x0fffffff,id;
                 if(!(e[11]&0x0e)&&sf_cluster(f,clu)){
-                    if(entries&&(e[11]&16)&&!ord&&sum==sf_checksum(e)&&sf_id(name,&id)){
+                    int lfn=!ord&&sum==sf_checksum(e);
+                    if(folder&&(e[11]&16)&&lfn&&!memcmp(name,"MASHINA-SEQUENCER",sizeof("MASHINA-SEQUENCER"))){
+                        if(*folder)return -2;*folder=clu;
+                    }else if(named&&!(e[11]&16)){
+                        if(!lfn){
+                            memset(name,0,sizeof name);
+                            unsigned j=0;for(unsigned i=0;i<8&&e[i]!=' ';i++)name[j++]=(char)e[i];
+                            if(e[8]!=' '){name[j++]='.';for(unsigned i=8;i<11&&e[i]!=' ';i++)name[j++]=(char)e[i];}
+                        }
+                        unsigned n=0;while(n<260&&name[n])n++;
+                        if(n>4&&!memcmp(name+n-4,".SMP",4)){
+                            if(*count==cap)return -3;
+                            sqfat_named_t item={clu,sf_le(e+28,4),{0}};
+                            unsigned z=n-4;if(z>23)z=23;
+                            memcpy(item.name,name,z);
+                            /* Stable name ordering, preserving distinct file locations. */
+                            uint32_t k=0;while(k<*count&&memcmp(named[k].name,item.name,24)<=0)k++;
+                            for(uint32_t j=(*count)++;j>k;j--)named[j]=named[j-1];
+                            named[k]=item;
+                        }
+                    }else if(entries&&(e[11]&16)&&lfn&&sf_id(name,&id)){
                         uint32_t k=0;while(k<*count&&entries[k].id<id)k++;
                         if(k<*count&&entries[k].id==id)return -2;
                         if(*count==cap)return -3;
@@ -84,6 +106,15 @@ static int sf_dir(sqfat_t *f,uint32_t c,sqfat_entry_t *entries,uint32_t cap,uint
         }
         c=sf_next(f,c);if(c>=0x0ffffff8u)return 0;
     }return -1;
+}
+static int sf_dir(sqfat_t *f,uint32_t c,sqfat_entry_t *entries,uint32_t cap,uint32_t *count,uint32_t *file,uint32_t *size){
+    return sf_scan(f,c,entries,0,cap,count,file,size,0);
+}
+static int sf_named_folder(sqfat_t *f,uint32_t *folder){
+    uint32_t count;return sf_scan(f,f->root,0,0,0,&count,0,0,folder);
+}
+static int sf_named_dir(sqfat_t *f,uint32_t c,sqfat_named_t *entries,uint32_t cap,uint32_t *count){
+    return sf_scan(f,c,0,entries,cap,count,0,0,0);
 }
 typedef struct {sqfat_t *fat;uint32_t first,cluster,pos,size;} sqfat_file_t;
 /* Replayable bounded forward reader. A call at offset 0 rewinds. */
