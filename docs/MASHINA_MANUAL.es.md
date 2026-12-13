@@ -115,6 +115,38 @@ Conecta la memoria mediante un adaptador USB-C OTG compatible con alimentación 
 
 Tras verificar vuelve a GLO sin reiniciar; deja conectada la memoria y repite. Las pruebas tardaron unos 5–8 segundos según el tamaño. Se ignoran temporalmente las entradas BT/TRS; vuelven a estar disponibles al terminar. Puede ser necesario un nuevo Start externo; no se reanuda automáticamente. USB MIDI/audio y Web Library no están disponibles en modo host. Para volver al modo dispositivo, OCT− en USB STORAGE, desconecta el adaptador y pulsa OCT− otra vez. El cargador de arranque OCT+ usa la misma carpeta; desconecta y pulsa OCT− para continuar. FAT32, sectores de 512 bytes, almacenamiento USB directo; no exFAT, GPT ni hubs arbitrarios.
 
+### Capacidad y gestión del almacenamiento
+
+Los patrones y canciones no tienen ranuras fijas. Comparten 96 KiB de flash (24 sectores de 4 KiB), cuatro sectores reservados para actualizaciones seguras y recuperación de espacio. Quedan aproximadamente 80 KiB para registros, incluidos bancos LIVE y ajustes MIDI. Se asigna el ID libre más bajo; el rango 1–65535 de cada tipo no representa la cantidad que cabe.
+
+Cada patrón admite 1–32 pasos, 16 pads y hasta 512 golpes (un pad/paso activo, incluso con dos capas). La codificación adaptativa elige una lista de golpes o un mapa compacto con cambios individuales. ON estándar (velocidad 100, tiempo 0, altura 0, BOTH) ocupa menos; personalizar velocidad, tiempo, altura o capa aumenta el tamaño. El nombre también ocupa espacio. Acortar el patrón no borra los golpes ocultos.
+
+| Contenido del patrón | Capacidad aproximada solo de patrones |
+| --- | ---: |
+| 16 pasos, golpes ON estándar | 1 060 |
+| 32 pasos, golpes ON estándar | 740 |
+| 20 golpes personalizados | 660 |
+| 64 golpes personalizados | 260 |
+| 128 golpes personalizados | 140 |
+| 512 golpes personalizados | 20 |
+
+Son estimaciones calculadas para almacenamiento nuevo, nombres de longitud máxima, sin canciones ni registros LIVE/MIDI; los patrones dispersos pueden permitir más. No son límites medidos en hardware.
+
+Las canciones referencian patrones por ID sin copiarlos. Cada fila guarda en cuatro bytes el patrón, repeticiones (1–127) y BPM opcional, más gastos de registro y ajustes/nombre por canción. El formato admite hasta 32 768 filas por canción, pero la flash impone un límite práctico menor.
+
+| Filas por canción | Capacidad aproximada de canciones |
+| --- | ---: |
+| 16 | 600 |
+| 32 | 400 |
+| 64 | 240 |
+| 100 | 170 |
+
+Estas cifras suponen reutilizar pocos patrones guardados y dedicar casi todo el espacio a canciones. Ejemplo mixto orientativo: 500 patrones de 20 golpes personalizados, 60 canciones de 32 filas y los 16 bancos LIVE (256 asignaciones). La capacidad real depende de tamaños, límites de sectores, historial de cambios y espacio para guardar; no se garantiza.
+
+**STORAGE FULL:** detén la reproducción y guarda una copia completa en Web Library. Borra canciones innecesarias o elimina asignaciones LIVE y guarda los bancos afectados antes de borrar patrones referenciados; también cuentan las referencias de count-in. El sistema recupera registros obsoletos cuando hace falta, no siempre inmediatamente. Deja margen para guardar cambios: una canción larga puede necesitar espacio para ambas versiones hasta confirmar la nueva. El editor admite 128 operaciones sin guardar; guarda periódicamente. Archiva colecciones de secuencias con dependencias en Web Library y conserva las copias originales.
+
+Muestras y kits USER ocupan áreas independientes. Un banco SMP mayor no reduce la capacidad de patrones/canciones. La memoria USB guarda bancos de muestras, no amplía el almacenamiento directo de secuencias. Reutilizar referencias ahorra espacio; editar un patrón cambia todos los arreglos que lo usan.
+
 ## 8. Créditos
 
 Basado en MASHINA DRUMS, Jiant y Felucca. Licencias y avisos en el repositorio.

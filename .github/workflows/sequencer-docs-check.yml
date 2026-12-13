@@ -1,7 +1,7 @@
 name: Sequencer documentation check
 on:
   push:
-    branches: [sequencer-ui]
+    branches: [main, sequencer-ui]
     paths:
       - 'README.md'
       - 'docs/**'

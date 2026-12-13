@@ -15,7 +15,7 @@ Turn the M-VAVE FM1 into a sample-based drum machine, live pattern launcher and 
 - Record hits from the FM1 keys, a keyboard or a pad controller; two simultaneous Bluetooth MIDI controller connections are supported.
 - **MIDI Clock sync:** follow a computer, hardware sequencer, or clock-capable controller over USB, TRS or Bluetooth. Send clock and transport over USB. Choose whether external Start/Stop controls playback.
 - **MIDI note output:** sequence a connected synthesizer or drum machine over USB, with adjustable MIDI channel, note gate and optional internal sample playback.
-- Save patterns, songs and LIVE banks on the FM1. **Web Library:** complete JSON backup/restore of saved sequences, LIVE, MIDI settings, kits, current performance and sample audio; searchable sequence collections, rename, selective export with pattern dependencies and merge by stable ID.
+- Save patterns, songs and LIVE banks on the FM1 in a shared adaptive 96 KiB flash store (about 80 KiB for records); see the [storage capacity and limits](docs/MASHINA_MANUAL.md#storage-capacity-and-limits) for practical estimates. **Web Library:** complete JSON backup/restore of saved sequences, LIVE, MIDI settings, kits, current performance and sample audio; searchable sequence collections, rename, selective export with pattern dependencies and merge by stable ID.
 
 - **Live USB sample-bank switching:** replace all 16 sample slots from a FAT32 USB stick in GLO > USB STORAGE, without rebooting or unplugging between loads. Hardware-tested at approximately 5–8 seconds depending on bank size, including Bluetooth connection maintenance. Kits, patterns, songs and LIVE assignments remain intact.
 

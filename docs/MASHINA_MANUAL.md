@@ -146,6 +146,38 @@ Connect the stick through a compatible externally powered USB-C OTG adapter. Sto
 
 After verification the FM1 returns to GLO without rebooting. Leave the stick connected and repeat for another bank. Tested loads took about 5–8 seconds depending on size. Bluetooth and TRS input are temporarily ignored; connections remain available afterward (external clock transport may need a fresh Start). Playback is not automatically resumed. USB MIDI/audio and Web Library cannot use the same port while in host mode. To return to USB device mode, press OCT− on USB STORAGE, unplug the powered adapter, then press OCT− again. The optional OCT+ startup loader also uses the same folder; unplug and press OCT− to continue boot. Supported media: FAT32, 512-byte sectors, direct USB mass storage; not exFAT, GPT or arbitrary hubs.
 
+### Storage capacity and limits
+
+Patterns and songs do not occupy fixed preset slots. They share a 96 KiB flash partition (24 sectors of 4 KiB), with four sectors reserved for safe updates and space recovery. Approximately 80 KiB is normally available for stored records, shared with LIVE banks and MIDI settings. IDs are assigned from the lowest available number; the ID range (1–65535 for patterns and separately for songs) is not a promise of that many saved objects.
+
+Patterns can contain 1–32 steps and 16 pads (up to 512 hits). A hit is one active pad/step, even if both layers play. The adaptive encoder stores whichever is smaller: a sparse list of active hits or a compact pad/step map with individual overrides. Default ON (velocity 100, timing 0, pitch 0, BOTH) is especially efficient. Custom velocity, timing, pitch or layer settings increase storage usage. Names also use a few bytes. Shortening a pattern does not erase hidden hits and therefore may not free space.
+
+| Pattern content | Approximate pattern-only capacity |
+| --- | ---: |
+| 16 steps, standard ON hits | 1,060 |
+| 32 steps, standard ON hits | 740 |
+| 20 customized hits | 660 |
+| 64 customized hits | 260 |
+| 128 customized hits | 140 |
+| 512 customized hits | 20 |
+
+These are calculated examples for a fresh store, maximum-length names and no songs or saved LIVE/settings records; sparse patterns can fit more. They are not measured hardware limits.
+
+Songs reference saved patterns by ID, rather than copying them. Each arrangement row stores a pattern reference, repetitions (1–127) and optional BPM override in four bytes. Each song has a small settings/name record and chunk overhead. The format permits up to 32,768 rows per song, but available flash imposes a much smaller practical limit.
+
+| Rows per song | Approximate song-dominated capacity |
+| --- | ---: |
+| 16 | 600 |
+| 32 | 400 |
+| 64 | 240 |
+| 100 | 170 |
+
+Song estimates assume that only a few existing patterns are reused, with little space occupied by other objects. As a mixed planning example, around 500 patterns with 20 customized hits each and 60 songs with 32 rows each, plus all 16 LIVE banks (256 assignments), is a reasonable target with some headroom. Actual capacity varies with record sizes, sector boundaries, editing history and free space needed for saving changes; it is not a guarantee.
+
+**STORAGE FULL:** stop playback and save a complete backup in Web Library. Delete unneeded songs or clear LIVE assignments and save the affected banks before deleting their referenced patterns; count-in references also prevent deletion. The store reclaims obsolete records as needed, but deletion does not always free space immediately. Leave room for new versions of saved objects: editing and saving a long song can require space for both the old and new arrangements until the new one is committed. The song editor also has a 128-operation unsaved edit journal; save periodically during large edits. Use Web Library sequence collections to archive and reload material with its dependencies. Keep the original backups.
+
+Sample audio and USER kits are in separate flash areas; loading a larger SMP bank does not reduce pattern/song capacity. USB sticks store sample banks, not extra directly playable pattern/song storage. LIVE banks and songs share pattern references, so reusing a pattern saves space and editing that pattern changes every arrangement using it.
+
 ## 8. Credits
 
 Based on MASHINA DRUMS, Jiant and Felucca. See the source repository for licences and original notices.
