@@ -143,6 +143,15 @@ static void mel_ble_drain(void)
     /* TIMER5 must not use MP: it can preempt either BLE context. */
     for(uint32_t i=0;i<2u;i++){
         mb_peer_t *p=&mb_peer[i];
+#if defined(SQ_USB_BANK_RUNTIME) && SQ_USB_BANK_RUNTIME
+        /* The bank modal intentionally drops MIDI. Do not enqueue and
+         * then stamp mi_w-1 when midi_enqueue did not advance the ring. */
+        if(usb_bank_active){
+            p->rr=p->rw;
+            if(p->lost||p->overflow){mb_lock();p->lost=p->overflow=0;mb_unlock();}
+            continue;
+        }
+#endif
         if(p->lost||p->overflow){
             mb_lock();p->rr=p->rw;p->lost=p->overflow=0;mb_unlock();
             (void)midi_enqueue(0,3u+i);

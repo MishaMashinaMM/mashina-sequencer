@@ -17,6 +17,9 @@ static void us_wait_ms(uint32_t ms)
 {
     while (ms--) {
         fm1_wdt_feed();
+#if defined(SQ_USB_BANK_RUNTIME) && SQ_USB_BANK_RUNTIME
+        usb_bank_ble_tick();
+#endif
         fm1_delay_us(1000u);
     }
 }
@@ -50,6 +53,9 @@ static int us_poll(uint32_t reg, uint32_t set, uint32_t clr, uint32_t bad)
         }
         if ((r & set) || (clr && !(r & clr)))
             return 0;
+#if defined(SQ_USB_BANK_RUNTIME) && SQ_USB_BANK_RUNTIME
+        usb_bank_ble_tick();
+#endif
         if (fm1_ticks() - t > 1000u * 1000u * FM1_TICKS_PER_US)
             return us_fail("TIMEOUT");
     }

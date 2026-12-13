@@ -242,8 +242,17 @@ static void ud_store_save(void)
 }
 #if UD_SMP
 /* Only a fully CRC-validated bank is visible to the playback engine. */
+#if defined(SQ_USB_BANK_RUNTIME) && SQ_USB_BANK_RUNTIME
+static void usb_bank_ble_tick(void);
+#endif
 static int ud_smp_boot_read(void *ctx,uint32_t off,void *p,uint32_t n){
-    int rc=st_read(off,p,n);if(rc&&ctx)*(int *)ctx=1;fm1_wdt_feed();return rc;
+    int rc=st_read(off,p,n);if(rc&&ctx)*(int *)ctx=1;fm1_wdt_feed();
+#if defined(SQ_USB_BANK_RUNTIME) && SQ_USB_BANK_RUNTIME
+    /* The flash read has returned and restored interrupts. Also service
+     * the old-bank and final readback CRC scans, not just the USB stream. */
+    if(usb_bank_active)usb_bank_ble_tick();
+#endif
+    return rc;
 }
 /* Valid empty SMP3 header; no embedded audio, no first-boot sample erase. */
 static const uint8_t ud_smp_empty_header[SMP_HEADER]={[0]=83,[1]=77,[2]=80,[3]=51,[4]=3,[508]=245,[509]=132,[510]=147,[511]=112};

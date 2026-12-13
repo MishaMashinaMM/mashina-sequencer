@@ -3,6 +3,19 @@
  * Runtime host ownership persists independently of the audio/input lock.
  * Never write the USB stick or change any sequence/kit record.
  */
+/* Foreground only, between I/O operations with IRQs restored. Keep the
+ * established peers' supervision and GATT probes alive during the modal.
+ * Do not start the radio, scan/reconnect, or write settings here. */
+static void usb_bank_ble_tick(void){
+#if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
+    static uint32_t last;
+    if(!usb_bank_active||!mb.started||!mb.on)return;
+    uint32_t now=fm1_ms;
+    if(now-last<20u)return;
+    last=now;
+    mb_lock();mb_peer_poll(0);mb_peer_poll(1);mashina_proto_select(0);mb_unlock();
+#endif
+}
 #include "sequencer_usb_host.h"
 #include "sequencer_usb_bank.h"
 _Static_assert(sizeof udw_data>=sizeof(sqfat_named_t),"USB catalog scratch");
@@ -11,11 +24,13 @@ static int usb_bank_read(void *ctx,uint32_t lba){
     (void)ctx;
     int rc=us_read(lba);
     if(rc)usb_bank_mounted=0;
+    usb_bank_ble_tick();
     return rc;
 }
 static uint32_t usb_bank_keys(void){
     /* TIMER5 already scans the panel during normal operation. */
     if(!usb_bank_active)fm1_input_scan();
+    usb_bank_ble_tick();
     fm1_wdt_feed();fm1_delay_ms(10);return fm1_in.buttons;
 }
 static void usb_bank_release(void){while(usb_bank_keys()){}}
@@ -109,7 +124,7 @@ static void usb_bank_browse(void){
             if(fm1_ticks()-at>1000u*1000u*FM1_TICKS_PER_US){
                 usb_bank_finish("RELEASE KEYS / RETRY");return;
             }
-            fm1_wdt_feed();fm1_delay_ms(2);
+            usb_bank_ble_tick();fm1_wdt_feed();fm1_delay_ms(2);
         }
     }else panic_all_req=0;
     uint32_t token=udw_u14(out+2);
@@ -121,6 +136,7 @@ static void usb_bank_browse(void){
         uint32_t n=9+udw_pack(chunk,z,req+9);out[1]=UDL_INVALID;
         if(udw_sample_reply(req,n,out,0,1)!=9||out[1]){usb_bank_finish("LOAD FAILED / RETRY");return;}
         off+=z;
+        usb_bank_ble_tick();
     }
     req[0]=UDW_SMP_COMMIT;udw_p14(req+1,token);req[3]=0x59;out[1]=UDL_INVALID;
     rc=udw_sample_reply(req,4,out,0,1)!=7||out[1];
@@ -168,7 +184,7 @@ static void usb_bank_service(void){
         if(fm1_ticks()-at>1000u*1000u*FM1_TICKS_PER_US){
             usb_bank_active=0;sq_msg("AUDIO NOT QUIET");return;
         }
-        fm1_wdt_feed();fm1_delay_ms(2);
+        usb_bank_ble_tick();fm1_wdt_feed();fm1_delay_ms(2);
     }
     if(!usb_bank_host){
     f=irq_save();
