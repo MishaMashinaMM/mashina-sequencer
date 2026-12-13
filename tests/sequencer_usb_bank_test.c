@@ -50,16 +50,15 @@ int main(void){
  smp_put32(bank+16,~smp_crc_add(~0u,bank+512,1024));smp_put32(bank+508,~smp_crc_add(~0u,bank,508));
  memcpy(clu(6),bank,512);memcpy(clu(9),bank+512,512);memcpy(clu(7),bank+1024,512);
  sqfat_t f={BLOCKS,0,0,0,0,0,0,sector,read_disk,0};assert(!sf_mount(&f));assert(f.root==2);
- sqfat_entry_t list[3];uint32_t count,file,size,folder;
+ uint32_t count,folder;
  sqfat_named_t names[2];
  assert(!sf_named_folder(&f,&folder)&&folder==10);
  assert(!sf_named_dir(&f,folder,names,2,&count)&&count==2);
  assert(!strcmp(names[0].name,"808")&&!strcmp(names[1].name,"INDUSTRIAL PERCUSSION"));
  assert(names[1].cluster==6&&names[1].size==sizeof bank);
  assert(sf_named_dir(&f,folder,names,1,&count)==-3);
- assert(!sf_dir(&f,f.root,list,3,&count,0,0)&&count==3);assert(list[0].id==2&&list[1].id==10&&list[2].id==125);
- assert(sf_dir(&f,f.root,list,2,&count,0,0)==-3);
- assert(!sf_dir(&f,4,0,0,&count,&file,&size)&&file==6&&size==sizeof bank);
+ assert(!sf_named_dir(&f,folder,names,2,&count)&&count==2);
+ uint32_t file=names[1].cluster,size=names[1].size;
  sqfat_file_t v={&f,file,file,0,size};assert(!sq_usb_header(&v,h));assert(!memcmp(h,bank,512));
  memset(nor,255,sizeof nor);const smp_io_t io={nr,ne,np,0};
  /* Invalid payload must not erase or program anything. */
@@ -69,5 +68,5 @@ int main(void){
  uint8_t actual[512],audio[1024];assert(smp_valid(&io,0,actual));assert(!smp_read(&io,0,512,audio,1024));assert(!memcmp(audio,bank+512,1024));
  /* Check each byte outside the sample partition remains erased. */
  for(unsigned i=0;i<sizeof nor;i++){int inside=0;for(unsigned j=0;j<SMP_BANK_SECTORS;j++)if(i>=smp_sectors[0][j]&&i<smp_sectors[0][j]+4096)inside=1;if(!inside)assert(nor[i]==255);}
- free(disk);puts("PASS: FAT32 long names, numeric ordering, fragmented bank, capacity, CRC preflight, read failure, sample-only write and verified readback");
+ free(disk);puts("PASS: FAT32 named folder, short and long bank filenames, alphabetical ordering, fragmented bank, capacity, CRC preflight, read failure, sample-only write and verified readback");
 }

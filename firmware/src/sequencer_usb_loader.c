@@ -4,8 +4,7 @@
  */
 #include "sequencer_usb_host.h"
 #include "sequencer_usb_bank.h"
-#define USB_BANK_CATALOG 512u
-_Static_assert(sizeof udw_data>=USB_BANK_CATALOG*sizeof(sqfat_entry_t),"USB catalog scratch");
+_Static_assert(sizeof udw_data>=sizeof(sqfat_named_t),"USB catalog scratch");
 static int usb_bank_read(void *ctx,uint32_t lba){(void)ctx;return us_read(lba);}
 static uint32_t usb_bank_keys(void){fm1_input_scan();fm1_wdt_feed();fm1_delay_ms(10);return fm1_in.buttons;}
 static void usb_bank_release(void){while(usb_bank_keys()){}}
@@ -44,22 +43,20 @@ static void usb_bank_start(void){
     if(mounted){usb_bank_finish(us_err);return;}
     sqfat_t fat={us_blocks,0,0,0,0,0,0,us_sec,usb_bank_read,0};
     if(sf_mount(&fat)){usb_bank_finish("FAT32 REQUIRED");return;}
-    sqfat_entry_t *entries=(sqfat_entry_t *)udw_data;
     uint32_t count=0,sel=0,old=~0u,prior=0,folder=0;
     sqfat_named_t *named=(sqfat_named_t *)udw_data;
     int rc=sf_named_folder(&fat,&folder);
     if(rc){usb_bank_finish("DIRECTORY ERROR");return;}
-    if(folder)rc=sf_named_dir(&fat,folder,named,sizeof udw_data/sizeof *named,&count);
-    else rc=sf_dir(&fat,fat.root,entries,USB_BANK_CATALOG,&count,0,0);
-    if(rc||!count){usb_bank_finish(rc==-3?"TOO MANY COLLECTIONS":rc==-2?"DUPLICATE FOLDER ID":rc?"DIRECTORY ERROR":"NO COLLECTIONS");return;}
+    if(!folder){usb_bank_finish("NO BANK FOLDER");return;}
+    rc=sf_named_dir(&fat,folder,named,sizeof udw_data/sizeof *named,&count);
+    if(rc||!count){usb_bank_finish(rc==-3?"TOO MANY COLLECTIONS":rc?"DIRECTORY ERROR":"NO COLLECTIONS");return;}
     for(;;){
         if(old!=sel){
             char b[24];lcd_fill(0,0,240,240,T_BG);us_line(0,"USB SAMPLE LOADER",T_VALUE);
             fmt_int(b,(int32_t)count);us_line(1,b,T_TEXT);
             uint32_t first=(sel/7)*7;
             for(uint32_t i=first;i<count&&i<first+7;i++){
-                if(folder)us_line(2+i-first,named[i].name,i==sel?T_VALUE:T_TEXT);
-                else{fmt_int(b,(int32_t)entries[i].id);us_line(2+i-first,b,i==sel?T_VALUE:T_TEXT);}
+                us_line(2+i-first,named[i].name,i==sel?T_VALUE:T_TEXT);
             }
             us_line(9,"PRESET / OCT+ LOAD",T_TEXT);us_line(10,"OCT- EXIT",T_TEXT);old=sel;
         }
@@ -68,9 +65,7 @@ static void usb_bank_start(void){
         if(press&down){usb_bank_finish("CANCELLED");return;}
         if(press&up)break;
     }
-    uint32_t file=0,size=0;
-    if(folder){file=named[sel].cluster;size=named[sel].size;}
-    else if(sf_dir(&fat,entries[sel].cluster,0,0,&count,&file,&size)||!file){usb_bank_finish("BANK.SMP NOT FOUND");return;}
+    uint32_t file=named[sel].cluster,size=named[sel].size;
     sqfat_file_t v={&fat,file,file,0,size};uint8_t *h=udw_verify;
     if(sq_usb_header(&v,h)){usb_bank_finish("INVALID BANK.SMP");return;}
     /* OCT+ on the selected bank is the authorization. Validate the header
