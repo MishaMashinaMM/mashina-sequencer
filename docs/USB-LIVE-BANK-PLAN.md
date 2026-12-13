@@ -1,0 +1,19 @@
+# USB bank switching during normal operation
+
+Hardware report: the existing startup loader has successfully loaded an SMP bank from a FAT32 stick through an externally powered USB-C multiport adapter. This does not establish compatibility with every stick or hub.
+
+## Phase 1: startup handoff (this branch)
+
+Retain OCT+ at boot and the existing numbered folders. Retry enumeration up to three times, with the controller powered down between failed attempts. After success, cancellation or error, close the transfer, disable host mode, prompt the user to unplug the adapter, and require OCT- before continuing the ordinary boot initialization. Do not power-cycle. Existing sample-only CRC and flash ownership guards are unchanged. Failure after erasing the only bank may leave the sample pool empty; keep a backup. No automatic retry of destructive writes. The unplug prompt is manual acknowledgement, not physical disconnect detection.
+
+Acceptance: test success, cancel, absent drive, invalid bank, and interrupted transfer; after each exit verify local keys, TRS, USB MIDI, Bluetooth and two-core audio, and confirm the newly loaded bank survives reboot. Native storage and emulator checks plus a production-size firmware audit must pass before hardware flashing.
+
+## Phase 2: named bank catalog
+
+Root folder MASHINA-SEQUENCER, named .SMP files (case-insensitive). Validate FAT LFN and short names, support fragmented files, bounded catalog and unambiguous selection; show filenames rather than numeric IDs. Keep legacy startup layout as fallback if memory allows. Establish catalog RAM and app flash budget before choosing limit. No individual WAV import.
+
+## Phase 3: GLO USB STORAGE
+
+Request entry from the main loop (not interrupt/UI draw). Stop transport and notes, inhibit new MIDI triggers, close conflicting transfer sessions, quiesce USB device poll before host controller writes, coordinate audio and secondary core with existing flash guards. Preserve active song/pattern/kit edits in RAM. Use existing validated sample transaction, then close it on every exit. Require disconnect before restoring device mode; recover USB MIDI, TRS, Bluetooth, audio and UI. Do not clear panic without confirming silence in the runtime path. Do not auto-resume playback. Validate failed/cancelled loads as well as repeated successful loads. A single-bank write cannot guarantee rollback after erase.
+
+No streaming, no individual-sample import, no new sample format. Do not change main until compiled tests and physical acceptance pass.
