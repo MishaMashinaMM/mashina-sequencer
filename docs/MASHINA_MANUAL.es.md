@@ -1,6 +1,6 @@
 # MASHINA SEQUENCER — Manual de usuario
 
-Caja de ritmos por muestras y secuenciador MIDI para M-VAVE FM1: una pista, 16 pads de dos capas, 16 posiciones de muestras compartidas y ocho kits USER. Versión de prueba de hardware; la temporización MIDI física aún no se ha verificado.
+Caja de ritmos por muestras y secuenciador MIDI para M-VAVE FM1: una pista, 16 pads de dos capas, 16 posiciones de muestras compartidas y ocho kits USER. Versión v1.0; la temporización y compatibilidad dependen del equipo.
 
 ## 1. Primeros pasos
 
@@ -43,9 +43,9 @@ Mantén SEL para armar LIVE. Tecla blanca o nota MIDI asignada inicia/encola un 
 
 ## 6. Reloj MIDI y salida MIDI
 
-El reloj sincroniza el ritmo; el transporte controla Start/Stop/Continue; las notas hacen sonar otro instrumento. Son funciones independientes. GLO, SELECT hasta 9/10, pasando CC MACROS. Cambia ajustes con reproducción detenida.
+El reloj sincroniza el ritmo; el transporte controla Start/Stop/Continue; las notas hacen sonar otro instrumento. Son funciones independientes. GLO, SELECT hasta 9/11, pasando CC MACROS. Cambia ajustes con reproducción detenida.
 
-| Control | SYNC 9/10 |
+| Control | SYNC 9/11 |
 | --- | --- |
 | K1 CLOCK IN | INT, USB, TRS, BT1, BT2: reloj interno o fuente externa seleccionada |
 | K2 CLOCK OUT | OFF/USB: 24 pulsos por negra en INT, incluso detenido; inactivo con reloj externo |
@@ -54,7 +54,7 @@ El reloj sincroniza el ritmo; el transporte controla Start/Stop/Continue; las no
 
 El reloj externo sustituye todos los BPM locales. PLAY local o primer lanzamiento LIVE espera el siguiente límite de paso (6 pulsos). RX ON: START inicia/reinicia; STOP pausa; CONTINUE reanuda. PLAY local detiene el transporte pausado. Para iniciar una canción en el primer pulso, selecciónala en LFO y pulsa PLAY para prepararla antes de arrancar el maestro; de otro modo la carga puede retrasarla al siguiente paso. Pérdida de reloj de unos 0,5 s o desconexión BT seleccionada detiene.
 
-| Control | MIDI OUT 10/10 |
+| Control | MIDI OUT 10/11 |
 | --- | --- |
 | K1 OUTPUT | OFF/USB: notas secuenciadas |
 | K2 CHANNEL | 1–16, canal común de salida |
@@ -106,6 +106,14 @@ SEQUENCES → Read FM1 lee datos guardados. Busca nombre/ID y filtra Pattern, So
 ### Android
 
 Abre Web Library publicada por HTTPS en Chrome, no un navegador dentro de otra aplicación. Conecta FM1 por USB de datos/OTG (hub alimentado si hace falta), permite MIDI/SysEx y toca Connect FM1. SAMPLES → Read FM1 antes de cambiar muestras; elige frecuencia, toca Replace en el slot, selecciona audio en Archivos, guarda colección y Write to FM1. JSON suele estar en Descargas. USER permite casillas, Rename y destino/cola sin arrastrar. Mantén Chrome visible y pantalla encendida; se solicita un bloqueo de pantalla activa si está disponible. No desconectes ni cambies de aplicación al escribir. Sin transferencia Bluetooth; usa HTTPS, no HTTP de red local. Falta prueba USB/SysEx en Android físico.
+
+### Bancos USB — GLO USB STORAGE (11/11)
+
+En Web Library > SAMPLES prepara las 16 posiciones y usa **Export USB sample bank**. Copia los archivos .SMP a la carpeta `MASHINA-SEQUENCER` en la raíz de una memoria FAT32. Puedes renombrarlos (808.SMP, INDUSTRIAL.SMP); usa nombres distintos de hasta 23 caracteres para verlos bien. No se usan carpetas numeradas.
+
+Conecta la memoria mediante un adaptador USB-C OTG compatible con alimentación externa. Sal de LIVE PERFORMANCE, abre GLO > USB STORAGE (11/11), pulsa OCT+ para explorar, PRESET para elegir y OCT+ para cargar. OCT− cancela. Se detiene el transporte y se silencia el audio. **Se sustituyen las 16 posiciones, incluso las vacías, sin otra confirmación.** Kits, patrones, canciones y asignaciones LIVE se conservan; los pads apuntan a posiciones, no a nombres. Las posiciones vacías no suenan. No desconectes ni mantengas teclas pulsadas durante la escritura. Un fallo tras el borrado puede dejar el banco vacío; conserva los .SMP originales.
+
+Tras verificar vuelve a GLO sin reiniciar; deja conectada la memoria y repite. Las pruebas tardaron unos 5–8 segundos según el tamaño. Se ignoran temporalmente las entradas BT/TRS; vuelven a estar disponibles al terminar. Puede ser necesario un nuevo Start externo; no se reanuda automáticamente. USB MIDI/audio y Web Library no están disponibles en modo host. Para volver al modo dispositivo, OCT− en USB STORAGE, desconecta el adaptador y pulsa OCT− otra vez. El cargador de arranque OCT+ usa la misma carpeta; desconecta y pulsa OCT− para continuar. FAT32, sectores de 512 bytes, almacenamiento USB directo; no exFAT, GPT ni hubs arbitrarios.
 
 ## 8. Créditos
 

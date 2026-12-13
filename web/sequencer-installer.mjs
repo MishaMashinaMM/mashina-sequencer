@@ -27,8 +27,8 @@ $('ack').onchange=label;
 label();status(w()[4]);
 try{
  const meta=await (await fetch('./firmware/manifest.json',{cache:'no-store'})).json();
- manifest=meta;$('release-stamp').textContent='v0.1 · MASHINA SEQUENCER · HARDWARE TEST · BUILD '+String(meta.commit).slice(0,7);
- if(meta.product!=='FM-1_919'||meta.file!=='mashina-sequencer-0.1-device-test.fwsc')throw Error('Unexpected manifest');
+ manifest=meta;$('release-stamp').textContent='v1.0 · MASHINA SEQUENCER · BUILD '+String(meta.commit).slice(0,7);
+ if(meta.version!=='v1.0'||meta.product!=='FM-1_919'||meta.file!=='mashina-sequencer-1.0.fwsc')throw Error('Unexpected manifest');
  const resp=await fetch('./firmware/'+meta.file,{cache:'no-store'});if(!resp.ok)throw Error('Package download failed');
  const raw=new Uint8Array(await resp.arrayBuffer());
  if(await sha256hex(raw)!==meta.sha256||productOf(raw)!==meta.product)throw Error('Package integrity or identity check failed');

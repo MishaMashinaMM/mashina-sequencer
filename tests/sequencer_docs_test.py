@@ -8,7 +8,7 @@ langs = ('en', 'es', 'ja', 'ru', 'sr', 'hi')
 required = ('CLOCK IN', 'CLOCK OUT', 'TRANSPORT RX', 'TRANSPORT TX',
             'MIDI OUT', 'LOCAL AUDIO', 'NOTE GATE', 'BT1', 'BT2',
             'JP-1', 'SMC-PAD', 'F8', 'CH16', 'CONTINUE', 'Read FM1',
-            'Save collection', 'Write to FM1', 'USB MIDI', 'STARTER KIT')
+            'Save collection', 'Write to FM1', 'USB MIDI', 'STARTER KIT', 'USB STORAGE', 'MASHINA-SEQUENCER', '11/11', 'Export USB sample bank', '.SMP')
 for lang in langs:
     name = 'MASHINA_MANUAL.md' if lang == 'en' else f'MASHINA_MANUAL.{lang}.md'
     text = (root/'docs'/name).read_text(encoding='utf-8')

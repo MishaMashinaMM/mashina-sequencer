@@ -40,7 +40,7 @@ jobs:
         run: |
           python3 tests/expanded_sampler_map_test.py
           python3 tests/sequencer_starter_package_test.py
-      - name: Build application only using v1.1 production options
+      - name: Build application only using SEQUENCER v1.0 production options
         env:
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
           MASHINA_BLE_EXPERIMENT: "1"
@@ -71,7 +71,7 @@ jobs:
           sys.path.insert(0,"tools")
           import build as b
           b.PRODUCT="FM-1_919"
-          b.VERSION="v0.1-sequencer-test"
+          b.VERSION="v1.0"
           b.generate()
           img,syms,dis,rt=b.build_app()
           errors,notes=b.check(img,syms,dis,rt)
@@ -136,8 +136,8 @@ jobs:
           MASHINA_EMU_BLE: '1'
           FELUCCA_UNIFIED_DRUMS: '1'
           UD_CLASSIC: '1'
-          EMU_VERSION: '0.1'
-          EMU_PREVIEW: '1'
+          EMU_VERSION: 'v1.0'
+          EMU_PREVIEW: '0'
           EMU_STORE_SUFFIX: '-mashina-sequencer-starter-v1'
         run: sh web/emu/build.sh
       - name: Validate sampler bank and existing playback
@@ -197,7 +197,7 @@ jobs:
           path: build/starter-web-library/
       - uses: actions/upload-artifact@v4
         with:
-          name: sequencer-emulator-preview
+          name: sequencer-emulator-v1.0
           path: build/emu/
   installer:
     needs: [measure, native-storage, emulator]
@@ -245,7 +245,7 @@ jobs:
         run: |
           set -o pipefail
           python3 tools/build.py --sequencer-device-test 2>&1 | tee build/sequencer-device-build.log
-          test -s build/mashina-sequencer-0.1-device-test.fwsc
+          test -s build/mashina-sequencer-1.0.fwsc
       - uses: actions/download-artifact@v4
         with:
           name: sequencer-starter-web-library
@@ -256,17 +256,17 @@ jobs:
           node --check web/sequencer-installer.mjs
           node tests/drums_installer_progress_test.mjs
           cc -O2 tests/ldr_test.c -o /tmp/drums-loader-test
-          /tmp/drums-loader-test build/mashina-sequencer-0.1-device-test.fwsc build/mashina-sequencer-0.1-device-test.fwsc 0x54A90 sequencer
+          /tmp/drums-loader-test build/mashina-sequencer-1.0.fwsc build/mashina-sequencer-1.0.fwsc 0x54A90 sequencer
       - uses: actions/upload-artifact@v4
         with:
-          name: mashina-sequencer-hardware-test-web-installer
+          name: mashina-sequencer-v1.0-web-installer
           path: build/sequencer-device-installer/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: mashina-sequencer-hardware-test-firmware
+          name: mashina-sequencer-v1.0-firmware
           path: |
-            build/mashina-sequencer-0.1-device-test.fwsc
+            build/mashina-sequencer-1.0.fwsc
             build/sequencer-device-build.log
           if-no-files-found: error
 
@@ -295,11 +295,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: mashina-sequencer-hardware-test-web-installer
+          name: mashina-sequencer-v1.0-web-installer
           path: build/pages
       - uses: actions/download-artifact@v4
         with:
-          name: sequencer-emulator-preview
+          name: sequencer-emulator-v1.0
           path: build/pages/emu
       - name: Assemble and check the public sequencer website
         run: python3 tools/package_sequencer_pages.py

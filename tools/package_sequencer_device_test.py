@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Assemble an isolated SEQUENCER hardware-test installer. Never publish Pages."""
+"""Assemble the standalone SEQUENCER v1.0 installer."""
 import hashlib, json, os, shutil, subprocess, sys
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 out=root/"build/sequencer-device-installer"
 fw=out/"firmware"
 fw.mkdir(parents=True,exist_ok=True)
-name="mashina-sequencer-0.1-device-test.fwsc"
+name="mashina-sequencer-1.0.fwsc"
 raw=(root/"build"/name).read_bytes()
 sys.path.insert(0,str(root/"web"))
 import make_site
@@ -15,7 +15,7 @@ assert make_site.product_of(raw)=="FM-1_919"
 assert b"FELUCCA-LOADER-1" in raw
 digest=hashlib.sha256(raw).hexdigest()
 (fw/name).write_bytes(raw)
-(fw/"manifest.json").write_text(json.dumps({"product":"FM-1_919","file":name,"sha256":digest,"commit":os.environ.get("GITHUB_SHA","local")},indent=2))
+(fw/"manifest.json").write_text(json.dumps({"product":"FM-1_919","version":"v1.0","file":name,"sha256":digest,"commit":os.environ.get("GITHUB_SHA","local")},indent=2))
 (fw/"SHA256SUMS").write_text(digest+"  "+name+"\n")
 for f in ("LICENSE","LICENSING.md"): shutil.copy(root/f,fw/f)
 shutil.copytree(root/"LICENSES",fw/"LICENSES",dirs_exist_ok=True)
@@ -41,15 +41,15 @@ make_site.manual(out)
 subprocess.run(["node","--input-type=module","-e", """
 import fs from 'node:fs';import assert from 'node:assert/strict';
 import {Package,productOf,logicalImage} from './fm1pkg.mjs';
-const raw=new Uint8Array(fs.readFileSync('firmware/mashina-sequencer-0.1-device-test.fwsc'));
+const raw=new Uint8Array(fs.readFileSync('firmware/mashina-sequencer-1.0.fwsc'));
 const p=new Package(raw);assert.equal(productOf(raw),'FM-1_919');assert.equal(p.product,'FM-1_919');
 assert.equal(p.flashSize,0x93000);assert.equal(p.app.size,0x54A90);assert.equal(p.appBase,0x4000);assert.equal(p.appOff,0x4120);
 assert.ok(p.entries.some(e=>e.name==='ota.bin'));assert.equal(logicalImage(raw).length,raw.length-20);
 console.log('PASS: SEQUENCER FWSC identity, layout and OTA entry');
 """],cwd=out,check=True)
-(out/"READ-ME-FIRST.txt").write_text("""MASHINA SEQUENCER v0.1 — EXPERIMENTAL USB SAMPLE BANK hardware test, not a public release.
+(out/"READ-ME-FIRST.txt").write_text("""MASHINA SEQUENCER v1.0 — public release.
 USB serial diagnostic console disabled; USB MIDI/audio retained.
-The USB host mode has NOT been verified on hardware. See USB-SAMPLE-BANK-EXPERIMENT.md.
+Runtime USB sample banks and Bluetooth maintenance were verified on FM1. See USB-SAMPLE-BANK-EXPERIMENT.md.
 Never connect a computer in USB host mode. Use a compatible externally powered OTG adapter.
 IMPORTANT: Every installation resets saved patterns, songs, LIVE assignments
 and all sample audio to the starter collection. Stop playback, save edits,
@@ -65,8 +65,7 @@ Do not disconnect USB or power during installation.
 Verify identity FM-1_919, boot, starter audio, MIDI and both Bluetooth devices.
 Read the full manual in manual/index.html (six languages). Test USB MIDI\nclock and sequenced note output, external clock over USB/TRS/BT, and note-off\nbehavior before relying on synchronization on stage.\nTest save and power-cycle restore of patterns (including step 32), songs and LIVE;
 test switching, count-in, repeat, random, MIDI recording and dense playback.
-Do not reflash to test persistence: power-cycle instead. Actual device
-performance and power-loss recovery have not yet been physically verified.
+Do not reflash to test persistence: power-cycle instead. Power-loss recovery and compatibility with every peripheral are not guaranteed.
 """,encoding="utf-8")
 print("PASS: standalone sequencer installer, manifest and checksums")
 

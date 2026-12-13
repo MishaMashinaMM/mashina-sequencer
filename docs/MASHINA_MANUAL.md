@@ -1,6 +1,6 @@
 # MASHINA SEQUENCER — User manual
 
-A sample-based drum machine and MIDI sequencer for the M-VAVE FM1. One track, 16 pads, two sample layers per pad, 16 shared sample slots and eight USER kits. This guide describes the hardware-test candidate; real-device MIDI timing and stability still need testing.
+A sample-based drum machine and MIDI sequencer for the M-VAVE FM1. One track, 16 pads, two sample layers per pad, 16 shared sample slots and eight USER kits. This guide describes v1.0; timing and peripheral compatibility can vary.
 
 ## 1. Getting started
 
@@ -17,7 +17,7 @@ For the first rhythm, load USER 01 STARTER KIT, press SEQ, select pad 1 with ALG
 | LFO | Song arrangement and settings |
 | REC | Tap to arm recording; hold for settings |
 | SEL | LIVE bank assignments; hold to enter performance |
-| GLO | Mixer, system, Bluetooth, macros, SYNC and MIDI OUT |
+| GLO | Mixer, system, Bluetooth, macros, SYNC, MIDI OUT and USB STORAGE |
 | PLAY | Start/stop; hold to restart during playback |
 | SAVE | Save the object associated with the current page |
 | HOME | System settings |
@@ -63,7 +63,7 @@ Hold SEL to arm LIVE. Press a white key or send its mapped MIDI note to start/qu
 
 Three different jobs: **clock** keeps devices on the same rhythmic grid; **transport** controls Start/Stop/Continue; **notes** tell another instrument what to play. These are independent. A controller that sends only notes/CCs does not provide clock synchronization.
 
-Press GLO, turn SELECT to 9/10 SYNC (continue past CC MACROS). Stop transport before changing settings.
+Press GLO, turn SELECT to 9/11 SYNC (continue past CC MACROS). Stop transport before changing settings.
 
 | Knob | Setting | Meaning |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ Press GLO, turn SELECT to 9/10 SYNC (continue past CC MACROS). Stop transport be
 
 External clock overrides all local BPMs. Local PLAY or the first LIVE launch waits for the next six-clock step boundary. With RX ON, external START begins/restarts the selected pattern; STOP pauses it, CONTINUE resumes on the next pulse. Local PLAY stops the paused transport. A locally prepared song can start on the first pulse; for a song not prepared in advance, kit/pattern loading may defer entry to the next step boundary. For exact song starts, select the song in LFO, press PLAY to prepare it, then start the master. If clock disappears for about half a second, or the selected Bluetooth link disconnects, playback stops. After reconnecting, start again.
 
-GLO 10/10 MIDI OUT:
+GLO 10/11 MIDI OUT:
 
 | Knob | Setting | Meaning |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ WAITING CLOCK: check the selected input, master clock enable, correct Bluetooth 
 
 Patterns and songs: SAVE on SEQ/EDIT 1/2 or LFO, name with SELECT and K1, confirm OCT+. LIVE and MIDI global settings: SAVE while stopped on SEL or either MIDI page. Kit saving is separate (SAVE from ENV). Save new patterns before referencing them in songs or LIVE; save dirty bank assignments before changing banks. Power-cycle to check persistence, not reflash.
 
-Use Web Library inside the matching hardware-test installer (or the separate sequencer-starter-web-library download). Extract the archive, serve locally, and connect one FM1 with Chrome/Edge via USB.
+Use Web Library inside the matching v1.0 installer (or the separate sequencer-starter-web-library download). Extract the archive, serve locally, and connect one FM1 with Chrome/Edge via USB.
 
 ### Complete backup and restore
 
@@ -136,7 +136,15 @@ The lower BACKUP panels still support kit/performance-only backups and offline w
 
 ### Android phones and tablets
 
-Open the published HTTPS Web Library in the full Chrome browser. Connect FM1 via USB data/OTG (a powered hub may be needed), allow MIDI/SysEx permission, then tap Connect FM1. For sample replacement, open SAMPLES, Read FM1 first, tap Replace on the desired slot, choose an audio file from Android Files, choose the sample rate before importing, preview if desired, save the collection and Write to FM1. JSON downloads are normally in Downloads. USER uses checkboxes, Rename and destination/queue controls; dragging and keyboard shortcuts are optional. Keep the browser in the foreground and the screen awake; the library requests a screen wake lock during transfers when available. Do not switch apps, unplug USB or lock the screen during writing. Bluetooth sample transfer is unsupported. HTTP LAN addresses are not secure Web MIDI contexts; use HTTPS. Actual Android USB-host/SysEx compatibility remains to be tested with a physical FM1.
+Open the published HTTPS Web Library in the full Chrome browser. Connect FM1 via USB data/OTG (a powered hub may be needed), allow MIDI/SysEx permission, then tap Connect FM1. For sample replacement, open SAMPLES, Read FM1 first, tap Replace on the desired slot, choose an audio file from Android Files, choose the sample rate before importing, preview if desired, save the collection and Write to FM1. JSON downloads are normally in Downloads. USER uses checkboxes, Rename and destination/queue controls; dragging and keyboard shortcuts are optional. Keep the browser in the foreground and the screen awake; the library requests a screen wake lock during transfers when available. Do not switch apps, unplug USB or lock the screen during writing. Bluetooth sample transfer is unsupported. HTTP LAN addresses are not secure Web MIDI contexts; use HTTPS. Android USB-host/SysEx compatibility varies by device and adapter.
+
+### USB sample banks — GLO USB STORAGE (11/11)
+
+In Web Library > SAMPLES, prepare all 16 slots and choose **Export USB sample bank**. Copy the .SMP file to the `MASHINA-SEQUENCER` folder at the root of a FAT32 USB stick. Use any distinct filename ending in .SMP (e.g. 808.SMP, INDUSTRIAL.SMP); short names up to 23 characters are easiest to read. No numbered folders.
+
+Connect the stick through a compatible externally powered USB-C OTG adapter. Stop LIVE PERFORMANCE if active; enter GLO, turn SELECT to USB STORAGE (11/11), press OCT+ to browse, use PRESET to select a bank, then OCT+ to load. OCT− cancels browsing. The loader stops transport and silences audio. **Every load replaces all 16 sample slots immediately, including empty slots, without a second confirmation.** Kits, patterns, songs and LIVE assignments are retained; pads refer to sample slots, not filenames. Empty slots are silent. Do not unplug the stick or hold keys during writing. If a transfer fails after erase, the bank may be empty; retain the original .SMP files.
+
+After verification the FM1 returns to GLO without rebooting. Leave the stick connected and repeat for another bank. Tested loads took about 5–8 seconds depending on size. Bluetooth and TRS input are temporarily ignored; connections remain available afterward (external clock transport may need a fresh Start). Playback is not automatically resumed. USB MIDI/audio and Web Library cannot use the same port while in host mode. To return to USB device mode, press OCT− on USB STORAGE, unplug the powered adapter, then press OCT− again. The optional OCT+ startup loader also uses the same folder; unplug and press OCT− to continue boot. Supported media: FAT32, 512-byte sectors, direct USB mass storage; not exFAT, GPT or arbitrary hubs.
 
 ## 8. Credits
 

@@ -461,9 +461,9 @@ def mmio_check():
 
 
 def sequencer_device_test(sdk=None):
-    """Explicit SEQUENCER-only hardware validation package. Never a public synth release."""
+    """Explicit SEQUENCER-only v1.0 package; inherited synth packaging remains disabled."""
     global PRODUCT, VERSION
-    PRODUCT, VERSION = "FM-1_919", "v0.1-sequencer-test"
+    PRODUCT, VERSION = "FM-1_919", "v1.0"
     flags = {
         "FELUCCA_UNIFIED_DRUMS": "1", "UD_CLASSIC": "1",
         "MASHINA_BLE_EXPERIMENT": "1", "FELUCCA_LIB96": "1",
@@ -483,7 +483,7 @@ def sequencer_device_test(sdk=None):
         if hashlib.sha256(fm1pkg_make.sdk_file(rel)).hexdigest() != sha:
             raise SystemExit(f"SEQUENCER: pinned SDK checksum mismatch: {rel}")
     OUT.mkdir(parents=True, exist_ok=True)
-    dest = OUT / "mashina-sequencer-0.1-device-test.fwsc"
+    dest = OUT / "mashina-sequencer-1.0.fwsc"
     dest.unlink(missing_ok=True)
     subprocess.run(["sh", str(SRC / "tools" / "fetch_ble_experiment.sh")], check=True)
     with ThreadPoolExecutor(2) as ex:
@@ -502,7 +502,7 @@ def sequencer_device_test(sdk=None):
     if b"FELUCCA-LOADER-1" not in pkg: raise SystemExit("missing loader marker")
     dest.write_bytes(pkg)
     print("APP_FLASH_BYTES", len(img), "FREE_BYTES", APP_SLOT-len(img))
-    print("SEQUENCER device test:", dest, len(pkg), PRODUCT, hashlib.sha256(pkg).hexdigest())
+    print("SEQUENCER v1.0:", dest, len(pkg), PRODUCT, hashlib.sha256(pkg).hexdigest())
     return 0
 
 
