@@ -263,10 +263,19 @@ static uint8_t midi_in_source[MQ];                    /* 1 USB, 2 TRS, 3 BLE1, 4
 static volatile uint32_t fm1_ms;                    /* also declared by core.h; parser-only host tests */
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
 static volatile uint8_t midi_in_overflow;               /* audio ISR discards a broken stream and releases notes */
+#if defined(FELUCCA_USB_BANK) && FELUCCA_USB_BANK && FELUCCA_UNIFIED_DRUMS && FELUCCA_FLASH
+#define SQ_USB_BANK_RUNTIME 1
+static volatile uint8_t usb_bank_active;
+static uint8_t usb_bank_request;
+#else
+#define SQ_USB_BANK_RUNTIME 0
+#define usb_bank_active 0
+#endif
 
 static int midi_enqueue(uint32_t pkt, uint32_t source)
 {
     uint32_t at = mi_w % MQ;
+    if (usb_bank_active) return 1; /* discard input during exclusive bank browser/write */
     if (midi_in_overflow)
         return 0;
     if (mi_w - mi_r >= MQ) {

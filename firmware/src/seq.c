@@ -1084,7 +1084,7 @@ static void key_on(uint32_t k, track_t *t)
 {
 #if FELUCCA_UNIFIED_DRUMS
     (void)t;
-    if(k<UD_PADS&&!ud_save_quiet&&!sq_web_busy){
+    if(k<UD_PADS&&!ud_save_quiet&&!sq_web_busy&&!usb_bank_active){
         last_note=ud_track_kit(&ud_device,ud_device.selected)->pad[k].note;last_note_serial++;
         sq_record_pad(k,100);ud_hit_pad(&ud_device,k,100);
     }
@@ -2494,6 +2494,7 @@ static void events_block(uint32_t n)
         /* All transports converge here; never trigger once per legacy track.
          * One-shot notes ignore releases. CC120/123 and BLE disconnect are
          * scoped to source/channel. Clock continues into the old clock path. */
+        if(usb_bank_active)continue;
         if(!pkt&&(source==3u||source==4u)){
             ud_release_source(&ud_device,source,16);sq_sync_disconnect(source);continue;
         }

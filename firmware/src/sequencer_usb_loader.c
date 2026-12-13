@@ -6,13 +6,17 @@
 #include "sequencer_usb_bank.h"
 _Static_assert(sizeof udw_data>=sizeof(sqfat_named_t),"USB catalog scratch");
 static int usb_bank_read(void *ctx,uint32_t lba){(void)ctx;return us_read(lba);}
-static uint32_t usb_bank_keys(void){fm1_input_scan();fm1_wdt_feed();fm1_delay_ms(10);return fm1_in.buttons;}
+static uint32_t usb_bank_keys(void){
+    /* TIMER5 already scans the panel during normal operation. */
+    if(!usb_bank_active)fm1_input_scan();
+    fm1_wdt_feed();fm1_delay_ms(10);return fm1_in.buttons;
+}
 static void usb_bank_release(void){while(usb_bank_keys()){}}
 /* Startup only: no audio ISR or secondary core has started yet. Close any
  * incomplete transaction before returning to the ordinary initialization.
  * Disconnect the powered host adapter BEFORE enabling USB device mode. */
 static void usb_bank_finish(const char *msg){
-    udw_close();panic_all_req=0;
+    udw_close();if(!usb_bank_active)panic_all_req=0;
     fm1_usb_host_off();
     lcd_fill(0,0,240,240,T_BG);us_line(0,"USB SAMPLE LOADER",T_VALUE);us_line(3,msg,T_TEXT);
     us_line(7,"UNPLUG USB ADAPTER",T_TEXT);
@@ -21,15 +25,12 @@ static void usb_bank_finish(const char *msg){
     usb_bank_release();
     while(usb_bank_keys()!=down){}
     usb_bank_release();
+    if(usb_bank_active){str_cpy(sq_notice,msg,sizeof sq_notice);return;}
     bootguard.pending=1;
     draw_splash();
 }
-static void usb_bank_start(void){
+static void usb_bank_browse(void){
     uint32_t up=1u<<panel.btn[B_OCTUP],down=1u<<panel.btn[B_OCTDN];
-    /* OCT+ alone, sampled before audio/USB device interrupts start. */
-    for(unsigned i=0;i<8;i++)usb_bank_keys();
-    if(fm1_in.buttons!=up||bootguard.failed)return;
-    bootguard.pending=0;
     lcd_fill(0,0,240,240,T_BG);us_line(0,"USB SAMPLE LOADER",T_VALUE);
     if(!flash_ok||!ud_layout_ready){usb_bank_finish("STORAGE LOCKED");return;}
     usb_bank_release();
@@ -80,8 +81,16 @@ static void usb_bank_start(void){
     req[0]=UDW_SMP_PREPARE;udw_p32(req+1,smp_get32(udw_data+SMP_HEADER_CRC));req[6]=0x59;
     out[1]=UDL_INVALID;
     if(udw_sample_reply(req,7,out,0,1)!=4||out[1]){usb_bank_finish("STORAGE LOCKED");return;}
-    /* Startup has no ISR/voices, hence there is nothing to panic. */
-    panic_all_req=0;
+    if(usb_bank_active){
+        /* Let the audio ISR complete the panic; never clear it on its behalf. */
+        uint32_t at=fm1_ticks();
+        while(panic_all_req||!udl_write_enabled()){
+            if(fm1_ticks()-at>1000u*1000u*FM1_TICKS_PER_US){
+                usb_bank_finish("RELEASE KEYS / RETRY");return;
+            }
+            fm1_wdt_feed();fm1_delay_ms(2);
+        }
+    }else panic_all_req=0;
     uint32_t token=udw_u14(out+2);
     for(uint32_t off=0;off<size;){
         uint32_t z=(off<SMP_HEADER?SMP_HEADER:size)-off;if(z>sizeof chunk)z=sizeof chunk;
@@ -95,4 +104,52 @@ static void usb_bank_start(void){
     req[0]=UDW_SMP_COMMIT;udw_p14(req+1,token);req[3]=0x59;out[1]=UDL_INVALID;
     rc=udw_sample_reply(req,4,out,0,1)!=7||out[1];
     usb_bank_finish(rc?"LOAD FAILED / RETRY":"BANK VERIFIED");
+}
+
+static void usb_bank_start(void){
+    uint32_t up=1u<<panel.btn[B_OCTUP];
+    for(unsigned i=0;i<8;i++)usb_bank_keys();
+    if(fm1_in.buttons!=up||bootguard.failed)return;
+    bootguard.pending=0;usb_bank_browse();
+}
+/* Main-loop exclusive modal. Keep the audio interrupt and core machinery
+ * running so existing flash guards/panic work. Never touch device-mode
+ * SIE while TIMER5 USB polling is enabled. */
+static void usb_bank_service(void){
+    if(!usb_bank_request)return;
+    usb_bank_request=0;
+    if(!flash_ok||!ud_layout_ready||ud_store_req||sq_store_busy()||ud_save_quiet||udw.mode||sq_web_busy||udl_io){
+        sq_msg("STORAGE BUSY");return;
+    }
+    if(usb.config&&!usb.suspended){sq_msg("DISCONNECT USB COMPUTER");return;}
+    uint32_t f=irq_save();
+    usb_bank_active=1;sq_stop();sq_rec_armed=0;panic_all_req=1;
+    irq_restore(f);
+    uint32_t at=fm1_ticks();
+    while(panic_all_req||ud_awake(&ud_device)||mi_r!=mi_w){
+        if(fm1_ticks()-at>1000u*1000u*FM1_TICKS_PER_US){
+            usb_bank_active=0;sq_msg("AUDIO NOT QUIET");return;
+        }
+        fm1_wdt_feed();fm1_delay_ms(2);
+    }
+    f=irq_save();
+    usb_detach();usb.config=0;usb.replug=0;
+    mo_r=mo_w;usb.sx_on=usb.rx_pend=0;
+#if FELUCCA_OTA
+    so_r=so_w;sx_collect=sx_ready=0;
+#endif
+#if FELUCCA_UAC
+    uac_stream(0);
+#if defined(UAC_UIN)
+    uin_stream(0);
+#endif
+#endif
+    irq_restore(f);
+    usb_bank_browse();
+    /* usb_bank_finish has disabled host mode and requested adapter removal. */
+    fm1_input_edges(0);enc_drop();
+    f=irq_save();
+    usb.detached=0;usb.replug=1;usb_bank_active=0;
+    irq_restore(f);
+    ud_auto_hold();ud_ui_dirty=1;ui.force=1;
 }

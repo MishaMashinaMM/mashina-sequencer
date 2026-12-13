@@ -116,7 +116,7 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
     mix_block(out, n);
 #if FELUCCA_UNIFIED_DRUMS
     /* Keep even FX tails silent during the entire sample transfer. */
-    if(ud_smp_flash_busy)memset(out,0,n*2u*sizeof *out);
+    if(ud_smp_flash_busy||usb_bank_active)memset(out,0,n*2u*sizeof *out);
 #endif
     t0 += PRF_T() - t1;                                 /* (0.9.14) PROFILE: USB and the output, the mix left out */
 #if FELUCCA_UAC
