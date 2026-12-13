@@ -65,26 +65,14 @@ static void usb_bank_start(void){
     if(sf_dir(&fat,entries[sel].cluster,0,0,&count,&file,&size)||!file){usb_bank_finish("BANK.SMP NOT FOUND");return;}
     sqfat_file_t v={&fat,file,file,0,size};uint8_t *h=udw_verify;
     if(sq_usb_header(&v,h)){usb_bank_finish("INVALID BANK.SMP");return;}
-    lcd_fill(0,0,240,240,T_BG);us_line(0,"REPLACE ALL 16 SAMPLES?",T_VALUE);
-    us_line(3,"KITS / SEQUENCES KEPT",T_TEXT);us_line(5,"OCT+ CONFIRM",T_TEXT);us_line(6,"OCT- CANCEL",T_TEXT);
-    usb_bank_release();
-    for(;;){uint32_t k=usb_bank_keys();if(k&down){usb_bank_finish("CANCELLED");return;}if(k==up)break;}
-    usb_bank_release();
-    lcd_fill(0,0,240,240,T_BG);us_line(0,"CHECKING / WRITING",T_VALUE);us_line(4,"DO NOT UNPLUG",T_TEXT);
-    /* Fully verify the external file before invoking the same bounded
-     * sample transfer used by the Web Library. No duplicate flash writer. */
+    /* OCT+ on the selected bank is the authorization. Validate the header
+     * before erase, then read the payload only once. The existing commit
+     * validates its CRC and NOR readback before publishing it. A failed
+     * transfer after erase can leave the sample bank empty. */
     uint8_t header[SMP_HEADER],chunk[UDW_CHUNK],req[UDW_REPLY],out[UDW_REPLY];
     memcpy(header,h,SMP_HEADER);
-    uint32_t crc=~0u;
-    for(uint32_t off=SMP_HEADER;off<size;){
-        uint32_t z=size-off;if(z>sizeof chunk)z=sizeof chunk;
-        if(sf_file(&v,off,chunk,z)){usb_bank_finish("BANK READ ERROR");return;}
-        crc=smp_crc_add(crc,chunk,z);off+=z;
-    }
-    if(~crc!=smp_get32(header+16)){usb_bank_finish("BANK CRC ERROR");return;}
-    /* Verify the header again immediately before writing and stream
-     * the exact preflighted header. Payload CRC is rechecked by COMMIT. */
-    if(sq_usb_header(&v,h)||memcmp(h,header,SMP_HEADER)){usb_bank_finish("BANK CHANGED");return;}
+    usb_bank_release();
+    lcd_fill(0,0,240,240,T_BG);us_line(0,"LOADING BANK",T_VALUE);us_line(4,"DO NOT UNPLUG",T_TEXT);
     if(udw_smp_select(udw_data,&rc)){usb_bank_finish("STORAGE ERROR");return;}
     req[0]=UDW_SMP_PREPARE;udw_p32(req+1,smp_get32(udw_data+SMP_HEADER_CRC));req[6]=0x59;
     out[1]=UDL_INVALID;
