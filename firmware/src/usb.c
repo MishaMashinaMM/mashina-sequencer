@@ -266,7 +266,7 @@ static volatile uint8_t midi_in_overflow;               /* audio ISR discards a 
 #if defined(FELUCCA_USB_BANK) && FELUCCA_USB_BANK && FELUCCA_UNIFIED_DRUMS && FELUCCA_FLASH
 #define SQ_USB_BANK_RUNTIME 1
 static volatile uint8_t usb_bank_active;
-static uint8_t usb_bank_request;
+static uint8_t usb_bank_request,usb_bank_host;
 #else
 #define SQ_USB_BANK_RUNTIME 0
 #define usb_bank_active 0
@@ -1902,6 +1902,9 @@ static int usb_retry_due(uint32_t now_ms)              /* (apart: the host tests
 }
 static void usb_retry(uint32_t now_ms)
 {
+#if SQ_USB_BANK_RUNTIME
+    if(usb_bank_host)return; /* host owns the SIE until explicit exit */
+#endif
     if (!usb_retry_due(now_ms))
         return;
     usb.retries++;

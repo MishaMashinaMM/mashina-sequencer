@@ -1,23 +1,36 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Exclusive startup mode: normal USB device, BLE, audio and core 1 are not
- * started. Never write the USB stick or change any sequence/kit record.
+ * Read-only USB host at startup or as an exclusive main-loop modal.
+ * Runtime host ownership persists independently of the audio/input lock.
+ * Never write the USB stick or change any sequence/kit record.
  */
 #include "sequencer_usb_host.h"
 #include "sequencer_usb_bank.h"
 _Static_assert(sizeof udw_data>=sizeof(sqfat_named_t),"USB catalog scratch");
-static int usb_bank_read(void *ctx,uint32_t lba){(void)ctx;return us_read(lba);}
+static uint8_t usb_bank_mounted;
+static int usb_bank_read(void *ctx,uint32_t lba){
+    (void)ctx;
+    int rc=us_read(lba);
+    if(rc)usb_bank_mounted=0;
+    return rc;
+}
 static uint32_t usb_bank_keys(void){
     /* TIMER5 already scans the panel during normal operation. */
     if(!usb_bank_active)fm1_input_scan();
     fm1_wdt_feed();fm1_delay_ms(10);return fm1_in.buttons;
 }
 static void usb_bank_release(void){while(usb_bank_keys()){}}
-/* Startup only: no audio ISR or secondary core has started yet. Close any
- * incomplete transaction before returning to the ordinary initialization.
- * Disconnect the powered host adapter BEFORE enabling USB device mode. */
+/* Runtime: release the modal/input lock on return, not host ownership.
+ * Startup: detach before ordinary boot enables USB device mode. */
 static void usb_bank_finish(const char *msg){
-    udw_close();if(!usb_bank_active)panic_all_req=0;
-    fm1_usb_host_off();
+    udw_close();
+    if(usb_bank_active){
+        if(!usb_bank_mounted)fm1_usb_host_off();
+        str_cpy(sq_notice,msg,sizeof sq_notice);
+        usb_bank_release();
+        return;
+    }
+    panic_all_req=0;
+    usb_bank_mounted=0;fm1_usb_host_off();
     lcd_fill(0,0,240,240,T_BG);us_line(0,"USB SAMPLE LOADER",T_VALUE);us_line(3,msg,T_TEXT);
     us_line(7,"UNPLUG USB ADAPTER",T_TEXT);
     us_line(9,"OCT- CONTINUE",T_TEXT);
@@ -25,7 +38,6 @@ static void usb_bank_finish(const char *msg){
     usb_bank_release();
     while(usb_bank_keys()!=down){}
     usb_bank_release();
-    if(usb_bank_active){str_cpy(sq_notice,msg,sizeof sq_notice);return;}
     bootguard.pending=1;
     draw_splash();
 }
@@ -36,12 +48,21 @@ static void usb_bank_browse(void){
     usb_bank_release();
     /* Retry only enumeration, never a destructive bank write. */
     int mounted=-1;
-    for(unsigned attempt=0;attempt<3;attempt++){
+    if(usb_bank_mounted){
+        static const uint8_t tur[6]={0};
+        /* Verify the still-enumerated device before reusing it; never retain
+         * cached sectors across browser sessions or an unplug/replug. */
+        us_lba=~0u;
+        if((sie_rd(US_DEVCTL)&0x40u)&&!us_scsi(tur,6,0,0))mounted=0;
+        else usb_bank_mounted=0;
+    }
+    for(unsigned attempt=0;mounted&&attempt<3;attempt++){
         mounted=us_mount();
         if(!mounted)break;
         fm1_usb_host_off();us_wait_ms(250);
     }
     if(mounted){usb_bank_finish(us_err);return;}
+    usb_bank_mounted=1;
     sqfat_t fat={us_blocks,0,0,0,0,0,0,us_sec,usb_bank_read,0};
     if(sf_mount(&fat)){usb_bank_finish("FAT32 REQUIRED");return;}
     uint32_t count=0,sel=0,old=~0u,prior=0,folder=0;
@@ -116,8 +137,25 @@ static void usb_bank_start(void){
  * running so existing flash guards/panic work. Never touch device-mode
  * SIE while TIMER5 USB polling is enabled. */
 static void usb_bank_service(void){
-    if(!usb_bank_request)return;
+    uint32_t request=usb_bank_request;
+    if(!request)return;
     usb_bank_request=0;
+    if(request==2){
+        if(!usb_bank_host)return;
+        usb_bank_mounted=0;fm1_usb_host_off();
+        lcd_fill(0,0,240,240,T_BG);
+        us_line(0,"USB STORAGE",T_VALUE);
+        us_line(3,"UNPLUG USB ADAPTER",T_TEXT);
+        us_line(7,"OCT- CONTINUE",T_TEXT);
+        usb_bank_active=1; /* use TIMER5 panel scan, block triggers */
+        usb_bank_release();
+        while(usb_bank_keys()!=(1u<<panel.btn[B_OCTDN])){}
+        usb_bank_release();fm1_input_edges(0);enc_drop();
+        uint32_t f=irq_save();
+        usb_bank_host=0;usb.detached=0;usb.replug=1;usb_bank_active=0;
+        irq_restore(f);
+        sq_msg("USB DEVICE MODE");ui.force=1;return;
+    }
     if(!flash_ok||!ud_layout_ready||ud_store_req||sq_store_busy()||ud_save_quiet||udw.mode||sq_web_busy||udl_io){
         sq_msg("STORAGE BUSY");return;
     }
@@ -132,7 +170,9 @@ static void usb_bank_service(void){
         }
         fm1_wdt_feed();fm1_delay_ms(2);
     }
+    if(!usb_bank_host){
     f=irq_save();
+    usb_bank_host=1;
     usb_detach();usb.config=0;usb.replug=0;
     mo_r=mo_w;usb.sx_on=usb.rx_pend=0;
 #if FELUCCA_OTA
@@ -145,11 +185,13 @@ static void usb_bank_service(void){
 #endif
 #endif
     irq_restore(f);
+    }
     usb_bank_browse();
-    /* usb_bank_finish has disabled host mode and requested adapter removal. */
+    /* Keep the SIE in host mode between bank changes. Audio, TRS and BLE
+     * are independent of host ownership; the modal input lock ends here. */
     fm1_input_edges(0);enc_drop();
     f=irq_save();
-    usb.detached=0;usb.replug=1;usb_bank_active=0;
+    usb_bank_active=0;
     irq_restore(f);
     ud_auto_hold();ud_ui_dirty=1;ui.force=1;
 }
