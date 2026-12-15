@@ -64,6 +64,21 @@ static uint32_t ud_store_audio_guard(void){
 #define UDS_CM_BYTES 228u
 #define UDS_BYTES (UDS_BASE_BYTES+UDS_CM_BYTES)
 #define UDS_MAGIC 0x31504655u
+/* SEQUENCER has one active kit. Use a previously zero byte of the
+ * second (inactive) record, outside all FX/macro and kit reference fields.
+ * Zero is the legacy default. Nondefault data carry a format marker. */
+#define UDS_LIVE_OFF (UD_KIT_WIRE+UDS_META)
+static uint8_t uds_live_pack(void){
+    uint32_t v=ud_device.live_rx[0]|(ud_device.bank_on<<2)|(ud_device.bank_pick<<3);
+    return v?(uint8_t)(0x80u|v):0u;
+}
+static int uds_live_valid(uint8_t v){
+    return !v||((v&0xe0u)==0x80u&&(v&3u)<=2u&&((v>>3)&3u)<=2u&&
+        ((v&4u)||!(v&0x18u))&&(v&0x1fu));
+}
+static void uds_live_apply(uint8_t v){
+    ud_device.live_rx[0]=v&3u;ud_device.bank_on=(v>>2)&1u;ud_device.bank_pick=(v>>3)&3u;
+}
 _Static_assert(UDS_BYTES+256u<=UDS_BANK,"performance fits two sectors");
 typedef struct {uint32_t magic,seq,len,crc,hcrc;} uds_head_t;
 static uint8_t ud_store_wire[UDS_BYTES] __attribute__((aligned(4),section(".lowbuf")));
@@ -188,6 +203,7 @@ static void uds_pack(void)
         uds_meta_pack(&ud_device.tracks[t],p+UD_KIT_WIRE);
         p[UD_KIT_WIRE+26]=ud_device.kit_ref[t];
     }
+    ud_store_wire[UDS_LIVE_OFF]=uds_live_pack();
     uint8_t *p=ud_store_wire+UDS_BASE_BYTES-8;
     memset(p,0,8);p[0]=sys_load;p[1]=global_eq_on;
     for(uint32_t i=0;i<3;++i)p[2+i]=(uint8_t)global_eq_gain[i];
@@ -208,7 +224,7 @@ static int uds_validate(void)
         if(!uds_meta_valid(meta))return 0;
     }
     const uint8_t *p=ud_store_wire+UDS_BASE_BYTES-8;
-    if(p[0]>LOAD_ECO||p[1]>1)return 0;
+    if(p[0]>LOAD_ECO||p[1]>1||!uds_live_valid(ud_store_wire[UDS_LIVE_OFF]))return 0;
     for(uint32_t i=2;i<5;++i)if((int8_t)p[i]<-15||(int8_t)p[i]>15)return 0;
     uint8_t fx[UDS_FX_BYTES];uds_fx_current(ud_store_wire,fx,0);return uds_fx_decode(fx,0)&&uds_cm_valid(ud_store_wire+UDS_BASE_BYTES);
 }
@@ -222,7 +238,7 @@ static int uds_apply(void)
         if(ud_kit_decode(&uds_snapshot_kits[t],p,UD_KIT_WIRE)){ud_store_debug(old);return 0;}
     }
     uint32_t f=ud_store_audio_guard();ud_panic(&ud_device);
-    memset(ud_device.live_rx,0,sizeof ud_device.live_rx);
+    uds_live_apply(ud_store_wire[UDS_LIVE_OFF]);
     for(uint32_t t=0;t<UD_TRACKS;++t){
         const uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
         ud_random_forget(&ud_device,t);

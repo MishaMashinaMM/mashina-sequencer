@@ -750,8 +750,7 @@ static int ud_ui_input(uint32_t pressed)
     if(ud_ui_page==UDUI_BANK){
         if(UDP(B_OCTDN)&&UDP(B_OCTUP)){uint32_t lock=irq_save();ud_device.bank_on^=1u;ud_device.bank_pick=0;irq_restore(lock);ud_ui_dirty=1;}
         if((UDP(B_OCTDN)!=0)!=(UDP(B_OCTUP)!=0)){
-            ud_device.bank_on=1;
-            uint32_t lock=irq_save();ud_device.bank_pick=UDP(B_OCTDN)?1:2;ud_bank_refresh(&ud_device);irq_restore(lock);ud_ui_dirty=1;
+            uint32_t lock=irq_save();ud_device.bank_on=1;ud_device.bank_pick=UDP(B_OCTDN)?1:2;ud_bank_refresh(&ud_device);irq_restore(lock);ud_ui_dirty=1;
         }
     }
     if(ud_ui_page==UDUI_GLO){udg_input();if(udg_page==UDG_MACROS&&cm_wait!=2){cm_ui_open=1;ui.force=1;}return 1;}
