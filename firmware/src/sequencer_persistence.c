@@ -87,7 +87,7 @@ static void sq_store_request(uint32_t op,uint32_t slot){
     sq_msg("DEVICE STORAGE READ ONLY");
     return;
 #endif
-    uint32_t f=irq_save();sq_store_req=op;sq_store_slot=slot;ud_save_quiet=1;panic_all_req=1;irq_restore(f);
+    uint32_t f=ud_store_audio_guard();sq_store_req=op;sq_store_slot=slot;ud_save_quiet=1;panic_all_req=1;irq_restore(f);
     sq_msg("SAVING...");
 }
 static void sq_store_remove_pattern(uint32_t id){
@@ -149,7 +149,8 @@ static int sq_store_song_named(uint32_t id){
 static int sq_store_poll(void){
     if(!sq_store_req)return 0;
     if(sq_running||sq_live_on||ud_smp_flash_busy||udw_auto_busy())return 1;
-    uint32_t op=sq_store_req,i=sq_store_slot;int rc=SQST_INVALID;uint8_t reason=0;udl_io=5;
+    uint32_t op=sq_store_req,i=sq_store_slot;int rc=SQST_INVALID;uint8_t reason=0;
+    uint32_t old=ud_store_debug(DBG_SQ_STORE);udl_io=5;
     if(op==1&&i<SQ_ID_LIMIT){sq_pat_t *p=sq_pat_cached(i);if(p){rc=sqob_pattern_save(&sq_store,i+1u,p,sq_code_buf,sizeof sq_code_buf);if(!rc)sq_cache_flags[sq_cache_find(i)]&=(uint8_t)~SQ_CACHE_DIRTY;}}
     else if(op==2&&i==sq_s)rc=sqse_save(&sq_editor,&sq_store,sq_code_buf,sizeof sq_code_buf);
     else if(op==3&&i==sq_live_bank){sqob_live_t v;sq_store_live_from_ram(&v);rc=sqob_live_save(&sq_store,i+1u,&v);if(!rc){sq_live_dirty=0;rc=sqob_live_global_save(&sq_store,&v);}}
@@ -164,7 +165,7 @@ static int sq_store_poll(void){
     }
     /* Manifest commit is final even if optional orphan cleanup fails. */
     if(!rc&&(op==2||op==5||op==8||op==9))(void)sqob_sweep(&sq_store);
-    udl_io=0;sq_store_result=rc;sq_store_req=0;
+    udl_io=0;sq_store_result=rc;sq_store_req=0;ud_store_debug(old);
     if(!sq_store.ready)(void)sq_store_mount();
     sq_msg(!rc?(op==4||op==5?"DELETED":"SAVED"):rc==SQOB_REFERENCED?sq_ref_message(reason):rc==SQST_SMALL?"SAVE PATTERNS FIRST":rc==SQST_FULL?"STORAGE FULL":rc==SQST_INVALID?"SAVE REFERENCED PATTERNS FIRST":"STORAGE ERROR");
     if(ud_save_quiet==1u)ud_save_quiet=2u;

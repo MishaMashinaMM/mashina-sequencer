@@ -1,0 +1,5 @@
+# Storage and performance recall development branch
+
+Stable v1.0 remains on main. Phase 1: protect RAM-only capture/apply with explicit audio worker parking; stage kit decode before publication; keep panel transaction arguments stable; reject Web Library/panel overlap; prevent remote start while saving; add storage crash stages 0x50–0x55 and repeated save/load regression. Do not park across flash I/O or modify USB sample loader or SMP transport. Emulated core tests exercise control flow, not actual parallel hardware execution.
+
+Next: retain CC88 override and A/B layer bank in current performance snapshot, with backward-compatible defaults and Web Library verification. Then design song performance extension with versioned manifest/wire support, backup/import roundtrip and unchanged global MIDI sync/LIVE semantics. No migration of sample banks or changes to flash layout planned. Hardware acceptance: repeated fast save/load on 2 cores at 320 MHz, one core control, BT/TRS, remote Start, LIVE switching, full backup/restore. Keep existing bank load timings.

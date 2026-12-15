@@ -13,11 +13,20 @@ static void udl_ui_meta_poll(void);
 static int udw_auto_busy(void);
 static int sq_store_poll(void);
 static void udw_expire(uint32_t now);
+static int sq_store_busy(void);
 #endif
 enum { UDS_IDLE,UDS_WAIT,UDS_SAVED,UDS_LOADED,UDS_EMPTY,UDS_ERROR,UDS_FOREIGN };
 static uint8_t ud_store_bad_track;
+static int ud_store_pending(void){return ud_store_req!=0;}
 static void ud_store_request(uint32_t op)
 {
+#if FELUCCA_FLASH
+    /* The pending operation owns its captured UI arguments until completed. */
+    if(ud_store_req)return;
+    if(sq_store_busy()||udw_auto_busy()||ud_smp_flash_busy||udl_io){
+        ud_store_status=13u;ud_ui_dirty=1;return;
+    }
+#endif
     uint32_t f=irq_save();
     ud_store_bad_track=0;ud_store_req=(uint8_t)op;ud_store_status=UDS_WAIT;
     /* Confirmed SAVE, LOAD or ERASE: silence on the audio owner before I/O. */
@@ -25,6 +34,28 @@ static void ud_store_request(uint32_t op)
     irq_restore(f);
 }
 #if FELUCCA_FLASH
+/* Main-loop transactions: mask new audio ISR dispatch, drain the already
+ * dispatched worker, and restore the prior IRQ state. Never hold over NOR
+ * I/O or LCD work. Host emulation has no physical worker to park. */
+enum {DBG_UD_SAVE=0x50,DBG_UD_LOAD=0x51,DBG_UD_CAPTURE=0x52,
+      DBG_UD_APPLY=0x53,DBG_SQ_STORE=0x54,DBG_UD_KIT=0x55};
+static uint32_t ud_store_debug(uint32_t stage){
+#if defined(FM1_IRQ_TARGET)
+    uint32_t old=felucca_dbg.stage;felucca_dbg.stage=stage;return old;
+#else
+    (void)stage;return 0;
+#endif
+}
+static uint32_t ud_store_audio_guard(void){
+    uint32_t f=irq_save();
+#ifdef FL_PARK
+    FL_PARK();
+#endif
+#ifdef FL_LED_QUIET
+    FL_LED_QUIET();
+#endif
+    return f;
+}
 #define UDS_BASE 0xCC000u
 #define UDS_BANK 0x2000u
 #define UDS_META 32u
@@ -148,10 +179,7 @@ static void uds_cm_load(const uint8_t *p){cm_count=p[0];memcpy(cm_rows,p+1,sizeo
  * Do not run UDK7 bit packing or four CRCs with the panel scan stopped. */
 static void uds_pack(void)
 {
-    uint32_t f=irq_save();
-#ifdef FL_LED_QUIET
-    FL_LED_QUIET();
-#endif
+    uint32_t old=ud_store_debug(DBG_UD_CAPTURE),f=ud_store_audio_guard();
     memset(ud_store_wire,0,UDS_BYTES);
     for(uint32_t t=0;t<UD_TRACKS;++t){
         uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
@@ -169,6 +197,7 @@ static void uds_pack(void)
         uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
         ud_kit_pack(&uds_snapshot_kits[t],p);ud_kit_finish(p);
     }
+    ud_store_debug(old);
 }
 static int uds_validate(void)
 {
@@ -183,15 +212,21 @@ static int uds_validate(void)
     for(uint32_t i=2;i<5;++i)if((int8_t)p[i]<-15||(int8_t)p[i]>15)return 0;
     uint8_t fx[UDS_FX_BYTES];uds_fx_current(ud_store_wire,fx,0);return uds_fx_decode(fx,0)&&uds_cm_valid(ud_store_wire+UDS_BASE_BYTES);
 }
-static void uds_apply(void)
+static int uds_apply(void)
 {
-    uint32_t f=irq_save();ud_panic(&ud_device);
+    uint32_t old=ud_store_debug(DBG_UD_APPLY);
+    /* Validate/decode before touching live state. The same snapshot buffer
+     * is main-loop owned; no codec or flash work while the worker is parked. */
+    for(uint32_t t=0;t<UD_TRACKS;++t){
+        const uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
+        if(ud_kit_decode(&uds_snapshot_kits[t],p,UD_KIT_WIRE)){ud_store_debug(old);return 0;}
+    }
+    uint32_t f=ud_store_audio_guard();ud_panic(&ud_device);
     memset(ud_device.live_rx,0,sizeof ud_device.live_rx);
     for(uint32_t t=0;t<UD_TRACKS;++t){
         const uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
-        /* All records already validated. Decode direct, no second RAM copy. */
         ud_random_forget(&ud_device,t);
-        ud_kit_decode(ud_track_kit(&ud_device,t),p,UD_KIT_WIRE);ud_device.alt_phase[t]=0;
+        *ud_track_kit(&ud_device,t)=uds_snapshot_kits[t];ud_device.alt_phase[t]=0;
         uds_meta_load(&ud_device.tracks[t],p+UD_KIT_WIRE);
         ud_device.kit_ref[t]=p[UD_KIT_WIRE+26];
     }
@@ -199,7 +234,7 @@ static void uds_apply(void)
     sys_load=p[0];global_eq_on=p[1];
     for(uint32_t i=0;i<3;++i)global_eq_gain[i]=(int8_t)p[2+i];
     uint8_t fx[UDS_FX_BYTES];uds_fx_current(ud_store_wire,fx,0);uds_fx_decode(fx,1);uds_cm_load(ud_store_wire+UDS_BASE_BYTES);ud_live_muted=0;
-    irq_restore(f);
+    irq_restore(f);ud_store_debug(old);return 1;
 }
 static void ud_store_load(void)
 {
@@ -207,7 +242,7 @@ static void ud_store_load(void)
     if(!flash_ok||!ud_layout_ready){ud_store_status=UDS_ERROR;return;}
     if(uds_current(&h)<0){ud_store_status=uds_erased(0)&&uds_erased(1)?UDS_EMPTY:UDS_ERROR;return;}
     if(!uds_validate()){ud_store_status=UDS_ERROR;return;}
-    uds_apply();ud_store_status=UDS_LOADED;
+    ud_store_status=uds_apply()?UDS_LOADED:UDS_ERROR;
 }
 static uint32_t ud_auto_signature(void)
 {
@@ -320,16 +355,18 @@ static void ud_auto_poll(void)
 static void ud_store_poll(void)
 {
     udw_expire(fm1_ms);
-    if(ud_smp_flash_busy)return; /* no panel store during sample transaction */
+    if(ud_smp_flash_busy||udw_auto_busy())return; /* no competing Web Library transaction */
     /* Keep the hardware/queue safety gates after the audio panic. */
     if(panic_all_req||fm1_in.buttons||fm1_in.notes||ud_awake(&ud_device)||mi_r!=mi_w){ud_auto_hold();return;}
     if(sq_store_poll()){ud_auto_hold();return;}
     if(!ud_store_req){udl_ui_meta_poll();ud_auto_poll();return;}
     ud_auto_hold();
-    uint32_t op=ud_store_req;ud_store_req=0;
+    uint32_t op=ud_store_req;
+    uint32_t old=ud_store_debug(op==1?DBG_UD_SAVE:op==2?DBG_UD_LOAD:DBG_UD_KIT);
     if(op==1)ud_store_save();else if(op==2)ud_store_load();
     else {int rc=udl_panel_op(op);ud_store_status=rc?7u+(uint8_t)rc:((op==3||op==5||op>=7)?UDS_SAVED:UDS_LOADED);}
     memset(ud_store_name,0,sizeof ud_store_name);
+    ud_store_req=0;ud_store_debug(old);ud_ui_dirty=1;
     if(ud_save_quiet==1u)ud_save_quiet=2u; /* resume after one audio block */
 }
 #else

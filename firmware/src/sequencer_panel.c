@@ -56,7 +56,7 @@ static void sq_play_toggle(uint32_t restart){
 /* Remote song starts must do cache/kit I/O in foreground. */
 static void sq_sync_service(void){
     if(!sq_sync_remote)return;
-    if(sq_running||sq_live_on||!sq_midi.source||sq_store_busy()){sq_sync_remote=0;return;}
+    if(sq_running||sq_live_on||!sq_midi.source||sq_store_busy()||ud_save_quiet||sq_web_busy||ud_smp_flash_busy){sq_sync_remote=0;return;}
     uint32_t mode=sq_mode,pat=sq_p,id=sq_s;
     if((mode&&(!sq_editor.meta.rows||udl_recall(sq_editor.meta.kit-1)))||!sq_cache_prepare_start(mode,pat,id)){
         sq_sync_remote=0;sq_msg("CLOCK START PREPARE ERROR");return;

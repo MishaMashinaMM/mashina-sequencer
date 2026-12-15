@@ -6,6 +6,7 @@
 static uint32_t irq_save(void);
 static void irq_restore(uint32_t f);
 static void ud_store_request(uint32_t op);
+static int ud_store_pending(void);
 static uint8_t ud_store_status,ud_store_bad_track;
 static uint8_t ud_store_track,ud_store_slot,ud_store_project,ud_store_section,ud_store_allow;
 enum { UDSV_USER, UDSV_TOOLS, UDSV_COUNT, UDSV_PRESETS=2, UDSV_SECTIONS=3, UDSV_PROJECTS=4 };
@@ -716,6 +717,7 @@ static int ud_ui_input(uint32_t pressed)
 {
 #define UDP(b) (pressed&(1u<<panel.btn[b]))
     if((fm1_in.buttons&(1u<<panel.btn[B_GLO]))&&UDP(B_OCTDN)){panic_all_req=1;ud_ui_dirty=1;return 1;}
+    if(ud_store_pending())return 1; /* keep confirmed operation arguments stable */
     if(UDP(B_GLO)&&!sq_live_on){ud_ui_active=1;ud_ui_page=UDUI_GLO;udg_enter();if(udg_page==UDG_MACROS&&cm_wait!=2)cm_ui_open=1;return 1;}
 #if SQ_USB_BANK_RUNTIME
     if(ud_ui_page==UDUI_GLO&&udg_page==UDG_USB_STORAGE){

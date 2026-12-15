@@ -89,6 +89,7 @@ static uint32_t udw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
     ud_auto_hold();
     uint32_t op=n?a[0]:127u;
     out[0]=(uint8_t)op;out[1]=UDL_INVALID;
+    if(ud_store_pending()||sq_store_busy()){out[1]=UDL_LOCKED;return 2;}
     for(uint32_t i=0;i<n;++i)if(a[i]&128u){udw_close();return 2;}
     if(udw.mode&&((int32_t)(now-udw.deadline)>=0||udw.link!=link))udw_close();
     if(op>=14u&&op<=21u)return sqw_reply(a,n,out,now,link);
@@ -154,7 +155,8 @@ static uint32_t udw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
         if(kind==UDW_CURRENT){
             memcpy(ud_store_wire,udw_data,UDS_BYTES);
             if(!uds_validate())rc=UDL_INVALID;
-            else{uds_apply();rc=UDL_OK;}
+            else if(sq_running||sq_live_on)rc=UDL_LOCKED;
+            else rc=uds_apply()?UDL_OK:UDL_INVALID;
         }else if(kind==UDW_KIT){
             /* Panel ERASE detaches the live track itself. A remote delete
              * must not leave a stale live association if the device changed

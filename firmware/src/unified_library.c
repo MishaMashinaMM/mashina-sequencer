@@ -305,7 +305,7 @@ static int udl_recall_track(uint32_t track,uint32_t slot)
     /* Decode before locking the audio IRQ. Preserve sounding snapshots:
      * new hits use recalled settings; existing tails finish normally. */
     if(ud_kit_decode(&ud_store_stage,udl_entry+20,UD_KIT_WIRE))return UDL_INVALID;
-    uint32_t f=irq_save();ud_random_forget(&ud_device,track);*ud_track_kit(&ud_device,track)=ud_store_stage;ud_device.alt_phase[track]=0;ud_device.kit_ref[track]=slot+1;irq_restore(f);
+    uint32_t f=ud_store_audio_guard();ud_random_forget(&ud_device,track);*ud_track_kit(&ud_device,track)=ud_store_stage;ud_device.alt_phase[track]=0;ud_device.kit_ref[track]=slot+1;irq_restore(f);
     return UDL_OK;
 }
 static int udl_recall(uint32_t slot){return udl_recall_track(0,slot);}
@@ -324,7 +324,10 @@ static int udl_capture_track(uint32_t track,uint32_t slot,uint32_t allow)
     ud_store_bad_track=0;
     if(track>=UD_TRACKS||slot>=UDL_USER)return UDL_INVALID;
     int rc=udl_slot_read(slot,udl_entry);if(rc!=UDL_OK&&rc!=UDL_EMPTY)return rc;
-    ud_kit_pack(ud_track_kit(&ud_device,track),ud_store_wire);ud_kit_finish(ud_store_wire);
+    uint32_t f=ud_store_audio_guard();
+    uds_snapshot_kits[track]=*ud_track_kit(&ud_device,track);
+    irq_restore(f);
+    ud_kit_pack(&uds_snapshot_kits[track],ud_store_wire);ud_kit_finish(ud_store_wire);
     /* Two tracks may deliberately share an identical kit, but never silently
      * overwrite a different kit assigned to another live track. */
     if(!allow&&(rc==UDL_EMPTY||memcmp(ud_store_wire,udl_entry+20,UD_KIT_WIRE)))
@@ -338,7 +341,7 @@ static int udl_capture_track(uint32_t track,uint32_t slot,uint32_t allow)
     if(ud_store_name[0]){memset(udl_entry+4,0,16);memcpy(udl_entry+4,ud_store_name,16);}
     memcpy(udl_entry+20,ud_store_wire,UD_KIT_WIRE);
     rc=udl_slot_write(slot,udl_entry,allow);
-    if(!rc){uint32_t f=irq_save();ud_random_forget(&ud_device,track);ud_device.kit_ref[track]=slot+1;irq_restore(f);}
+    if(!rc){uint32_t f=ud_store_audio_guard();ud_random_forget(&ud_device,track);ud_device.kit_ref[track]=slot+1;irq_restore(f);}
     return rc;
 }
 static void udl_ui_meta_poll(void){
