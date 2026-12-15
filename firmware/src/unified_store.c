@@ -167,6 +167,32 @@ static int uds_fx_decode(const uint8_t *b,int apply){
     if(apply)for(uint32_t i=0;i<24;++i)*uds_fx_value(i)=val[i];
     return 1;
 }
+/* Song v2 stores the same compact mixer/FX encoding, but not system
+ * policy, CC macros, shared LIVE controls or sample audio. */
+static int sq_perf_valid(const sqob_song_t *v){
+    if(!v->perf_present)return 1;
+    const uint8_t *p=v->perf;
+    if(!uds_meta_valid(p)||p[SQOB_PERF_EQ]>1||!uds_live_valid(p[SQOB_PERF_LIVE]))return 0;
+    for(uint32_t i=1;i<=3;i++)if((int8_t)p[SQOB_PERF_EQ+i]<-15||(int8_t)p[SQOB_PERF_EQ+i]>15)return 0;
+    return uds_fx_decode(p+SQOB_PERF_FX,0);
+}
+static void sq_perf_capture(sqob_song_t *v){
+    uint32_t f=ud_store_audio_guard();
+    v->perf_present=1;uint8_t *p=v->perf;
+    uds_meta_pack(&ud_device.tracks[0],p);
+    p[SQOB_PERF_EQ]=global_eq_on;
+    for(uint32_t i=0;i<3;i++)p[SQOB_PERF_EQ+1+i]=(uint8_t)global_eq_gain[i];
+    uds_fx_encode(p+SQOB_PERF_FX);p[SQOB_PERF_LIVE]=uds_live_pack();
+    irq_restore(f);
+}
+/* Caller has validated the record and parked the audio worker. */
+static void sq_perf_apply(const sqob_song_t *v){
+    const uint8_t *p=v->perf;
+    uds_meta_load(&ud_device.tracks[0],p);
+    global_eq_on=p[SQOB_PERF_EQ];
+    for(uint32_t i=0;i<3;i++)global_eq_gain[i]=(int8_t)p[SQOB_PERF_EQ+1+i];
+    uds_fx_decode(p+SQOB_PERF_FX,1);uds_live_apply(p[SQOB_PERF_LIVE]);
+}
 static void uds_fx_current(uint8_t *wire,uint8_t *b,int write){
     uint32_t pos=0;
     for(uint32_t t=0;t<UDS_RECORD_SLOTS;++t){uint8_t *p=wire+t*(UD_KIT_WIRE+UDS_META)+UD_KIT_WIRE+27;

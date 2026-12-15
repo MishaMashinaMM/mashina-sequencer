@@ -12,7 +12,19 @@ static uint8_t sq_save_mode;
 static int udl_recall(uint32_t slot);
 static uint16_t sq_save_dest,sq_leave_dest;
 static uint8_t sq_leave_new,sq_leave_choice;
-static int sq_switch_song(uint32_t id){if(sqse_open(&sq_editor,&sq_store,id+1u))return SQST_IO;sq_s=id;sq_row=0;udl_recall(sq_editor.meta.kit-1);return 0;}
+static int udl_recall_song(const sqob_song_t *v);
+static uint16_t sq_perf_owner=SQ_NO_PAT;
+/* Select even if the assigned kit is empty, so the user can repair the
+ * assignment. Playback will still refuse an unavailable kit. */
+static int sq_switch_song(uint32_t id){
+    if(sqse_open(&sq_editor,&sq_store,id+1u))return SQST_IO;
+    sq_s=id;sq_row=0;sq_perf_owner=udl_recall_song(&sq_editor.meta)?SQ_NO_PAT:id;
+    return 0;
+}
+static int sq_recall_start(void){
+    if(sq_perf_owner==sq_s)return udl_recall(sq_editor.meta.kit-1u);
+    int rc=udl_recall_song(&sq_editor.meta);if(!rc)sq_perf_owner=sq_s;return rc;
+}
 static void sq_leave_prompt(uint32_t id,uint32_t fresh){sq_leave_dest=id;sq_leave_new=fresh;sq_leave_choice=0;sq_modal=0;sq_confirm=7;sq_notice[0]=0;ud_ui_dirty=1;}
 static int udl_recall(uint32_t slot);
 static int sq_store_restore(void);
@@ -48,7 +60,8 @@ static void sq_play_toggle(uint32_t restart){
     if(sq_running&&!restart){uint32_t irq=irq_save();sq_stop();irq_restore(irq);sq_msg("STOPPED");return;}
     if(sq_running&&restart){if(!sq_cache_prepare_start(sq_run_mode==1,sq_initial_pat,sq_run_song)){sq_msg("SAVE PATTERNS TO FREE CACHE");return;}uint32_t irq=irq_save();sq_restart();irq_restore(irq);sq_prefetch_poll();sq_msg("RESTARTED");return;}
     if(sq_mode&&!sq_editor.meta.rows){sq_msg("ADD PATTERNS TO SONG");return;}
-    if(sq_mode&&udl_recall(sq_editor.meta.kit-1)){sq_msg("SAVE ASSIGNED USER KIT FIRST");return;}
+    if(sq_mode&&sq_recall_start()){sq_msg("SAVE ASSIGNED USER KIT FIRST");return;}
+    if(!sq_mode)sq_perf_owner=SQ_NO_PAT;
     if(!sq_mode&&sq_rec_armed&&sq_recmode){ud_ui_page=UDUI_REC;sq_confirm=6;ud_ui_dirty=1;return;}
     if(!sq_cache_prepare_start(sq_mode,sq_p,sq_s)){sq_msg("SAVE PATTERNS TO FREE CACHE");return;}
     uint32_t irq=irq_save();sq_start(sq_mode,sq_p,sq_s);irq_restore(irq);sq_prefetch_poll();sq_msg(sq_sync_wait?"WAITING FOR CLOCK":"PLAYING");
@@ -58,9 +71,10 @@ static void sq_sync_service(void){
     if(!sq_sync_remote)return;
     if(sq_running||sq_live_on||!sq_midi.source||sq_store_busy()||ud_save_quiet||sq_web_busy||ud_smp_flash_busy){sq_sync_remote=0;return;}
     uint32_t mode=sq_mode,pat=sq_p,id=sq_s;
-    if((mode&&(!sq_editor.meta.rows||udl_recall(sq_editor.meta.kit-1)))||!sq_cache_prepare_start(mode,pat,id)){
+    if((mode&&(!sq_editor.meta.rows||sq_recall_start()))||!sq_cache_prepare_start(mode,pat,id)){
         sq_sync_remote=0;sq_msg("CLOCK START PREPARE ERROR");return;
     }
+    if(!mode)sq_perf_owner=SQ_NO_PAT;
     uint32_t f=irq_save();
     if(sq_sync_remote&&!sq_running&&!sq_live_on&&sq_midi.source){sq_sync_remote=0;sq_rec_armed=0;sq_start(mode,pat,id);}
     irq_restore(f);
@@ -96,7 +110,7 @@ static int sq_live_input(uint32_t pressed){
             if(!sq_live_assigned())sq_msg("ASSIGN A PATTERN FIRST");
             else if(sq_running)sq_msg("STOP TRANSPORT FIRST");
             else if(!sq_cache_prepare_live())sq_msg("SAVE PATTERNS TO FREE CACHE");
-            else {uint32_t irq=irq_save();sq_live_on=1;sq_live_stop=0;sq_live_key=sq_live_queued=255;sq_rec_armed=0;irq_restore(irq);sq_notice[0]=0;ud_ui_dirty=ui.force=1;}
+            else {sq_perf_owner=SQ_NO_PAT;uint32_t irq=irq_save();sq_live_on=1;sq_live_stop=0;sq_live_key=sq_live_queued=255;sq_rec_armed=0;irq_restore(irq);sq_notice[0]=0;ud_ui_dirty=ui.force=1;}
         }return 1;}
         sq_sel_press=0;return 1;
     }

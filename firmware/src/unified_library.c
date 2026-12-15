@@ -298,17 +298,23 @@ static int udl_project_write(uint32_t project,uint32_t section,const uint8_t *in
 {
     (void)project;(void)section;(void)in;return UDL_INVALID;
 }
-static int udl_recall_track(uint32_t track,uint32_t slot)
+static int udl_recall_track_ex(uint32_t track,uint32_t slot,const sqob_song_t *v)
 {
-    if(track>=UD_TRACKS)return UDL_INVALID;
+    if(track>=UD_TRACKS||(v&&!sq_perf_valid(v)))return UDL_INVALID;
     int rc=udl_slot_read(slot,udl_entry);if(rc)return rc;
     /* Decode before locking the audio IRQ. Preserve sounding snapshots:
      * new hits use recalled settings; existing tails finish normally. */
     if(ud_kit_decode(&ud_store_stage,udl_entry+20,UD_KIT_WIRE))return UDL_INVALID;
-    uint32_t f=ud_store_audio_guard();ud_random_forget(&ud_device,track);*ud_track_kit(&ud_device,track)=ud_store_stage;ud_device.alt_phase[track]=0;ud_device.kit_ref[track]=slot+1;irq_restore(f);
+    uint32_t f=ud_store_audio_guard();
+    if(v&&v->perf_present)ud_panic(&ud_device);
+    ud_random_forget(&ud_device,track);*ud_track_kit(&ud_device,track)=ud_store_stage;ud_device.alt_phase[track]=0;ud_device.kit_ref[track]=slot+1;
+    if(v&&v->perf_present)sq_perf_apply(v);
+    irq_restore(f);
     return UDL_OK;
 }
+static int udl_recall_track(uint32_t track,uint32_t slot){return udl_recall_track_ex(track,slot,0);}
 static int udl_recall(uint32_t slot){return udl_recall_track(0,slot);}
+static int udl_recall_song(const sqob_song_t *v){return udl_recall_track_ex(0,v->kit-1u,v);}
 static int udl_project_recall(uint32_t project,uint32_t section)
 {
     (void)project;(void)section;return UDL_INVALID;

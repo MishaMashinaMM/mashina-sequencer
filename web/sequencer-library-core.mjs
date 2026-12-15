@@ -30,12 +30,18 @@ export function describe(key,d){
   let pads=0,hits=0;for(let p=0;p<16;p++){let h=0;for(let s=0;s<len;s++)h+=active[p*32+s];if(h)pads++;hits+=h;}
   detail=len+' steps · '+pads+' pads · '+hits+' hits';
  }else if(k===SONG){
-  const rows=u16(d,2),bpm=u16(d,4),count=u16(d,6);
-  assert(d.length===32+4*rows&&d[0]===1&&d[1]===0&&rows<=32768&&bpm>=30&&bpm<=300&&d[8]>=1&&d[8]<=8&&d[9]>=1&&d[9]<=128&&d[10]<=100&&d[11]>=1&&d[11]<=8&&d[12]<=100&&d[13]<=72&&!d[14]&&!d[15],'Invalid song metadata');
+  const rows=u16(d,2),bpm=u16(d,4),count=u16(d,6),header=d[0]===1?32:d[0]===2?92:0;
+  assert(header&&d.length===header+4*rows&&d[1]===0&&rows<=32768&&bpm>=30&&bpm<=300&&d[8]>=1&&d[8]<=8&&d[9]>=1&&d[9]<=128&&d[10]<=100&&d[11]>=1&&d[11]<=8&&d[12]<=100&&d[13]<=72&&!d[14]&&!d[15],'Invalid song metadata');
   name=text(d.slice(16,32)).split('\0')[0];assert(nameOK(name),'Invalid song name');
+  if(header===92){
+   const p=d.subarray(32,92),signed=v=>v>=128?v-256:v;
+   assert(p[0]<=16&&p[1]<=127&&p[2]<=50&&Math.abs(signed(p[3]))<=64&&Math.abs(signed(p[4]))<=36&&Math.abs(signed(p[5]))<=50&&p.subarray(6,26).every(v=>v<=100)&&p.subarray(26,32).every(v=>!v)&&p[32]<=1&&p.subarray(33,36).every(v=>Math.abs(signed(v))<=15),'Invalid song performance');
+   const fx=p.subarray(36,59),live=p[59];
+   assert((fx.every(v=>!v)||(fx[0]===0xa7&&fx[1]===1))&&(!live||((live&0xe0)===0x80&&(live&3)<=2&&((live>>3)&3)<=2&&((live&4)||!(live&0x18))&&(live&31))),'Invalid song performance extension');
+  }
   if(count)refs.add(count);
-  for(let o=32;o<d.length;o+=4){const v=le32(d,o),p=v&65535,r=v>>>16&127,b=v>>>23;assert(p&&r&&(!b||b>=30&&b<=300),'Invalid song row');refs.add(p);}
-  detail=rows+' rows · USER '+String(d[8]).padStart(2,'0')+' · '+bpm+' BPM';
+  for(let o=header;o<d.length;o+=4){const v=le32(d,o),p=v&65535,r=v>>>16&127,b=v>>>23;assert(p&&r&&(!b||b>=30&&b<=300),'Invalid song row');refs.add(p);}
+  detail=rows+' rows · USER '+String(d[8]).padStart(2,'0')+' · '+bpm+' BPM'+(header===92?' · performance':'');
  }else if(k===LIVE){
   assert(d.length===72&&d[0]===1&&!d[1]&&u16(d,2)>=30&&u16(d,2)<=300&&d[4]<=100&&d[5]<=72&&d[6]<=127&&!d[7],'Invalid LIVE record');
   const maps=new Set();let assigned=0;
@@ -65,7 +71,7 @@ export function binaryFromJSON(j,max){
 export function sequenceJSON(map){validateObjects(map);return {format:'MASHINA-SEQUENCER-OBJECTS',version:1,objects:[...map].sort((a,b)=>a[0]-b[0]).map(([key,d])=>({key,...binaryJSON(d)}))};}
 export function importSequences(j){
  assert(j?.format==='MASHINA-SEQUENCER-OBJECTS'&&j.version===1&&Array.isArray(j.objects)&&j.objects.length<=4896,'Not a sequencer collection');
- const m=new Map();for(const r of j.objects){assert(keyOK(r.key)&&!m.has(r.key),'Duplicate or invalid object ID');m.set(r.key,binaryFromJSON(r,131104));}return validateObjects(m);
+ const m=new Map();for(const r of j.objects){assert(keyOK(r.key)&&!m.has(r.key),'Duplicate or invalid object ID');m.set(r.key,binaryFromJSON(r,131164));}return validateObjects(m);
 }
 export function renameObject(key,d,name){
  name=name.trim();assert(nameOK(name),'Use 1–16 printable ASCII characters');describe(key,d);
@@ -90,7 +96,7 @@ export class SequenceProtocol {
  async cap(){const r=await this.p.req([14]);assert(r.length===11&&r[2]===1&&r[3]<=1&&r[4]<=1&&r[5]<=1&&r[10]<=15,'Incompatible sequencer backup protocol');return {ready:!!r[3],dirty:!!r[4],running:!!r[5],generation:u32(r,6)};}
  async read(key){
   assert(keyOK(key),'Invalid key');let token=0;
-  try{const r=await this.p.req([16,...p32(key)]);assert(r.length===14&&r[8]<=15&&r[13]<=15,'Invalid read header');token=u14(r,2);const len=u32(r,4),crc=u32(r,9);assert(len<=131104,'Invalid object size');
+  try{const r=await this.p.req([16,...p32(key)]);assert(r.length===14&&r[8]<=15&&r[13]<=15,'Invalid read header');token=u14(r,2);const len=u32(r,4),crc=u32(r,9);assert(len<=131164,'Invalid object size');
    const d=new Uint8Array(len);for(let off=0;off<len;){const n=Math.min(112,len-off),q=await this.p.req([17,...p14(token),...p32(off),n]);assert(q.length>=10&&u14(q,2)===token&&u32(q,4)===off&&q[9]===n,'Object read reply mismatch');d.set(unpack7(q.subarray(10),n),off);off+=n;}
    assert(crc32(d)===crc,'Object read checksum mismatch');if(len)describe(key,d);return d;
   }finally{if(token)try{await this.p.req([6,...p14(token)]);}catch{}}

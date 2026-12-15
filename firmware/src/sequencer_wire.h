@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Logical sequencer objects, never raw flash. A song's wire representation
- * is its normalized 32-byte manifest followed by packed rows. Stream writes
+ * is its normalized versioned manifest followed by packed rows. Stream writes
  * into the inactive bank and publish only after CRC/reference validation.
  * Reuse the existing Web Library transfer buffers; no full-song RAM copy.
  */
@@ -9,6 +9,7 @@ enum {SQW_READ_MODE=5,SQW_WRITE_MODE=6,SQW_FULL=10,SQW_DIRTY=11};
 static struct {
     uint32_t key,generation,crc,chunk_pos;
     sqob_song_t song;
+    uint8_t song_header;
 } sqw;
 static int sqw_status(int rc){
     return rc==SQST_OK?UDL_OK:rc==SQST_FULL?SQW_FULL:rc==SQOB_REFERENCED?UDL_REFERENCED:rc==SQST_INVALID?UDL_INVALID:UDL_IO;
@@ -41,7 +42,7 @@ static int sqw_size(uint32_t key,uint32_t *len,sqob_song_t *songmeta){
     if(rc)return rc;
     if((key&SQOB_KIND)==SQOB_SONG){
         rc=sqob_song_load(&sq_store,(uint16_t)key,songmeta);
-        if(!rc)*len=SQOB_MANIFEST+4u*songmeta->rows;
+        if(!rc){if(!sq_perf_valid(songmeta))return SQST_INVALID;*len=sqob_song_size(songmeta)+4u*songmeta->rows;}
         return rc;
     }
     if(r.len>UDS_BYTES)return SQST_INVALID;
@@ -53,13 +54,14 @@ static int sqw_range(uint32_t key,const sqob_song_t *meta,uint32_t off,uint8_t *
         if(off>r.len||n>r.len-off)return SQST_INVALID;
         return sqst_read(&sq_store,r.off+SQST_HEADER+off,dst,n);
     }
-    if(off<SQOB_MANIFEST){
-        sqob_song_t v=*meta;v.bank=0;uint8_t b[SQOB_MANIFEST];sqob_song_encode(&v,b);
-        uint32_t z=SQOB_MANIFEST-off;if(z>n)z=n;
+    uint32_t header=sqob_song_size(meta);
+    if(off<header){
+        sqob_song_t v=*meta;v.bank=0;uint8_t b[SQOB_MANIFEST_MAX];sqob_song_encode(&v,b);
+        uint32_t z=header-off;if(z>n)z=n;
         memcpy(dst,b+off,z);off+=z;dst+=z;n-=z;
     }
     while(n){
-        uint32_t pos=off-SQOB_MANIFEST,chunk=pos/1024u,at=pos%1024u;sqst_record_t r;
+        uint32_t pos=off-header,chunk=pos/1024u,at=pos%1024u;sqst_record_t r;
         int rc=sqob_chunk_find(&sq_store,(uint16_t)key,meta,chunk,&r);if(rc)return rc;
         if(at>=r.len)return SQST_INVALID;
         uint32_t z=r.len-at;if(z>n)z=n;
@@ -90,13 +92,19 @@ static int sqw_sweep(void){
 static int sqw_refs_ok(uint16_t id){return !id||sqob_pattern_exists(&sq_store,id)==1;}
 static int sqw_song_bytes(const uint8_t *b,uint32_t n){
     uint32_t off=udw.pos;
+    if(!off){
+        if(*b!=1&&*b!=2)return SQST_INVALID;
+        sqw.song_header=*b==2?SQOB_MANIFEST_MAX:SQOB_MANIFEST;
+        if(udw.len<sqw.song_header)return SQST_INVALID;
+    }
+    uint32_t header=sqw.song_header;
     while(n){
-        if(off<SQOB_MANIFEST){
-            uint32_t z=SQOB_MANIFEST-off;if(z>n)z=n;
+        if(off<header){
+            uint32_t z=header-off;if(z>n)z=n;
             memcpy(udw_data+off,b,z);off+=z;b+=z;n-=z;
-            if(off==SQOB_MANIFEST){
-                int rc=sqob_song_decode(&sqw.song,udw_data,SQOB_MANIFEST);
-                if(rc||sqw.song.bank||udw.len!=SQOB_MANIFEST+4u*sqw.song.rows||!sqw_refs_ok(sqw.song.countpat))return SQST_INVALID;
+            if(off==header){
+                int rc=sqob_song_decode(&sqw.song,udw_data,header);
+                if(rc||sqw.song.bank||udw.len!=header+4u*sqw.song.rows||!sqw_refs_ok(sqw.song.countpat)||!sq_perf_valid(&sqw.song))return SQST_INVALID;
                 sqob_song_t old;rc=sqob_song_load(&sq_store,(uint16_t)sqw.key,&old);
                 if(rc&&rc!=SQST_MISSING)return rc;
                 sqw.song.bank=rc==SQST_MISSING?0:old.bank^1u;
@@ -108,7 +116,7 @@ static int sqw_song_bytes(const uint8_t *b,uint32_t n){
             if(sqw.chunk_pos==1024u||off==udw.len){
                 for(uint32_t i=0;i<sqw.chunk_pos;i+=4){sqob_row_t r;
                     if(sqob_row_decode(&r,udw_data+i)||!sqw_refs_ok(r.pattern))return SQST_INVALID;}
-                uint32_t chunk=(off-SQOB_MANIFEST-1u)/1024u;
+                uint32_t chunk=(off-header-1u)/1024u;
                 int rc=sqw_put(sqob_chunk_key((uint16_t)sqw.key,sqw.song.bank,chunk),udw_data,sqw.chunk_pos);
                 if(rc)return rc;sqw.chunk_pos=0;
             }
@@ -127,7 +135,7 @@ static int sqw_publish(void){
         if(!sq_code_decode((sq_pat_t *)udw_verify,udw_data,n))return SQST_INVALID;
         rc=sqw_put(sqw.key,udw_data,n);
     }else if(kind==SQOB_SONG){
-        sqob_song_encode(&sqw.song,udw_data);rc=sqw_put(sqw.key,udw_data,SQOB_MANIFEST);
+        uint32_t size=sqob_song_encode(&sqw.song,udw_data);rc=sqw_put(sqw.key,udw_data,size);
     }else if(kind==SQOB_LIVE){
         const uint8_t *b=udw_data;sqob_live_t v;
         if(n!=SQOB_LIVE_BYTES||b[0]!=1||b[1]||b[5]>72||b[6]>127||b[7])return SQST_INVALID;
@@ -151,6 +159,7 @@ static int sqw_publish(void){
             if(sq_p==id-1u&&!sq_cache_get(sq_p,0))return SQST_IO;
             sqb_refresh_pending=1;}
     }else if(kind==SQOB_SONG&&sq_s==id-1u){
+        sq_perf_owner=SQ_NO_PAT;
         if(!n)sq_store_remove_song(id-1u);
         else if(sqse_open(&sq_editor,&sq_store,id))return SQST_IO;
     }else if(kind==SQOB_LIVE){
@@ -211,7 +220,7 @@ save_done:
         uint32_t desired=op==SQW_PREP?udw_u32(a+6):len,kind=key&SQOB_KIND;
         if(op==SQW_PREP){
             if(crc!=udw_u32(a+11)){out[1]=UDW_STALE;return 2;}
-            if(desired&&(kind==SQOB_SONG?(desired<SQOB_MANIFEST||desired>SQOB_MANIFEST+4u*SQOB_MAX_ROWS||(desired-SQOB_MANIFEST)%4u):
+            if(desired&&(kind==SQOB_SONG?(desired<SQOB_MANIFEST||desired>SQOB_MANIFEST_MAX+4u*SQOB_MAX_ROWS||(desired-SQOB_MANIFEST)%4u):
                 kind==SQOB_PAT?desired>SQ_CODE_MAX:kind==SQOB_LIVE?desired!=72u:desired!=9u))return 2;
         }
         uint32_t f=irq_save();

@@ -18,7 +18,7 @@ static int rows(void *ctx,uint32_t i,sqob_row_t *v){
     *v=(sqob_row_t){id,(uint16_t)(i%2?300:0),(uint8_t)(1+i%127u)};return 0;
 }
 static void verify_song(uint16_t id,uint16_t pid,uint32_t count){
-    sqob_song_t v;assert(!sqob_song_load(&st,id,&v));assert(v.rows==count);
+    sqob_song_t v;assert(!sqob_song_load(&st,id,&v));assert(v.rows==count);assert(v.perf_present==(count==700));if(v.perf_present)assert(v.perf[0]==7&&v.perf[SQOB_PERF_EQ]==1);
     for(uint32_t i=0;i<count;i++){sqob_row_t r,e;assert(!sqob_song_row(&st,id,&v,i,&r));rows(&pid,i,&e);
         assert(r.pattern==e.pattern&&r.bpm==e.bpm&&r.repeat==e.repeat);}
 }
@@ -35,11 +35,11 @@ int main(void){
     assert(!sqob_song_save(&st,1,&v,rows,&a,scratch,sizeof scratch));
     verify_song(1,a,300);
     memcpy(snap,flash,sizeof flash);
-    v.rows=700;
+    v.rows=700;v.perf_present=1;v.perf[0]=7;v.perf[SQOB_PERF_EQ]=1;
     /* Interrupted writes in each of three chunks and final manifest.
      * Every published song must resolve entirely to old OR new version.
      */
-    for(int32_t n=0;n<=2900;n+=11){
+    for(int32_t n=0;n<=3000;n+=11){
         memcpy(flash,snap,sizeof flash);mount();cut=n;
         int rc=sqob_song_save(&st,1,&v,rows,&b,scratch,sizeof scratch);mount();
         if(rc)verify_song(1,a,300);else verify_song(1,b,700);

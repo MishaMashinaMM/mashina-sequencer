@@ -15,7 +15,12 @@
 #define SQOB_KIND (255u<<24)
 #define SQOB_ROWS_PER_CHUNK 256u
 #define SQOB_MAX_ROWS (128u*SQOB_ROWS_PER_CHUNK)
-#define SQOB_MANIFEST 32u
+#define SQOB_MANIFEST 32u /* version 1 */
+#define SQOB_PERF_BYTES 60u
+#define SQOB_MANIFEST_MAX (SQOB_MANIFEST+SQOB_PERF_BYTES)
+#define SQOB_PERF_EQ 32u
+#define SQOB_PERF_FX 36u
+#define SQOB_PERF_LIVE 59u
 #define SQOB_LIVE_BYTES 72u
 #define SQOB_LIVE_BANKS 16u
 #define SQOB_LIVE_GLOBAL 17u
@@ -26,6 +31,7 @@ typedef struct {
     uint16_t rows,bpm,countpat;
     uint8_t kit,repeat,level,count,random,bank;
     int8_t trn;
+    uint8_t perf_present,perf[SQOB_PERF_BYTES];
 } sqob_song_t;
 typedef struct {
     uint16_t pattern[16],bpm;
@@ -66,26 +72,31 @@ static inline int sqob_name_valid(const char *name){
 static inline int sqob_song_valid(const sqob_song_t *v){
     return sqob_name_valid(v->name)&&v->rows<=SQOB_MAX_ROWS&&v->bpm>=30&&v->bpm<=300&&
            v->kit>=1&&v->kit<=8&&v->repeat>=1&&v->repeat<=128&&v->level<=100&&
-           v->count>=1&&v->count<=8&&v->random<=100&&v->trn>=-36&&v->trn<=36&&v->bank<=1;
+           v->count>=1&&v->count<=8&&v->random<=100&&v->trn>=-36&&v->trn<=36&&v->bank<=1&&v->perf_present<=1;
 }
-static inline void sqob_song_encode(const sqob_song_t *v,uint8_t *b){
-    memset(b,0,SQOB_MANIFEST);b[0]=1;b[1]=v->bank;
+static inline uint32_t sqob_song_size(const sqob_song_t *v){return v->perf_present?SQOB_MANIFEST_MAX:SQOB_MANIFEST;}
+static inline uint32_t sqob_song_encode(const sqob_song_t *v,uint8_t *b){
+    uint32_t nbytes=sqob_song_size(v);
+    memset(b,0,SQOB_MANIFEST);b[0]=v->perf_present?2:1;b[1]=v->bank;
     sqst_w16(b+2,v->rows);sqst_w16(b+4,v->bpm);sqst_w16(b+6,v->countpat);
     b[8]=v->kit;b[9]=v->repeat;b[10]=v->level;b[11]=v->count;b[12]=v->random;
     b[13]=(uint8_t)(v->trn+36);
     uint32_t n=0;while(n<16u&&v->name[n])n++;
     memcpy(b+16,v->name,n);
+    if(v->perf_present)memcpy(b+SQOB_MANIFEST,v->perf,SQOB_PERF_BYTES);
+    return nbytes;
 }
 static inline int sqob_song_decode(sqob_song_t *v,const uint8_t *b,uint32_t n){
-    if(n!=SQOB_MANIFEST||b[0]!=1||b[13]>72u||b[14]||b[15])return SQST_INVALID;
+    if(n<SQOB_MANIFEST||!((b[0]==1&&n==SQOB_MANIFEST)||(b[0]==2&&n==SQOB_MANIFEST_MAX))||b[13]>72u||b[14]||b[15])return SQST_INVALID;
     memset(v,0,sizeof *v);v->bank=b[1];v->rows=sqst_u16(b+2);v->bpm=sqst_u16(b+4);v->countpat=sqst_u16(b+6);
     v->kit=b[8];v->repeat=b[9];v->level=b[10];v->count=b[11];v->random=b[12];v->trn=(int8_t)((int32_t)b[13]-36);
     memcpy(v->name,b+16,16);
+    if(b[0]==2){v->perf_present=1;memcpy(v->perf,b+SQOB_MANIFEST,SQOB_PERF_BYTES);}
     return sqob_song_valid(v)?SQST_OK:SQST_INVALID;
 }
 static inline int sqob_song_load(const sqst_t *s,uint16_t id,sqob_song_t *v){
     if(!id||!v)return SQST_INVALID;
-    uint8_t b[SQOB_MANIFEST];uint32_t n=0;
+    uint8_t b[SQOB_MANIFEST_MAX];uint32_t n=0;
     int rc=sqst_get(s,sqob_key(SQOB_SONG,id),b,sizeof b,&n);
     return rc?rc:sqob_song_decode(v,b,n);
 }
@@ -138,8 +149,8 @@ static inline int sqob_song_save(sqst_t *s,uint16_t id,const sqob_song_t *song,s
         rc=sqst_put(s,sqob_chunk_key(id,v.bank,chunk),scratch,n*4u);if(rc)return rc;
         i+=n;
     }
-    uint8_t b[SQOB_MANIFEST];sqob_song_encode(&v,b);
-    return sqst_put(s,sqob_key(SQOB_SONG,id),b,sizeof b);
+    uint8_t b[SQOB_MANIFEST_MAX];uint32_t bytes=sqob_song_encode(&v,b);
+    return sqst_put(s,sqob_key(SQOB_SONG,id),b,bytes);
 }
 static inline int sqob_song_delete(sqst_t *s,uint16_t id){
     return id?sqst_delete(s,sqob_key(SQOB_SONG,id)):SQST_INVALID;
