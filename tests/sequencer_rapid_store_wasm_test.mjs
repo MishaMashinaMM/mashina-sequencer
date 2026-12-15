@@ -34,8 +34,8 @@ e.web_ud_device_midi(2,0xb0,88,127);settle();
 assert.equal(e.web_ud_glo_state(3,0,0),1);
 assert.equal(e.web_ud_saved_rx(0),7);
 // The actual panel mapping is used for ARP and layer-bank selection.
-press(2); // ARP (see panel mapping below; use encoder to reach BANK)
-for(let j=0;j<4&&e.web_ud_ui_state(0)!==9;j++)press(2);
+press(8); // ARP
+for(let j=0;j<4&&e.web_ud_ui_state(0)!==9;j++)press(8);
 assert.equal(e.web_ud_ui_state(0),9);
 press(13); // OCT+ = B
 assert.equal(e.web_ud_bank_state(),5);
