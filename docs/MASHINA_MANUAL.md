@@ -53,6 +53,14 @@ Press LFO and use SELECT to access four pages. PRESET browses existing songs onl
 
 On ARRANGE use ALGORITHM to choose a row, OCT+ to insert the current SEQ pattern, OCT− to remove a row with confirmation. Assign a saved USER kit in SETTINGS; save referenced patterns before saving the song. PLAY starts the arrangement; the cyan row follows actual playback, including random choices. Count-in plays the chosen count-in pattern before the arrangement. Under external clock, per-row and song BPM overrides do not change playback tempo.
 
+### Song-specific sound settings
+
+SAVE on LFO stores the song's arrangement and settings **together with its current sound configuration**: global EQ and its on/off state, FX parameters and sends, track/pad mixer, tuning, configured MIDI RX channel and CC88 override, and layer bank (off, neutral, A or B). OVERWRITE, SAVE AS NEW and NEW all capture these settings. Save the USER kit separately if its pad/layer sound definitions have changed; the song references the kit and does not duplicate it or its sample audio.
+
+Selecting a saved song recalls its assigned kit and saved sound configuration. The first song start after power-on or pattern/LIVE playback also recalls them. Repeated PLAY of the same song retains live mixer/FX changes until another recall; save the song to make those changes permanent. Stop playback before switching songs. Older songs without a saved sound configuration leave the current sound settings unchanged until saved again. SYNC, MIDI OUT, Bluetooth, CPU/system settings, CC macros and shared LIVE controls (including DJ FILTER) remain global.
+
+For example, assign USER 01 to two songs. Save the first with flat EQ and little delay; save the second with boosted bass and heavy delay. Switching between them with PRESET on LFO recalls each sound configuration even though both use the same kit and sample bank.
+
 ## 5. LIVE PERFORMANCE
 
 Press SEL. SELECT chooses PATTERNS, SETTINGS or MIDI MAP. PRESET chooses Bank 01–16; ALGORITHM chooses one of 16 keys. PATTERNS K1 assigns a saved pattern, K2 moves assignments, OCT− clears the selected assignment. MIDI MAP K1 sets channel, K2 note (defaults CH16 notes 36–51); duplicate channel/note pairs are rejected. SETTINGS K1–K4 are BPM, LEVEL, DJ FILTER, TRANSPOSE, shared across all banks. SAVE while stopped stores the current bank and global controls. Save modified assignments before switching banks.
@@ -117,10 +125,14 @@ Patterns and songs: SAVE on SEQ/EDIT 1/2 or LFO, name with SELECT and K1, confir
 
 Use Web Library inside the matching v1.0 installer (or the separate sequencer-starter-web-library download). Extract the archive, serve locally, and connect one FM1 with Chrome/Edge via USB.
 
+### SAVE ALL / LOAD ALL
+
+Leave the sequencer/LIVE pages (for example press ENV), press SAVE, and select TOOLS with SELECT. Choose SAVE ALL with K1 or LOAD ALL with K2, then confirm with OCT+. This stores or recalls the current performance: pad/layer settings, kit association, mixer, tuning, EQ, FX parameters/sends, CC macros, configured MIDI RX and CC88 override, and the active A/B layer-bank state. Older performance backups default to configured MIDI RX and layer bank off. These tools do not save or restore individual USER slots, patterns, songs, sample audio, LIVE assignments or SYNC/MIDI OUT settings; save those separately or use a complete Web Library backup. Stop transport before saving/loading; sounding notes are cut and playback is not automatically resumed.
+
 ### Complete backup and restore
 
 1. Stop playback and external MIDI sources; exit LIVE PERFORMANCE. Save edited patterns, the current song, modified LIVE banks and global LIVE/SYNC/MIDI OUT settings on FM1.
-2. In BACKUP, click **Read and save complete backup**. Wait for the verified read and save the JSON on your computer. It includes all eight USER slots, current performance (mixer, FX, pad settings and CC macros), all 16 sample slots, saved patterns and songs, saved LIVE banks, shared LIVE controls and saved SYNC/MIDI OUT settings. Empty slots/banks remain empty/default. Bluetooth pairings and device-specific system preferences are excluded.
+2. In BACKUP, click **Read and save complete backup**. Wait for the verified read and save the JSON on your computer. It includes all eight USER slots, current performance (including EQ, mixer, tuning, FX, pad settings, CC macros, MIDI RX override and layer bank), all 16 sample slots, saved patterns and songs (including each saved song's sound configuration), saved LIVE banks, shared LIVE controls and saved SYNC/MIDI OUT settings. Empty slots/banks remain empty/default. Bluetooth pairings and device-specific system preferences are excluded.
 3. After installing, reconnect the FM1. Click **Open complete backup**, select the JSON and review the summary; click **Write complete backup** and confirm. Omitted sequence objects and samples are removed; matching IDs are preserved. Current performance is saved on the device at the end. If the saved LIVE DJ FILTER differs from the current performance, the saved LIVE setting wins.
 4. Wait until verification finishes. Power-cycle and check your sounds and sequences. An interrupted whole-device restore can leave a partially restored collection; the single sample bank can be lost during interruption. Keep the original JSON and reconnect/read before retrying. Stop other devices and never disconnect or operate FM1 during transfer.
 
@@ -163,16 +175,16 @@ Patterns can contain 1–32 steps and 16 pads (up to 512 hits). A hit is one act
 
 These are calculated examples for a fresh store, maximum-length names and no songs or saved LIVE/settings records; sparse patterns can fit more. They are not measured hardware limits.
 
-Songs reference saved patterns by ID, rather than copying them. Each arrangement row stores a pattern reference, repetitions (1–127) and optional BPM override in four bytes. Each song has a small settings/name record and chunk overhead. The format permits up to 32,768 rows per song, but available flash imposes a much smaller practical limit.
+Songs reference saved patterns by ID, rather than copying them. Each arrangement row stores a pattern reference, repetitions (1–127) and optional BPM override in four bytes. Each newly saved song has a 92-byte name/settings record (including 60 bytes for sound configuration), plus record and arrangement-chunk overhead. Older songs without sound configuration have a 32-byte name/settings record until saved again. The format permits up to 32,768 rows per song, but available flash imposes a much smaller practical limit.
 
 | Rows per song | Approximate song-dominated capacity |
 | --- | ---: |
-| 16 | 600 |
-| 32 | 400 |
-| 64 | 240 |
-| 100 | 170 |
+| 16 | 380 |
+| 32 | 290 |
+| 64 | 190 |
+| 100 | 140 |
 
-Song estimates assume that only a few existing patterns are reused, with little space occupied by other objects. As a mixed planning example, around 500 patterns with 20 customized hits each and 60 songs with 32 rows each, plus all 16 LIVE banks (256 assignments), is a reasonable target with some headroom. Actual capacity varies with record sizes, sector boundaries, editing history and free space needed for saving changes; it is not a guarantee.
+Song estimates assume that only a few existing patterns are reused, with little space occupied by other objects. As a mixed planning example, around 450 patterns with 20 customized hits each and 50 songs with 32 rows each, plus all 16 LIVE banks (256 assignments), leaves some headroom. Actual capacity varies with record sizes, sector boundaries, editing history and free space needed for saving changes; it is not a guarantee.
 
 **STORAGE FULL:** stop playback and save a complete backup in Web Library. Delete unneeded songs or clear LIVE assignments and save the affected banks before deleting their referenced patterns; count-in references also prevent deletion. The store reclaims obsolete records as needed, but deletion does not always free space immediately. Leave room for new versions of saved objects: editing and saving a long song can require space for both the old and new arrangements until the new one is committed. The song editor also has a 128-operation unsaved edit journal; save periodically during large edits. Use Web Library sequence collections to archive and reload material with its dependencies. Keep the original backups.
 

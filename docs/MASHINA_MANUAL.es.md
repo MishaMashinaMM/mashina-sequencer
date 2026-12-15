@@ -35,6 +35,14 @@ LFO, SELECT para páginas, PRESET para canción. Guarda antes de cambiar.
 
 ALGORITHM elige fila; OCT+ inserta el patrón actual de SEQ, OCT− elimina una fila con confirmación. Asigna un kit USER guardado. Guarda los patrones antes de guardar la canción. PLAY reproduce y la fila cian sigue la reproducción real. El reloj externo prevalece sobre el BPM de canción y filas.
 
+### Configuración sonora por canción
+
+SAVE en LFO guarda el arreglo y los ajustes de la canción junto con su configuración sonora actual: EQ global y su estado, parámetros y envíos FX, mezclador de pista y pads, afinación, canal MIDI RX y selección temporal CC88, y banco de capas (desactivado, neutro, A o B). OVERWRITE, SAVE AS NEW y NEW guardan estos ajustes. Guarda el kit USER por separado si modificas sonidos de pads/capas; la canción referencia el kit, no copia sus sonidos ni las muestras.
+
+Al seleccionar una canción guardada se recuperan su kit y configuración sonora. También al iniciar una canción por primera vez tras encender o reproducir un patrón/LIVE. Repetir PLAY en la misma canción conserva los cambios de directo hasta otra recuperación; guarda la canción para hacerlos permanentes. Detén la reproducción antes de cambiar de canción. Las canciones antiguas sin configuración sonora conservan los ajustes actuales hasta volver a guardarlas. SYNC, MIDI OUT, Bluetooth, CPU/sistema, macros CC y controles LIVE compartidos (incluido DJ FILTER) siguen siendo globales.
+
+Por ejemplo, asigna USER 01 a dos canciones con EQ y delay distintos, guarda ambas y cambia entre ellas con PRESET en LFO. Cada una recupera su propio sonido sin cambiar de kit ni banco de muestras.
+
 ## 5. LIVE PERFORMANCE
 
 SEL: SELECT PATTERNS/SETTINGS/MIDI MAP, PRESET banco 01–16, ALGORITHM una de 16 teclas. PATTERNS K1 asigna patrón guardado, K2 mueve, OCT− elimina asignación. MIDI MAP K1 canal, K2 nota (CH16, 36–51 por defecto). SETTINGS BPM, LEVEL, DJ FILTER, TRANSPOSE comunes a todos los bancos. SAVE detenido guarda el banco y ajustes comunes; guarda cambios de asignación antes de cambiar banco.
@@ -91,9 +99,13 @@ SAVE en SEQ/EDIT 1/2 o LFO nombra y guarda con OCT+. En SEL y páginas MIDI guar
 
 Usa Web Library dentro del instalador de prueba correspondiente o descarga sequencer-starter-web-library. Descomprime, sirve localmente y conecta un FM1 por USB en Chrome/Edge.
 
+### SAVE ALL / LOAD ALL
+
+Sal de las páginas de secuenciación/LIVE (p. ej. ENV), pulsa SAVE y selecciona TOOLS con SELECT. K1 selecciona SAVE ALL, K2 LOAD ALL; confirma con OCT+. Guarda o recupera el performance actual: pads/capas, asociación de kit, mezclador, afinación, EQ, parámetros/envíos FX, macros CC, MIDI RX y selección CC88, y estado del banco de capas A/B. Las copias antiguas recuperan MIDI RX configurado y banco de capas desactivado. No guarda los slots USER individuales, patrones, canciones, audio, asignaciones LIVE ni SYNC/MIDI OUT: guárdalos por separado o usa la copia completa de Web Library. Detén la reproducción; las notas se cortan y no se reanuda automáticamente.
+
 ### Copia completa
 
-Detén reproducción y fuentes MIDI externas, sal de LIVE y guarda los patrones editados, canción, bancos LIVE y ajustes globales LIVE/SYNC/MIDI OUT. BACKUP → **Read and save complete backup** lee y verifica todo; guarda el JSON en el ordenador. Incluye ocho slots USER, performance actual (mezclador, FX, pads, macros CC), muestras, patrones, canciones, bancos LIVE y ajustes globales guardados. No incluye emparejamientos BT ni preferencias específicas del dispositivo. Tras instalar, conecta y elige Open complete backup, revisa el resumen y confirma Write complete backup. Se eliminan objetos y muestras ausentes, se conservan los IDs y se guarda el performance actual. Si difieren los valores DJ FILTER, prevalece el ajuste LIVE guardado. Espera la verificación y reinicia para probar. La restauración total no es una transacción única; una interrupción puede dejar datos parciales o borrar el banco de muestras. Conserva el JSON y vuelve a leer antes de reintentar.
+Detén reproducción y fuentes MIDI externas, sal de LIVE y guarda los patrones editados, canción, bancos LIVE y ajustes globales LIVE/SYNC/MIDI OUT. BACKUP → **Read and save complete backup** lee y verifica todo; guarda el JSON en el ordenador. Incluye ocho slots USER, performance actual (EQ, mezclador, afinación, FX, pads, macros CC, selección MIDI RX y banco de capas), muestras, patrones, canciones con su configuración sonora guardada, bancos LIVE y ajustes globales guardados. No incluye emparejamientos BT ni preferencias específicas del dispositivo. Tras instalar, conecta y elige Open complete backup, revisa el resumen y confirma Write complete backup. Se eliminan objetos y muestras ausentes, se conservan los IDs y se guarda el performance actual. Si difieren los valores DJ FILTER, prevalece el ajuste LIVE guardado. Espera la verificación y reinicia para probar. La restauración total no es una transacción única; una interrupción puede dejar datos parciales o borrar el banco de muestras. Conserva el JSON y vuelve a leer antes de reintentar.
 
 ### Colecciones individuales
 
@@ -132,16 +144,16 @@ Cada patrón admite 1–32 pasos, 16 pads y hasta 512 golpes (un pad/paso activo
 
 Son estimaciones calculadas para almacenamiento nuevo, nombres de longitud máxima, sin canciones ni registros LIVE/MIDI; los patrones dispersos pueden permitir más. No son límites medidos en hardware.
 
-Las canciones referencian patrones por ID sin copiarlos. Cada fila guarda en cuatro bytes el patrón, repeticiones (1–127) y BPM opcional, más gastos de registro y ajustes/nombre por canción. El formato admite hasta 32 768 filas por canción, pero la flash impone un límite práctico menor.
+Las canciones referencian patrones por ID sin copiarlos. Cada fila guarda en cuatro bytes el patrón, repeticiones (1–127) y BPM opcional, más gastos de registro. Cada canción guardada usa 92 bytes para nombre/ajustes (60 bytes para configuración sonora); las antiguas usan 32 hasta volver a guardarlas. El formato admite hasta 32 768 filas por canción, pero la flash impone un límite práctico menor.
 
 | Filas por canción | Capacidad aproximada de canciones |
 | --- | ---: |
-| 16 | 600 |
-| 32 | 400 |
-| 64 | 240 |
-| 100 | 170 |
+| 16 | 380 |
+| 32 | 290 |
+| 64 | 190 |
+| 100 | 140 |
 
-Estas cifras suponen reutilizar pocos patrones guardados y dedicar casi todo el espacio a canciones. Ejemplo mixto orientativo: 500 patrones de 20 golpes personalizados, 60 canciones de 32 filas y los 16 bancos LIVE (256 asignaciones). La capacidad real depende de tamaños, límites de sectores, historial de cambios y espacio para guardar; no se garantiza.
+Estas cifras suponen reutilizar pocos patrones guardados y dedicar casi todo el espacio a canciones. Ejemplo mixto orientativo: 450 patrones de 20 golpes personalizados, 50 canciones de 32 filas y los 16 bancos LIVE (256 asignaciones). La capacidad real depende de tamaños, límites de sectores, historial de cambios y espacio para guardar; no se garantiza.
 
 **STORAGE FULL:** detén la reproducción y guarda una copia completa en Web Library. Borra canciones innecesarias o elimina asignaciones LIVE y guarda los bancos afectados antes de borrar patrones referenciados; también cuentan las referencias de count-in. El sistema recupera registros obsoletos cuando hace falta, no siempre inmediatamente. Deja margen para guardar cambios: una canción larga puede necesitar espacio para ambas versiones hasta confirmar la nueva. El editor admite 128 operaciones sin guardar; guarda periódicamente. Archiva colecciones de secuencias con dependencias en Web Library y conserva las copias originales.
 

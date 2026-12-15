@@ -10,7 +10,8 @@ Turn the M-VAVE FM1 into a sample-based drum machine, live pattern launcher and 
 - Patterns of 1–32 steps with per-hit velocity, timing, pitch and layer selection. Patterns are independent of kits.
 - Explicit NEW, OVERWRITE and SAVE AS NEW operations; browse existing patterns and songs only, reuse the lowest available ID, and SAVE/DISCARD/CANCEL prompts for unsaved song changes.
 - Pattern browser: 16 entries on screen, numerical or alphabetical sorting, character, length and used-pad filters.
-- Song arrangements with pattern repetitions, tempo changes, kit selection, count-in and random playback.
+- Song arrangements with pattern repetitions, tempo changes, kit selection, count-in and random playback. Each saved song recalls its own EQ, FX, mixer, tuning, MIDI RX/CC88 and A/B layer-bank configuration without copying the kit or samples.
+- SAVE ALL / LOAD ALL recalls the complete current performance, including MIDI RX override and active layer bank. Songs and LIVE banks retain independent arrangements and assignments.
 - LIVE PERFORMANCE: 16 banks of 16 assignable patterns, independent MIDI launch mappings and boundary-quantized switching. Global BPM, LEVEL, DJ FILTER and TRANSPOSE.
 - Record hits from the FM1 keys, a keyboard or a pad controller; two simultaneous Bluetooth MIDI controller connections are supported.
 - **MIDI Clock sync:** follow a computer, hardware sequencer, or clock-capable controller over USB, TRS or Bluetooth. Send clock and transport over USB. Choose whether external Start/Stop controls playback.
@@ -37,7 +38,7 @@ The main-branch build publishes all three matching tools only after automated va
 
 ## Download v1.0 build artifacts
 
-[Sequencer release builds and emulator artifacts](https://github.com/MishaMashinaMM/mashina-sequencer/actions/workflows/emulator.yml) — select a successful run on `main`. Download the hardware-test web installer, emulator or matching starter Web Library artifact. Extract the entire archive and serve it locally (for example, `py -m http.server 8000` on Windows; open http://localhost:8000 in Chrome or Edge).
+[Sequencer release builds and emulator artifacts](https://github.com/MishaMashinaMM/mashina-sequencer/actions/workflows/emulator.yml) — select a successful run on `main`. Download the web installer, emulator or matching starter Web Library artifact. Extract the entire archive and serve it locally (for example, `py -m http.server 8000` on Windows; open http://localhost:8000 in Chrome or Edge).
 
 v1.0 is the first stable release. Runtime USB bank replacement, repeated loading and Bluetooth connection maintenance have been tested on FM1. Not every USB stick, Android device, adapter or MIDI peripheral is guaranteed compatible.
 
