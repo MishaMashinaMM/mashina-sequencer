@@ -424,7 +424,7 @@ static void ui_leds(void)
     {
         uint32_t active=0;
         if(ui.menu)active|=1u<<B_HOME;
-        else if(cm_ui_open)active|=1u<<B_GLO;
+        else if(cm_ui_open)active|=1u<<B_REC;
         else if(ud_ui_active){
             static const uint8_t page_btn[]={
                 B_ENV,B_ENV,B_ENV,B_FX,B_EDIT,B_SAVE,B_GLO,
@@ -432,7 +432,8 @@ static void ui_leds(void)
             };
             if(ud_ui_page<sizeof page_btn)active|=1u<<page_btn[ud_ui_page];
         }
-        if(cm_ui_open||cm_wait==2)active|=1u<<B_GLO;
+        if(cm_ui_open||cm_wait==2)active|=1u<<B_REC;
+        if(ud_ui_page==UDUI_SEQ&&ud_preview_active(&ud_device))active|=1u<<B_PLAY;
         if(ud_device.bank_on){
             /* OCT keys represent the bank only when they actually select it.
              * In menus, SAVE and REC they are momentary controls instead. */
@@ -2201,6 +2202,7 @@ static int udl_project_recall(uint32_t project,uint32_t section);
 static int ud_cm_input(uint32_t *edges,uint32_t sections){
     uint32_t pressed=*edges;int32_t s;
     if(!cm_ui_open)return 0;
+    if(pressed&(1u<<panel.btn[B_SCL])){udg_track^=1u;ui.force=1;ud_ui_dirty=1;*edges=pressed&~(1u<<panel.btn[B_SCL]);return 1;}
     if(pressed&(1u<<panel.btn[B_GLO])){cm_ui_open=0;cm_delete=0;if(cm_wait==1)cm_wait=0;ud_ui_dirty=1;ui.force=1;return 0;}
     if(pressed&sections){cm_ui_open=0;cm_delete=0;if(cm_wait==1)cm_wait=0;ui.force=1;ud_ui_dirty=1;}
     *edges=pressed;
@@ -2286,6 +2288,7 @@ static void ui_input_frame(void)
         uint32_t sections=(1u<<panel.btn[B_SCL])|(1u<<panel.btn[B_GLO])|(1u<<panel.btn[B_EDIT])|(1u<<panel.btn[B_ENV])|(1u<<panel.btn[B_LFO])|(1u<<panel.btn[B_FX])|(1u<<panel.btn[B_SEQ])|(1u<<panel.btn[B_ARP])|(1u<<panel.btn[B_SAVE]);
         if(pressed&(sections|home_edge|(1u<<panel.btn[B_REC])))ud_speed_reset();
         if(home_edge){
+            if(ud_ui_page==UDUI_SEQ){uint32_t f=irq_save();ud_preview_stop(&ud_device);irq_restore(f);}
             cm_ui_open=cm_wait=cm_delete=0;
             if(ui.menu){
                 menu_close();usb_serial_apply();ud_ui_dirty=1;
@@ -2300,7 +2303,7 @@ static void ui_input_frame(void)
             enc_drop();return;
         }
         if(ui.menu){
-            if(pressed&sections){
+            if(pressed&(sections|(1u<<panel.btn[B_REC]))){
                 menu_close();usb_serial_apply();ud_ui_dirty=1;
             }else{
                 kb_mask=perf_mask=fx_lock_on=0;song.grid=0;

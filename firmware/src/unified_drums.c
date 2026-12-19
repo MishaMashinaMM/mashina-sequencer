@@ -79,6 +79,7 @@ static uint32_t ud_kind_count(uint32_t model){
 #define UD_PADS 16u
 #define UD_LAYERS 2u
 #define UD_TRACKS 2u
+#define UD_PREVIEW_SOURCE 255u
 #define UD_FADE_VOICES 4u
 _Static_assert(UD_VOICES>=12u&&UD_VOICES+UD_FADE_VOICES<=32u,"voice partition mask capacity");
 #define UD_ALL_MASK (0xffffffffu >> (32u-UD_VOICES-UD_FADE_VOICES))
@@ -120,6 +121,7 @@ typedef struct {
     uint8_t bank_on,bank_pick; /* global live state: 0 neutral, 1 A, 2 B */
     uint8_t live_rx[UD_TRACKS]; /* CC88/89: 0=saved RX, 1/2=temporary channel */
     uint16_t alt_phase[UD_TRACKS];
+    uint8_t pad_hit[UD_TRACKS][UD_PADS]; /* UI strike counters */
 } ud_machine_t;
 
 /* Preserve the configured receive channel for projects and snapshots. */
@@ -400,7 +402,7 @@ static uint32_t ud_trigger_pad_ex(ud_machine_t *d,uint32_t track,uint32_t p,uint
     if(d->multi)ud_reso_note[track]=pad->note+1u;
     if(pad->retrigger)for(uint32_t k=0;k<UD_VOICES;++k){
         ud_voice_t *old=&d->voice[k];
-        if(old->active&&old->track==track&&old->pad==p)ud_retire(d,k,!d->tight);
+        if(old->active&&old->source!=UD_PREVIEW_SOURCE&&old->track==track&&old->pad==p)ud_retire(d,k,!d->tight);
     }
         for(uint32_t j=0;j<UD_LAYERS;++j){
             const ud_layer_t *l=&pad->layer[j];
@@ -429,6 +431,7 @@ static uint32_t ud_trigger_pad_ex(ud_machine_t *d,uint32_t track,uint32_t p,uint
             if(!v->wait)ud_start(v);
             n++;
         }
+    if(n)++d->pad_hit[track][p];
     return n;
 }
 static uint32_t ud_trigger_pad(ud_machine_t *d,uint32_t track,uint32_t p,uint32_t velocity,uint32_t source,uint32_t channel){return ud_trigger_pad_ex(d,track,p,velocity,source,channel,3,0,100);}
@@ -468,6 +471,30 @@ static uint32_t ud_hit_from(ud_machine_t *d,uint32_t note,uint32_t velocity,uint
     return n;
 }
 static uint32_t ud_hit(ud_machine_t *d,uint32_t note,uint32_t velocity){return ud_hit_from(d,note,velocity,0,0);}
+/* Audition uses the normal voice budget, but bypasses kit, group and pad
+ * parameters. A unique source allows PLAY to stop only this audition. */
+static uint32_t ud_preview_active(const ud_machine_t *d){
+    for(uint32_t i=0;i<UD_VOICES+UD_FADE_VOICES;++i){
+        const ud_voice_t *v=i<UD_VOICES?&d->voice[i]:&d->tail[i-UD_VOICES];
+        if(v->active&&v->source==UD_PREVIEW_SOURCE)return 1;
+    }
+    return 0;
+}
+static void ud_preview_stop(ud_machine_t *d){
+    for(uint32_t i=0;i<UD_VOICES+UD_FADE_VOICES;++i){
+        ud_voice_t *v=i<UD_VOICES?&d->voice[i]:&d->tail[i-UD_VOICES];
+        if(v->source==UD_PREVIEW_SOURCE)v->active=0;
+    }
+}
+static void ud_preview_start(ud_machine_t *d,uint32_t sample){
+    ud_preview_stop(d);
+    if(ud_smp_flash_busy||ud_live_muted||sample>=SMP_SLOTS||!ud_smp_bank.slot[sample].len)return;
+    ud_layer_t l;ud_layer_init(&l,UD_SMP_MODEL,sample);l.level=100;
+    uint32_t k=ud_allocate(d,&l,0);if(k==UD_VOICES)return;
+    ud_voice_t *v=&d->voice[k];memset(v,0,sizeof *v);
+    v->cfg=l;v->source=UD_PREVIEW_SOURCE;v->velocity=127;v->hit_gain=100;
+    v->age=++d->sequence;v->loudness=65535u;v->active=1;ud_start(v);
+}
 static uint32_t ud_busy(const ud_machine_t *d)
 {
     uint32_t n=0;for(uint32_t i=0;i<UD_VOICES;++i)n+=!!d->voice[i].active;return n;
@@ -673,14 +700,14 @@ static uint32_t ud_render_range(ud_machine_t *d,int32_t *left,int32_t *right,
             case UDLFO_DELAY:ds=clamp((int32_t)ds+a,0,100);break;
             case UDLFO_REVERB:rs=clamp((int32_t)rs+a,0,100);break;default:break;}
         }
-        if(d->multi){
+        if(d->multi&&v->source!=UD_PREVIEW_SOURCE){
             const udg_track_t *r=&d->tracks[v->track];
             gain=(int32_t)((int64_t)gain*r->level*r->pad[v->pad]/10000);
             pan=clamp(pan+r->pan,-64,64);
             dist=clamp(dist+r->fx[0],0,100);
             cs=cs*r->fx[1]/100;ds=ds*r->fx[2]/100;rs=rs*r->fx[3]/100;
         }
-        dist=clamp((int32_t)dist+ud_fx_dist[0]*100/127,0,100);
+        if(v->source!=UD_PREVIEW_SOURCE)dist=clamp((int32_t)dist+ud_fx_dist[0]*100/127,0,100);
         ud_distort_block(v,y,dist);
         uint32_t peak=0,scale=ud_gain_scale((uint32_t)gain);
         int32_t pl=pan>0?64-pan:64,pr=pan<0?64+pan:64;

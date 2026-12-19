@@ -21,3 +21,7 @@ The former 24 pattern/song sectors at 0x59000..0x70FFF join the sample bank afte
 ## Stage 2: two groups and 32-slot bank
 
 SMP4: 1024-byte header and 490496 PCM bytes, 32 descriptors. UDK8 kit: two UDG1 groups, each containing 16 independently mapped A/B pads, in the existing 1164-byte USER record; eight USER kits remain. Firmware defaults to separate group receive channels 1 and 2; group MIX/tuning/sends and macro addresses are separate. Both groups are validated before recalling a kit. Current performance format and layout compatibility bumped; old banks and kits cannot be loaded directly. SEL switches groups, REC opens macros. Web bank codec updated; full web UI, emulator, sample browser and pad overview still pending. No installable package yet.
+
+## Stage 3: panel navigation
+
+SEQ lists the 32 shared samples, six at a time. SELECT or PRESET selects a slot; PLAY starts/stops a dry audition using the normal voice budget, independent of pad mapping. Size, rate, duration, enabled layer uses in the current kit and total PCM use are displayed. LFO opens the 4×4 current group pad overview and toggles groups on repeat press; ALGORITHM switches the displayed layer, PRESET selects a pad. Active pads briefly highlight. SEL switches groups globally, retaining pad/layer selection and the current page. REC opens CC macros. No panel hardware verification yet.
