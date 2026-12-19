@@ -40,7 +40,7 @@ static void usb_bank_finish(const char *msg){
     udw_close();
     if(usb_bank_active){
         if(!usb_bank_mounted)fm1_usb_host_off();
-        str_cpy(sq_notice,msg,sizeof sq_notice);
+        str_cpy(sampler_notice,msg,sizeof sampler_notice);
         usb_bank_release();
         return;
     }
@@ -170,19 +170,19 @@ static void usb_bank_service(void){
         uint32_t f=irq_save();
         usb_bank_host=0;usb.detached=0;usb.replug=1;usb_bank_active=0;
         irq_restore(f);
-        sq_msg("USB DEVICE MODE");ui.force=1;return;
+        sampler_msg("USB DEVICE MODE");ui.force=1;return;
     }
-    if(!flash_ok||!ud_layout_ready||ud_store_req||sq_store_busy()||ud_save_quiet||udw.mode||sq_web_busy||udl_io){
-        sq_msg("STORAGE BUSY");return;
+    if(!flash_ok||!ud_layout_ready||ud_store_req||ud_save_quiet||udw.mode||udl_io){
+        sampler_msg("STORAGE BUSY");return;
     }
-    if(usb.config&&!usb.suspended){sq_msg("DISCONNECT USB COMPUTER");return;}
+    if(usb.config&&!usb.suspended){sampler_msg("DISCONNECT USB COMPUTER");return;}
     uint32_t f=irq_save();
-    usb_bank_active=1;sq_stop();sq_rec_armed=0;panic_all_req=1;
+    usb_bank_active=1;panic_all_req=1;
     irq_restore(f);
     uint32_t at=fm1_ticks();
     while(panic_all_req||ud_awake(&ud_device)||mi_r!=mi_w){
         if(fm1_ticks()-at>1000u*1000u*FM1_TICKS_PER_US){
-            usb_bank_active=0;sq_msg("AUDIO NOT QUIET");return;
+            usb_bank_active=0;sampler_msg("AUDIO NOT QUIET");return;
         }
         usb_bank_ble_tick();fm1_wdt_feed();fm1_delay_ms(2);
     }

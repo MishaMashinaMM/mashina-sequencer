@@ -461,7 +461,8 @@ def mmio_check():
 
 
 def sequencer_device_test(sdk=None):
-    """Explicit SEQUENCER-only v1.0 package; inherited synth packaging remains disabled."""
+    """Disabled on this sampler development branch until the new installer is validated."""
+    raise SystemExit("DRUM SAMPLER audit branch: packaging is intentionally disabled")
     global PRODUCT, VERSION
     PRODUCT, VERSION = "FM-1_919", "v1.0"
     flags = {

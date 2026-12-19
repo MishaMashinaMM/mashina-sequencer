@@ -432,7 +432,6 @@ static void ui_leds(void)
             };
             if(ud_ui_page<sizeof page_btn)active|=1u<<page_btn[ud_ui_page];
         }
-        if(sq_rec_armed)active|=1u<<B_REC;if(sq_running)active|=1u<<B_PLAY;if(sq_live_on)active|=1u<<B_SCL;
         if(cm_ui_open||cm_wait==2)active|=1u<<B_GLO;
         if(ud_device.bank_on){
             /* OCT keys represent the bank only when they actually select it.
@@ -2229,7 +2228,7 @@ static int ud_cm_input(uint32_t *edges,uint32_t sections){
             ui.force = 1u;
         } else if (up) {
             if (cm_count < CM_N) { cm_wait = 1u; ui.force = 1u; }
-            else ui_message("32 MACROS FULL");
+            else ui_message("64 MACROS FULL");
         }
         if (ud_cm_settle) {
             int32_t moved = panel_enc(EN_ALGO);
@@ -2279,7 +2278,6 @@ static void ui_input_frame(void)
     uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
     int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
 #if FELUCCA_UNIFIED_DRUMS
-    if(sq_web_busy){enc_drop();return;}
     /* HOME is exclusively the original system menu. Act on the press
      * edge, not btn_hold: release and extended hold do nothing.
      * Keep the last performance page so HOME can return to it. */
@@ -2287,7 +2285,6 @@ static void ui_input_frame(void)
         uint32_t home_edge=pressed&(1u<<panel.btn[B_HOME]);
         uint32_t sections=(1u<<panel.btn[B_SCL])|(1u<<panel.btn[B_GLO])|(1u<<panel.btn[B_EDIT])|(1u<<panel.btn[B_ENV])|(1u<<panel.btn[B_LFO])|(1u<<panel.btn[B_FX])|(1u<<panel.btn[B_SEQ])|(1u<<panel.btn[B_ARP])|(1u<<panel.btn[B_SAVE]);
         if(pressed&(sections|home_edge|(1u<<panel.btn[B_REC])))ud_speed_reset();
-        if(sq_live_on){ud_ui_input(pressed);return;}
         if(home_edge){
             cm_ui_open=cm_wait=cm_delete=0;
             if(ui.menu){

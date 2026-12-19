@@ -1,0 +1,19 @@
+# MASHINA DRUM SAMPLER — experimental branch
+
+This branch starts from the hardware-tested MASHINA SEQUENCER v1.0 main at 8e7e5211583f97daeba2f8a7ffbe0a856bde5532. It must not deploy to main or the existing SEQUENCER website. Do not install this checkpoint: the installer, Web Library, emulator and portable bank/kit formats must be adapted and validated first.
+
+## Stage 1: remove sequence transport and measure
+
+Remove runtime pattern/song/LIVE launch and their cache, record store, SysEx commands, synchronization and MIDI OUT pages from the hardware application. Direct pad input, BT/TRS/USB MIDI receive, source-scoped panic, A/B layer sound processing, existing FX and EQ, USER kit storage, and USB sample loading remain. Preserve the storage and dual-core guard logic.
+
+The former 24 pattern/song sectors at 0x59000..0x70FFF join the sample bank after the original 96 logical sectors; total 120 sectors, 491008 usable PCM bytes with the current 512-byte SMP3 header. Sample writes are authorized only in the sample transaction, and sequence write mode is denied. App boundary unchanged for initial measurement. Layout compatibility marker bumped to 13 (clean install). No installer is produced.
+
+64 configurable MIDI CC macro rows, channel-specific, existing 7-byte row format for now; current-performance storage grows by 224 bytes, still inside its reserved A/B geometry. SAMPLE selector is now learnable, with the present sample-slot range. Existing sequencer backup is not a compatible performance record for this checkpoint.
+
+## Subsequent stages
+
+- Measure and shrink app partition only after the production-size link and RAM report; do not consume app/config or protected flash.
+- Define the sampler-specific portable bank and kit encoding for 32 sample slots and 32 independent pads with A/B layers. Preserve sample format validation and consider the Q19.13 cursor limit when expanding beyond 128 sectors.
+- Route two controllers simultaneously by independent MIDI channel/note mappings; map both 16-pad banks, make the local keyboard bank selectable. Retain choke groups and source-scoped panic; simultaneous voices are a separate measured limit.
+- Extend macro addressing to all 32 pads/layers; 64 configurable macros total. Add sample selection, remote kit recall, pad selection, mute/solo and a fixed common CC map without collisions.
+- Update Web Library, USB .SMP handling, starter kit, emulator, manuals and installer after layout/protocol tests pass. Test both cores at 320 MHz, two BLE controllers, external CCs and repeated storage transactions. Only then package a separate firmware/repo.

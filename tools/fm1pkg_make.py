@@ -34,7 +34,7 @@ from pathlib import Path
 # and loader erase range stay unchanged. Back up samples before firmware updates.
 # firmware/app.ld's XIP LENGTH is this value (tools/build.py checks it).
 APP_SLOT = 0x54A90
-APP_REGION_END = 0x59000  # 96 KiB reserved song store, then 136 KiB sample tail
+APP_REGION_END = 0x59000  # sampler tail starts here; package assembly disabled during audit
 FLASH_SIZE = 0x93000
 KEY = 0x980F
 # flash header: JieLi SDK defaults (burner_size 544, VID "0.01", flash_size 0xFF000,

@@ -16,13 +16,7 @@ static int ud_range(uint32_t off,uint32_t n,uint32_t lo,uint32_t hi)
 static int ud_smp_write_allowed(uint32_t off,uint32_t n);
 static int ud_write_allowed(uint32_t off,uint32_t n)
 {
-    if(udl_io==5){
-#if defined(__EMSCRIPTEN__) || FELUCCA_SQ_WRITE
-        return ud_layout_ready&&ud_range(off,n,0x59000u,0x71000u);
-#else
-        return 0; /* read-only build */
-#endif
-    }
+    if(udl_io==5)return 0; /* never authorize retired sequence storage */
     if(udl_io==4)return ud_layout_ready&&ud_smp_write_allowed(off,n);
     if(udl_io==3)return ud_layout_ready&&ud_range(off,n,0xCC000u,0xD0000u);
     if(udl_io){

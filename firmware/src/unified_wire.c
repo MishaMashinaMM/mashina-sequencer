@@ -64,10 +64,7 @@ static int udw_read_record(uint32_t kind,uint32_t id,uint8_t *out)
     int rc=kind==UDW_KIT?udl_slot_read(id,out):udl_project_read(id/4,id%4,out);
     return rc==UDL_EMPTY?UDL_OK:rc;
 }
-static void sqw_close(void);
-static uint32_t sqw_reply(const uint8_t *,uint32_t,uint8_t *,uint32_t,uint32_t);
 static void udw_close(void){
-    if(udw.mode>=5)sqw_close();
     if(udw.mode==4){uint32_t f=irq_save();ud_smp_flash_busy=0;irq_restore(f);ui.force=1;}
     udw.mode=0;udw.pos=0;
 }
@@ -89,10 +86,10 @@ static uint32_t udw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
     ud_auto_hold();
     uint32_t op=n?a[0]:127u;
     out[0]=(uint8_t)op;out[1]=UDL_INVALID;
-    if(ud_store_pending()||sq_store_busy()){out[1]=UDL_LOCKED;return 2;}
+    if(ud_store_pending()){out[1]=UDL_LOCKED;return 2;}
     for(uint32_t i=0;i<n;++i)if(a[i]&128u){udw_close();return 2;}
     if(udw.mode&&((int32_t)(now-udw.deadline)>=0||udw.link!=link))udw_close();
-    if(op>=14u&&op<=21u)return sqw_reply(a,n,out,now,link);
+    if(op>=14u&&op<=21u)return 2; /* sequence objects are unsupported */
     if(op==UDW_CAP&&n==1){
         out[1]=UDL_OK;out[2]='D';out[3]='R';out[4]=6;
         out[5]=UDL_USER;out[6]=UDL_LIBRARY;out[7]=0;out[8]=0;
@@ -155,7 +152,6 @@ static uint32_t udw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
         if(kind==UDW_CURRENT){
             memcpy(ud_store_wire,udw_data,UDS_BYTES);
             if(!uds_validate())rc=UDL_INVALID;
-            else if(sq_running||sq_live_on)rc=UDL_LOCKED;
             else rc=uds_apply()?UDL_OK:UDL_INVALID;
         }else if(kind==UDW_KIT){
             /* Panel ERASE detaches the live track itself. A remote delete

@@ -1084,9 +1084,9 @@ static void key_on(uint32_t k, track_t *t)
 {
 #if FELUCCA_UNIFIED_DRUMS
     (void)t;
-    if(k<UD_PADS&&!ud_save_quiet&&!sq_web_busy&&!usb_bank_active){
+    if(k<UD_PADS&&!ud_save_quiet&&!ud_smp_flash_busy&&!usb_bank_active){
         last_note=ud_track_kit(&ud_device,ud_device.selected)->pad[k].note;last_note_serial++;
-        sq_record_pad(k,100);ud_hit_pad(&ud_device,k,100);
+        ud_hit_pad(&ud_device,k,100);
     }
     kb_on[k]=kb_sn[k]=0;
     return;
@@ -1211,10 +1211,6 @@ static void keyboard_block(void)
         return;
     }
     #if FELUCCA_UNIFIED_DRUMS
-    if(sq_live_on){
-        if(!kb_asleep)for(k=0;k<16;k++)if((ch&cur)&(1u<<sq_white[k]))sq_live_trigger(k);
-        kb_prev=cur;return;
-    }
     for(k=0;k<UD_PADS;++k)if((ch&cur)&(1u<<k)){
         if(!kb_asleep)key_on(k,&trk[0]);
     }
@@ -2407,7 +2403,7 @@ static void events_block(uint32_t n)
     midi_route_update();                         /* receive setup only; no flash or UI work */
     if (panic_all_req) {
 #if FELUCCA_UNIFIED_DRUMS
-        ud_panic(&ud_device);sq_stop();sq_live_on=sq_live_stop=0;
+        ud_panic(&ud_device);
 #endif
         panic_all_req = 0;
         mo_flush_of((1u << NTRK) - 1u);
@@ -2427,7 +2423,6 @@ static void events_block(uint32_t n)
     if (midi_in_overflow) {                            /* a lost note-off must never leave a held note */
 #if FELUCCA_UNIFIED_DRUMS
         ud_panic(&ud_device);
-        if(sq_midi.source)sq_sync_disconnect(sq_midi.source);
 #endif
         mi_r = mi_w;
         memset(midi_sel_on, 0, sizeof midi_sel_on);
@@ -2496,17 +2491,16 @@ static void events_block(uint32_t n)
          * scoped to source/channel. Clock continues into the old clock path. */
         if(usb_bank_active)continue;
         if(!pkt&&(source==3u||source==4u)){
-            ud_release_source(&ud_device,source,16);sq_sync_disconnect(source);continue;
+            ud_release_source(&ud_device,source,16);continue;
         }
         if(status>=0x80u&&status<0xf0u)ud_preview_rx[ch]++;
-        if(st==0x90u){if(d2&&!ud_save_quiet&&!ud_smp_flash_busy&&!sq_web_busy){if(!sq_live_midi(d1,ch)){sq_record_note(d1,d2,ch);ud_hit_from(&ud_device,d1,d2,source,ch);}}continue;}
+        if(st==0x90u){if(d2&&!ud_save_quiet&&!ud_smp_flash_busy)ud_hit_from(&ud_device,d1,d2,source,ch);continue;}
         if(st==0x80u)continue;
         if(st==0xB0u&&(d1==120u||d1==123u)){
             ud_release_source(&ud_device,source,ch);continue;
         }
-        if(st==0xB0u){if(!ud_save_quiet&&!ud_smp_flash_busy&&!sq_web_busy)ud_cm_receive(ch,d1,d2);continue;}
+        if(st==0xB0u){if(!ud_save_quiet&&!ud_smp_flash_busy)ud_cm_receive(ch,d1,d2);continue;}
         /* Do not route unified MIDI into legacy melodic tracks. */
-        if(status>=0xF8u&&(status==0xF8u||!ud_save_quiet))sq_sync_receive(source,status,ms);
         continue;
 #endif
 #if MIDI_BLE_INPUT

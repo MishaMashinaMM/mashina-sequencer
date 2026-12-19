@@ -1367,5 +1367,5 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #include "unified_drums.c"
 /* Only audio consumer mutates voices. Kit editing will be queued at block boundaries. */
 static ud_machine_t ud_device;
-#include "sequencer_runtime.c"
+/* Live-only sampler: no pattern cache, transport or song editor. */
 #endif

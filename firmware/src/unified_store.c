@@ -11,9 +11,7 @@ static int udl_panel_op(uint32_t op);
 static int udl_recall(uint32_t slot);
 static void udl_ui_meta_poll(void);
 static int udw_auto_busy(void);
-static int sq_store_poll(void);
 static void udw_expire(uint32_t now);
-static int sq_store_busy(void);
 #endif
 enum { UDS_IDLE,UDS_WAIT,UDS_SAVED,UDS_LOADED,UDS_EMPTY,UDS_ERROR,UDS_FOREIGN };
 static uint8_t ud_store_bad_track;
@@ -23,7 +21,7 @@ static void ud_store_request(uint32_t op)
 #if FELUCCA_FLASH
     /* The pending operation owns its captured UI arguments until completed. */
     if(ud_store_req)return;
-    if(sq_store_busy()||udw_auto_busy()||ud_smp_flash_busy||udl_io){
+    if(udw_auto_busy()||ud_smp_flash_busy||udl_io){
         ud_store_status=13u;ud_ui_dirty=1;return;
     }
 #endif
@@ -61,7 +59,7 @@ static uint32_t ud_store_audio_guard(void){
 #define UDS_META 32u
 #define UDS_RECORD_SLOTS 4u /* legacy wire padding; only slot 0 is active */
 #define UDS_BASE_BYTES (UDS_RECORD_SLOTS*(UD_KIT_WIRE+UDS_META)+8u)
-#define UDS_CM_BYTES 228u
+#define UDS_CM_BYTES (4u+CM_N*CM_ROW_SIZE)
 #define UDS_BYTES (UDS_BASE_BYTES+UDS_CM_BYTES)
 #define UDS_MAGIC 0x31504655u
 /* SEQUENCER has one active kit. Use a previously zero byte of the
@@ -166,32 +164,6 @@ static int uds_fx_decode(const uint8_t *b,int apply){
     if(val[10]<2&&val[13]<0)return 0;
     if(apply)for(uint32_t i=0;i<24;++i)*uds_fx_value(i)=val[i];
     return 1;
-}
-/* Song v2 stores the same compact mixer/FX encoding, but not system
- * policy, CC macros, shared LIVE controls or sample audio. */
-static int sq_perf_valid(const sqob_song_t *v){
-    if(!v->perf_present)return 1;
-    const uint8_t *p=v->perf;
-    if(!uds_meta_valid(p)||p[SQOB_PERF_EQ]>1||!uds_live_valid(p[SQOB_PERF_LIVE]))return 0;
-    for(uint32_t i=1;i<=3;i++)if((int8_t)p[SQOB_PERF_EQ+i]<-15||(int8_t)p[SQOB_PERF_EQ+i]>15)return 0;
-    return uds_fx_decode(p+SQOB_PERF_FX,0);
-}
-static void sq_perf_capture(sqob_song_t *v){
-    uint32_t f=ud_store_audio_guard();
-    v->perf_present=1;uint8_t *p=v->perf;
-    uds_meta_pack(&ud_device.tracks[0],p);
-    p[SQOB_PERF_EQ]=global_eq_on;
-    for(uint32_t i=0;i<3;i++)p[SQOB_PERF_EQ+1+i]=(uint8_t)global_eq_gain[i];
-    uds_fx_encode(p+SQOB_PERF_FX);p[SQOB_PERF_LIVE]=uds_live_pack();
-    irq_restore(f);
-}
-/* Caller has validated the record and parked the audio worker. */
-static void sq_perf_apply(const sqob_song_t *v){
-    const uint8_t *p=v->perf;
-    uds_meta_load(&ud_device.tracks[0],p);
-    global_eq_on=p[SQOB_PERF_EQ];
-    for(uint32_t i=0;i<3;i++)global_eq_gain[i]=(int8_t)p[SQOB_PERF_EQ+1+i];
-    uds_fx_decode(p+SQOB_PERF_FX,1);uds_live_apply(p[SQOB_PERF_LIVE]);
 }
 static void uds_fx_current(uint8_t *wire,uint8_t *b,int write){
     uint32_t pos=0;
@@ -400,7 +372,6 @@ static void ud_store_poll(void)
     if(ud_smp_flash_busy||udw_auto_busy())return; /* no competing Web Library transaction */
     /* Keep the hardware/queue safety gates after the audio panic. */
     if(panic_all_req||fm1_in.buttons||fm1_in.notes||ud_awake(&ud_device)||mi_r!=mi_w){ud_auto_hold();return;}
-    if(sq_store_poll()){ud_auto_hold();return;}
     if(!ud_store_req){udl_ui_meta_poll();ud_auto_poll();return;}
     ud_auto_hold();
     uint32_t op=ud_store_req;

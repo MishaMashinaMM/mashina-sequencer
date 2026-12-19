@@ -81,8 +81,8 @@
 #ifndef FELUCCA_SQ_WRITE
 #define FELUCCA_SQ_WRITE 0
 #endif
-#if FELUCCA_SQ_WRITE && (!FELUCCA_UNIFIED_DRUMS || !FELUCCA_FLASH || !FELUCCA_PUBLIC_LAYOUT || FELUCCA_FLASH_DIAG)
-#error "Sequencer write gate requires the guarded sampler layout"
+#if FELUCCA_SQ_WRITE
+#error "DRUM SAMPLER does not support sequence storage writes"
 #endif
 /* Update-only images require an existing committed MPS1 boot marker. */
 #ifndef FELUCCA_INITIALIZED_UPDATE
@@ -215,9 +215,6 @@
 #include "unified_library.c"
 #include "unified_layout.c"
 #include "unified_wire.c"
-#if FELUCCA_FLASH
-#include "sequencer_persistence.c"
-#endif
 #endif
 #if FELUCCA_OTA
 #include "ota.c"

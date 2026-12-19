@@ -2142,7 +2142,7 @@ static void draw_splash(void)
     }
     version[i] = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
-    draw_text_box(0, 24, 240, FELUCCA_UNIFIED_DRUMS?&AF_M:&AF_L, FELUCCA_UNIFIED_DRUMS?"MASHINA SEQUENCER":"MASHINA", T_VALUE, 1);
+    draw_text_box(0, 24, 240, FELUCCA_UNIFIED_DRUMS?&AF_M:&AF_L, FELUCCA_UNIFIED_DRUMS?"MASHINA DRUM SAMPLER":"MASHINA", T_VALUE, 1);
     splash_cog();
     draw_text_box(0, 146, 240, &AF_M, FELUCCA_UNIFIED_DRUMS?"FM1 SAMPLE SEQUENCER":"FM1 PERFORMANCE FW", T_TEXT, 1);
     draw_text_box(0, 178, 240, &AF_X, "based on Jiant by Juan Jiant", T_MID, 1);
@@ -2632,7 +2632,7 @@ static void draw_cc_macro_cell(uint32_t i, uint32_t row, uint32_t col)
 
 static void draw_cc_macro_row(uint32_t i, uint32_t row)
 {
-    if (i < 32u) for (uint32_t col = 0; col < 7u; col++) draw_cc_macro_cell(i, row, col);
+    if (i < CM_N) for (uint32_t col = 0; col < 7u; col++) draw_cc_macro_cell(i, row, col);
 }
 
 static void draw_cc_macro_position(void)
@@ -2651,7 +2651,7 @@ static void draw_cc_macro_position(void)
     cv_text(145, 1, &AF_S, b, T_VALUE);
     fmt_int(b, FELUCCA_UNIFIED_DRUMS?8:page);
     { uint32_t n = str_len(b); b[n++] = '/'; b[n] = 0; }
-    fmt_int(b + str_len(b), FELUCCA_UNIFIED_DRUMS?8:pages);
+    fmt_int(b + str_len(b), FELUCCA_UNIFIED_DRUMS?(SQ_USB_BANK_RUNTIME?9:8):pages);
     cv_text_r(237, 1, &AF_S, b, T_VALUE, T_BG);
     cv_blit(0, 222);
 }
@@ -3094,7 +3094,7 @@ static void ui_draw_body(uint32_t counting)
                    cm_delete != cc_delete_old || cm_wait != cc_wait_old;
         for (uint32_t row = 0; row < 6u; row++) {
             uint32_t i = first + row;
-            if (i >= 32u) continue;
+            if (i >= CM_N) continue;
             const uint8_t *r = cm_rows[i], *old = cc_old[row];
             uint32_t ti = r[1] >> 4;
             uint8_t status = !(r[4] & CM_ON) ? 0u :
