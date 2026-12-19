@@ -874,4 +874,3 @@ static int ud_kit_load(ud_machine_t *d,const uint8_t *in,uint32_t n)
     return rc;
 }
 #endif
-#endif
