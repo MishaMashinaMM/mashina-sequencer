@@ -84,6 +84,31 @@ static void parity(void){
         else assert(slot(&split,k)->active==slot(&single,k)->active);
     }
 }
+static void loud_sum(void){
+    const int32_t values[]={INT32_MIN,-3000000,-2097153,-2097152,-2097151,-32768,-1,0,1,32767,2097151,2097152,3000000,INT32_MAX};
+    const int32_t gains[]={0,1,2048,4095,4096};
+    for(unsigned i=0;i<sizeof values/sizeof values[0];i++)for(unsigned j=0;j<sizeof gains/sizeof gains[0];j++)
+        assert(master_scale_q12(values[i],gains[j])==(int32_t)(((int64_t)(values[i]>>2)*gains[j])>>10));
+    setup(0);
+    for(unsigned g=0;g<UD_TRACKS;g++){
+        ud_device.tracks[g].level=127;
+        for(unsigned p=0;p<UD_PADS;p++)for(unsigned l=0;l<UD_LAYERS;l++){
+            ud_layer_t *a=&ud_device.kit[g].pad[p].layer[l];a->level=127;a->pan=0;
+        }
+    }
+    for(unsigned i=0;i<SMP_SLOTS;i++)memset(pcm+SMP_HEADER+i*8192u,128,CTL*2u);
+    ud_weighted_budget(&ud_device,UD_VOICES,UD_VOICES,0);
+    for(unsigned g=0;g<UD_TRACKS;g++)for(unsigned p=0;p<UD_PADS;p++)
+        ud_hit_from(&ud_device,36+p,127,g+1u,g);
+    assert(ud_busy(&ud_device)==UD_VOICES);
+    ud_render_fx(&ud_device,full[0],full[1],full[2],full[3],full[4]);
+    int32_t sum=full[0][0];assert(sum<0);
+    assert(master_scale_q12(sum,4096)==(sum&~3));
+#if UD_VOICES==60u
+    assert(sum<-2097152);
+#endif
+    printf("PASS: coherent full-level mix %d; exact master gain, no signed wrap before limiter\n",sum);
+}
 int main(void){
     bank();setup(0);
     assert(ud_hit_from(&ud_device,36,100,1,0)==2);
@@ -127,6 +152,7 @@ int main(void){
     }
     setup(0);fill(16u);assert(ud_busy(&ud_device)==16u);
     ud_weighted_budget(&ud_device,8u,8u,1);assert(ud_busy(&ud_device)<=8u);
+    loud_sum();
     printf("PASS: %u voice hardware ceiling; dry=%u distortion=%u all_sends=%u; split parity including all fade slots and failover; adaptive budget reductions\n",
         UD_VOICES,peaks[0],peaks[1],peaks[2]);
 }

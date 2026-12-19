@@ -2169,14 +2169,28 @@ static __attribute__((noinline)) void stem_fx_block(uint32_t n)
         stem_fx[1][i] = wr + fx_sr[i];
     }
 }
+/* At higher sample polyphony a coherent full-scale sum can exceed the
+ * old signed 32-bit product before the limiter. Keep the normal hot path
+ * bit-exact; widen only very loud input. MASTER is constrained to Q12
+ * 0..4096. The shifted result always fits signed int32. */
+static inline int32_t master_scale_q12(int32_t mix,int32_t mg)
+{
+    int32_t x=mix>>2;
+#if FELUCCA_UNIFIED_DRUMS
+    if((uint32_t)x+524288u>=1048576u)
+        return (int32_t)(((int64_t)x*mg)>>10);
+#endif
+    return (x*mg)>>10;
+}
+
 /* the master with the FX layer's effects between its level and master_out (perform.c) */
 static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
 {
     uint32_t i;
     int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */
     for (i = 0; i < n; i++) {
-        mix_l[i] = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
-        mix_r[i] = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
+        mix_l[i] = master_scale_q12(mix_l[i]+wet[i],mg);
+        mix_r[i] = master_scale_q12(mix_r[i]+wet[i],mg);
     }
     perf_block(mix_l, mix_r, n);
     for (i = 0; i < n; i++) {
@@ -2667,8 +2681,8 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
         perf_master(out, n);
     } else {
         for (i = 0; i < n; i++) {
-            int32_t l = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
-            int32_t r = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
+            int32_t l = master_scale_q12(mix_l[i]+wet[i],mg);
+            int32_t r = master_scale_q12(mix_r[i]+wet[i],mg);
             master_out(&l, &r);
             out[2u * i] = l;
             out[2u * i + 1u] = r;

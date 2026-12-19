@@ -5,3 +5,5 @@ Experimental branch from the green 0e2253f checkpoint. The default remains 28 vo
 Native tests use actual sample voices and both group channels with real sample descriptors, plus separate split-vs-single PCM/bus comparison, high fade indices and failover. Host measurements are relative only; actual FM1 timing, Bluetooth and FX stress still require physical testing.
 
 No kit/bank ABI or PCM storage changes. Application and RAM measurements for each probe are captured in GitHub Actions. 
+
+High-polyphony coherent peaks can exceed the old 32-bit intermediate master gain before the limiter (especially 60 voices). The probe widens only the exceptional large input, retains the ordinary hot path, and verifies signed coherent peak scaling at the sampler's maximum group and layer levels.
