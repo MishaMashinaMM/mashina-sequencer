@@ -77,6 +77,13 @@ jobs:
           (b.SRC/"measurements"/"symbols.txt").write_text(syms)
           if errors: raise SystemExit(1)
           PY
+      - name: Validate 60-voice sampler render and budget
+        run: |
+          set -o pipefail
+          cc -O2 -Wall -Wextra -DUD_VOICES=60 tests/drum_sampler_voice_mask_test.c -o /tmp/voice-mask
+          /tmp/voice-mask
+          cc -O2 -w -ffunction-sections -fdata-sections -Ibuild/gen -Ifirmware/src tests/drum_sampler_polyphony_test.c -lm -Wl,--gc-sections -o /tmp/voice-dsp
+          /tmp/voice-dsp | tee measurements/voice-probe.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

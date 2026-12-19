@@ -13,7 +13,7 @@
 #define FELUCCA_UNIFIED_DRUMS 0
 #endif
 #ifndef UD_VOICES
-#define UD_VOICES 28u
+#define UD_VOICES 60u /* sampler: four additional fade slots; adaptive governor starts at 16 */
 #endif
 #define NVOICE 8                 /* voices per part, and the budget shared by all parts */
 #define NPART 6                  /* synth parts: tracks 1..6 (JIANT 0.6: was 4) */

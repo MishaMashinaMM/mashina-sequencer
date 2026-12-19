@@ -7,3 +7,5 @@ Native tests use actual sample voices and both group channels with real sample d
 No kit/bank ABI or PCM storage changes. Application and RAM measurements for each probe are captured in GitHub Actions. 
 
 High-polyphony coherent peaks can exceed the old 32-bit intermediate master gain before the limiter (especially 60 voices). The probe widens only the exceptional large input, retains the ordinary hot path, and verifies signed coherent peak scaling at the sampler's maximum group and layer levels.
+
+Approved and incorporated into drum-sampler with 60 as the default adaptive ceiling. Matrix run 50492720359 passed all four builds and tests. Physical FM1 validation remains pending.

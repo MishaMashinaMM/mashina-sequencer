@@ -25,3 +25,7 @@ SMP4: 1024-byte header and 490496 PCM bytes, 32 descriptors. UDK8 kit: two UDG1 
 ## Stage 3: panel navigation
 
 SEQ lists the 32 shared samples, six at a time. SELECT or PRESET selects a slot; PLAY starts/stops a dry audition using the normal voice budget, independent of pad mapping. Size, rate, duration, enabled layer uses in the current kit and total PCM use are displayed. LFO opens the 4×4 current group pad overview and toggles groups on repeat press; ALGORITHM switches the displayed layer, PRESET selects a pad. Active pads briefly highlight. SEL switches groups globally, retaining pad/layer selection and the current page. REC opens CC macros. No panel hardware verification yet.
+
+## Stage 4: adaptive 60-voice pool
+
+Adopted the successful 28/32/48/60-voice matrix from the polyphony probe (run 50492720359). The sampler defaults to an adaptive maximum of 60 layer voices and 4 independent fade slots, starts at 16, retains one-core/ECO limits and weighted FX accounting. On the 60-voice build, native admission tests reached 60 dry / 48 distortion / 40 distortion + three sends. Native split parity, high fade slots, source-scoped release, simulated core failure and coherent peak master-gain safety passed. No kit, sample or layout changes. Host tests do not establish a physical real-time voice count.
