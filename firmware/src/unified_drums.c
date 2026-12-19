@@ -81,8 +81,7 @@ static uint32_t ud_kind_count(uint32_t model){
 #define UD_TRACKS 2u
 #define UD_PREVIEW_SOURCE 255u
 #define UD_FADE_VOICES 4u
-_Static_assert(UD_VOICES>=12u&&UD_VOICES+UD_FADE_VOICES<=32u,"voice partition mask capacity");
-#define UD_ALL_MASK (0xffffffffu >> (32u-UD_VOICES-UD_FADE_VOICES))
+#include "sampler_voice_mask.h"
 #define UD_FADE_BLOCKS 6u
 typedef union {
     struct { dx_lane_t patch; uint8_t morph,tune,tone,decay,noise,fm,fold,layer,colour,hands; } x;
@@ -652,18 +651,21 @@ static void ud_cost_record(const ud_voice_t *v,uint32_t stage,uint32_t ticks)
 }
 #endif
 static uint32_t ud_render_range(ud_machine_t *d,int32_t *left,int32_t *right,
-    int32_t *chor,int32_t *delay,int32_t *rev,uint32_t mask)
+    int32_t *chor,int32_t *delay,int32_t *rev,ud_voice_mask_t mask)
 {
     uint32_t count=0;
     /* Exactly one of the disjoint renderer masks owns bit zero. The clock
      * is read only when creating hits on core 0 before dispatching work. */
     if(mask&1u)++d->lfo_clock;
+#if UD_COST_TIMING
+    uint32_t measured=ud_cost_profile_on&&mask==UD_ALL_MASK;
+#endif
     ud_clear_samples(left);ud_clear_samples(right);
     if(chor)ud_clear_samples(chor);
     if(delay)ud_clear_samples(delay);
     if(rev)ud_clear_samples(rev);
-    for(uint32_t k=0;k<UD_VOICES+UD_FADE_VOICES;++k){
-        if(!(mask&(1u<<k)))continue;
+    for(uint32_t k=0;mask&&k<UD_VOICES+UD_FADE_VOICES;++k,mask>>=1u){
+        if(!(mask&1u))continue;
         ud_voice_t *v=k<UD_VOICES?&d->voice[k]:&d->tail[k-UD_VOICES];const ud_layer_t *l=&v->cfg;
         if(!v->active)continue;
         if(!v->started){
@@ -671,7 +673,6 @@ static uint32_t ud_render_range(ud_machine_t *d,int32_t *left,int32_t *right,
             ud_start(v);
         }
         #if UD_COST_TIMING
-        uint32_t measured=ud_cost_profile_on&&mask==UD_ALL_MASK;
         uint32_t stage=v->rendered>=UD_ATTACK_BLOCKS,t0=measured?fm1_ticks():0;
         #endif
         int32_t y[CTL];
@@ -747,10 +748,11 @@ static uint32_t ud_render(ud_machine_t *d,int32_t *l,int32_t *r)
  * have a core-1 head start in the estimate, so that core need not take
  * half the voices while running expensive shared effects. Voices waiting
  * for a delayed onset stay on core 0 until their next block is due. */
-static uint32_t ud_split_mask_ex(const ud_machine_t *d,uint32_t fx_cost,uint32_t *core0_cost)
+static ud_voice_mask_t ud_split_mask_ex(const ud_machine_t *d,uint32_t fx_cost,uint32_t *core0_cost)
 {
-    uint32_t buckets[UD_COST_MAX+1]={0},mask=0,c0=0,c1=fx_cost;
-    for(uint32_t k=0;k<UD_VOICES+UD_FADE_VOICES;++k){
+    ud_voice_mask_t buckets[UD_COST_MAX+1]={0},mask=0,bit=1u;
+    uint32_t c0=0,c1=fx_cost;
+    for(uint32_t k=0;k<UD_VOICES+UD_FADE_VOICES;++k,bit<<=1u){
         const ud_voice_t *v=k<UD_VOICES?&d->voice[k]:&d->tail[k-UD_VOICES];
         /* Pending classic onsets use core 0's shared setup workspace, never core 1. */
         if(!v->active||(!v->started&&v->wait))continue;
@@ -758,19 +760,19 @@ static uint32_t ud_split_mask_ex(const ud_machine_t *d,uint32_t fx_cost,uint32_t
             (ud_is_classic(v->cfg.model)?5u:v->cfg.model==ENGI_DRUMIND?3u:2u)
             +(v->cfg.fx[3]!=0||(d->multi&&d->tracks[v->track].fx[0]!=0));
         if(!v->started&&ud_is_classic(v->cfg.model)){if(d->cost_limit)c0+=weight;continue;}
-        buckets[weight]|=1u<<k;
+        buckets[weight]|=bit;
     }
     /* Lowest set bit first preserves the old ascending index tie order.
      * No full-pool scans for empty buckets or unoccupied slots. */
     for(uint32_t w=UD_COST_MAX;w;--w)while(buckets[w]){
-        uint32_t bit=buckets[w]&(0u-buckets[w]);
-        buckets[w]^=bit;
-        if(c1<c0){mask|=bit;c1+=w;}else c0+=w;
+        ud_voice_mask_t next=ud_lowest_bit(buckets[w]);
+        buckets[w]^=next;
+        if(c1<c0){mask|=next;c1+=w;}else c0+=w;
     }
     if(core0_cost)*core0_cost=c0;
     return mask;
 }
-static uint32_t ud_split_mask(const ud_machine_t *d,uint32_t fx_cost)
+static ud_voice_mask_t ud_split_mask(const ud_machine_t *d,uint32_t fx_cost)
 {return ud_split_mask_ex(d,fx_cost,0);}
 /* Shared FX have measured block timings. Express them in the same
  * provisional voice units, retaining the old reserve before calibration. */
@@ -781,9 +783,9 @@ static uint32_t ud_fx_weight(uint32_t ticks,uint32_t unit,int active)
     uint32_t w=ticks/unit+(ticks%unit!=0);
     return w<4u?4u:w>64u?64u:w;
 }
-static void ud_drop_mask(ud_machine_t *d,uint32_t mask)
+static void ud_drop_mask(ud_machine_t *d,ud_voice_mask_t mask)
 {
-    for(uint32_t k=0;k<UD_VOICES+UD_FADE_VOICES;++k)if(mask&(1u<<k)){
+    for(uint32_t k=0;mask&&k<UD_VOICES+UD_FADE_VOICES;++k,mask>>=1u)if(mask&1u){
         ud_voice_t *v=k<UD_VOICES?&d->voice[k]:&d->tail[k-UD_VOICES];
         v->active=0;
     }

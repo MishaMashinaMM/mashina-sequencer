@@ -2230,7 +2230,7 @@ static uint32_t mc_jobs;                                 /* (0.6.72) blocks core
 static void mix_part_m(track_t *t, uint32_t n);         /* (below) */
 #if FELUCCA_UNIFIED_DRUMS
 #define MC_UD 0x40u
-static uint32_t ud_mc_mask,ud_mc_last;
+static ud_voice_mask_t ud_mc_mask,ud_mc_last;
 static uint32_t ud_profile_block_voices; /* core 0, after event admission */
 static void ud_apply_device_budget(int tight)
 {
@@ -2520,7 +2520,8 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     uint32_t i, c1m = 0, c1j = 0, t0 = MC_TICKS(), t1;
     int perf;
 #if FELUCCA_UNIFIED_DRUMS
-    uint32_t c1u=0,ud_cost0=0;
+    ud_voice_mask_t c1u=0;
+    uint32_t ud_cost0=0;
     ud_mc_last=0;
 #endif
     int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */

@@ -33,7 +33,7 @@ int main(int argc,char **argv){
         for(uint32_t k=0;k<UD_FADE_VOICES;++k)tail+=!!ud_device.tail[k].active;
         if(tail>peak_tails)peak_tails=tail;
         mix_block(out,CTL);
-        uint32_t mask=ud_mc_last,split=0;while(mask){split+=mask&1u;mask>>=1;}if(split>peak_split)peak_split=split;
+        ud_voice_mask_t mask=ud_mc_last;uint32_t split=0;while(mask){split+=mask&1u;mask>>=1;}if(split>peak_split)peak_split=split;
         uint64_t ns=now_ns()-begin;total+=ns;if(ns>peak_ns)peak_ns=ns;
         for(uint32_t k=0;k<2*CTL;++k)energy+=out[k]<0?-(int64_t)out[k]:out[k];
     }
