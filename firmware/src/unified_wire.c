@@ -91,7 +91,7 @@ static uint32_t udw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
     if(udw.mode&&((int32_t)(now-udw.deadline)>=0||udw.link!=link))udw_close();
     if(op>=14u&&op<=21u)return 2; /* sequence objects are unsupported */
     if(op==UDW_CAP&&n==1){
-        out[1]=UDL_OK;out[2]='D';out[3]='R';out[4]=6;
+        out[1]=UDL_OK;out[2]='D';out[3]='R';out[4]=7;
         out[5]=UDL_USER;out[6]=UDL_LIBRARY;out[7]=0;out[8]=0;
         out[9]=UDW_CHUNK;out[10]=flash_ok&&ud_layout_ready;
         udw_p14(out+11,UDL_REC);udw_p14(out+13,UDS_BYTES);udw_p14(out+15,0);
@@ -99,7 +99,7 @@ static uint32_t udw_reply(const uint8_t *a,uint32_t n,uint8_t *out,uint32_t now,
     }
 #if UD_SMP
     if(op==UDW_SMP_CAP&&n==1){
-        out[1]=UDL_OK;out[2]=3;out[3]=SMP_SLOTS;out[4]=flash_ok&&ud_layout_ready;
+        out[1]=UDL_OK;out[2]=SMP_VERSION;out[3]=SMP_SLOTS;out[4]=flash_ok&&ud_layout_ready;
         udw_p32(out+5,SMP_DATA_BYTES);return 10;
     }
     if(op>=UDW_SMP_READ&&op<=UDW_SMP_READY)return udw_sample_reply(a,n,out,now,link);

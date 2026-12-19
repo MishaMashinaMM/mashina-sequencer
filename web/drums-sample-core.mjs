@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // DRUM-SMP staging model, not the inherited Jiant sample-bank codec.
 // Budget is supplied by the device's negotiated payload capacity.
-export const SAMPLE_SLOTS = 16;
+export const SAMPLE_SLOTS = 32;
 export const SAMPLE_RATES = Object.freeze([8000, 11025, 16000, 22050, 32000]);
 export const emptySamples = () => Array(SAMPLE_SLOTS).fill(null);
 function validSlot(sample) {
@@ -57,25 +57,25 @@ export function prepareSamplePayload(slots, capacity) {
   return {pcm, descriptors, budget};
 }
 
-export const SAMPLE_HEADER_BYTES=512;
+export const SAMPLE_HEADER_BYTES=1024;
 function bankCRC(a){let c=0xffffffff;for(const b of a){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
 export function encodeSampleBank(slots,capacity){
   const {pcm,descriptors}=prepareSamplePayload(slots,capacity);
   const data=new Uint8Array(SAMPLE_HEADER_BYTES+pcm.length),d=new DataView(data.buffer);
-  data.set([83,77,80,51]);d.setUint32(4,3,true);d.setUint32(12,pcm.length,true);
+  data.set([83,77,80,52]);d.setUint32(4,4,true);d.setUint32(12,pcm.length,true);
   d.setUint32(16,bankCRC(pcm),true);
   descriptors.forEach((s,i)=>{const off=20+i*28;
     d.setUint32(off,s.offset,true);d.setUint32(off+4,s.length,true);d.setUint32(off+8,s.rate,true);
     data.set(new TextEncoder().encode(s.name),off+12);
   });
-  d.setUint32(508,bankCRC(data.subarray(0,508)),true);data.set(pcm,512);return data;
+  d.setUint32((SAMPLE_HEADER_BYTES-4),bankCRC(data.subarray(0,(SAMPLE_HEADER_BYTES-4))),true);data.set(pcm,SAMPLE_HEADER_BYTES);return data;
 }
 export function decodeSampleBank(data,capacity){
-  if(!(data instanceof Uint8Array)||data.length<512||data.length>512+capacity)throw Error('Invalid sample bank size');
+  if(!(data instanceof Uint8Array)||data.length<SAMPLE_HEADER_BYTES||data.length>SAMPLE_HEADER_BYTES+capacity)throw Error('Invalid sample bank size');
   const d=new DataView(data.buffer,data.byteOffset,data.byteLength),used=d.getUint32(12,true);
-  if(String.fromCharCode(...data.subarray(0,4))!=='SMP3'||d.getUint32(4,true)!==3||used!==data.length-512||
-     bankCRC(data.subarray(0,508))!==d.getUint32(508,true)||bankCRC(data.subarray(512))!==d.getUint32(16,true)||
-     data.subarray(468,508).some(Boolean))throw Error('Invalid sample bank checksum or padding');
+  if(String.fromCharCode(...data.subarray(0,4))!=='SMP4'||d.getUint32(4,true)!==4||used!==data.length-SAMPLE_HEADER_BYTES||
+     bankCRC(data.subarray(0,(SAMPLE_HEADER_BYTES-4)))!==d.getUint32((SAMPLE_HEADER_BYTES-4),true)||bankCRC(data.subarray(SAMPLE_HEADER_BYTES))!==d.getUint32(16,true)||
+     data.subarray(20+SAMPLE_SLOTS*28,(SAMPLE_HEADER_BYTES-4)).some(Boolean))throw Error('Invalid sample bank checksum or padding');
   let slots=emptySamples(),next=0;
   for(let i=0;i<SAMPLE_SLOTS;i++){
     const p=20+i*28,offset=d.getUint32(p,true),length=d.getUint32(p+4,true),rate=d.getUint32(p+8,true);
@@ -84,7 +84,7 @@ export function decodeSampleBank(data,capacity){
     const chars=data.subarray(p+12,p+28),end=chars.indexOf(0);
     if(end>=0&&chars.subarray(end).some(Boolean))throw Error('Invalid sample name padding');
     const name=String.fromCharCode(...(end<0?chars:chars.subarray(0,end)));
-    slots=stageSample(slots,i,{name,rate,pcm:new Int8Array(data.slice(512+offset,512+offset+length).buffer)});
+    slots=stageSample(slots,i,{name,rate,pcm:new Int8Array(data.slice(SAMPLE_HEADER_BYTES+offset,SAMPLE_HEADER_BYTES+offset+length).buffer)});
     next+=length;
   }
   if(next!==used)throw Error('Invalid sample payload length');

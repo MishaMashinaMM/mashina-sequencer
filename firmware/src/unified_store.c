@@ -57,30 +57,31 @@ static uint32_t ud_store_audio_guard(void){
 #define UDS_BASE 0xCC000u
 #define UDS_BANK 0x2000u
 #define UDS_META 32u
-#define UDS_RECORD_SLOTS 4u /* legacy wire padding; only slot 0 is active */
-#define UDS_BASE_BYTES (UDS_RECORD_SLOTS*(UD_KIT_WIRE+UDS_META)+8u)
+#define UDS_RECORD_SLOTS 4u /* slots 0/1 are groups, 2/3 reserved for shared metadata */
+#define UDS_BASE_BYTES (UDS_RECORD_SLOTS*(UD_GROUP_WIRE+UDS_META)+8u)
 #define UDS_CM_BYTES (4u+CM_N*CM_ROW_SIZE)
 #define UDS_BYTES (UDS_BASE_BYTES+UDS_CM_BYTES)
-#define UDS_MAGIC 0x31504655u
+#define UDS_MAGIC 0x32504655u
 /* SEQUENCER has one active kit. Use a previously zero byte of the
  * second (inactive) record, outside all FX/macro and kit reference fields.
  * Zero is the legacy default. Nondefault data carry a format marker. */
-#define UDS_LIVE_OFF (UD_KIT_WIRE+UDS_META)
+#define UDS_LIVE_OFF (2u*(UD_GROUP_WIRE+UDS_META))
 static uint8_t uds_live_pack(void){
-    uint32_t v=ud_device.live_rx[0]|(ud_device.bank_on<<2)|(ud_device.bank_pick<<3);
+    uint32_t v=ud_device.live_rx[0]|(ud_device.live_rx[1]<<2)|(ud_device.bank_on<<4)|(ud_device.bank_pick<<5);
     return v?(uint8_t)(0x80u|v):0u;
 }
 static int uds_live_valid(uint8_t v){
-    return !v||((v&0xe0u)==0x80u&&(v&3u)<=2u&&((v>>3)&3u)<=2u&&
-        ((v&4u)||!(v&0x18u))&&(v&0x1fu));
+    return !v||((v&0x80u)&&(v&3u)<=2u&&((v>>2)&3u)<=2u&&((v>>5)&3u)<=2u&&
+        ((v&16u)||!(v&0x60u))&&(v&0x7fu));
 }
 static void uds_live_apply(uint8_t v){
-    ud_device.live_rx[0]=v&3u;ud_device.bank_on=(v>>2)&1u;ud_device.bank_pick=(v>>3)&3u;
+    ud_device.live_rx[0]=v&3u;ud_device.live_rx[1]=(v>>2)&3u;
+    ud_device.bank_on=(v>>4)&1u;ud_device.bank_pick=(v>>5)&3u;
 }
 _Static_assert(UDS_BYTES+256u<=UDS_BANK,"performance fits two sectors");
 typedef struct {uint32_t magic,seq,len,crc,hcrc;} uds_head_t;
 static uint8_t ud_store_wire[UDS_BYTES] __attribute__((aligned(4),section(".lowbuf")));
-static ud_kit_t ud_store_stage;
+static ud_kit_t ud_store_stage[UD_TRACKS];
 /* Capture a coherent raw copy in a short IRQ-off window; encode and CRC
  * outside it. Use the measured external pool, not the nearly full BSS. */
 static ud_kit_t uds_snapshot_kits[UD_TRACKS] __attribute__((aligned(4),section(".pool")));
@@ -167,7 +168,7 @@ static int uds_fx_decode(const uint8_t *b,int apply){
 }
 static void uds_fx_current(uint8_t *wire,uint8_t *b,int write){
     uint32_t pos=0;
-    for(uint32_t t=0;t<UDS_RECORD_SLOTS;++t){uint8_t *p=wire+t*(UD_KIT_WIRE+UDS_META)+UD_KIT_WIRE+27;
+    for(uint32_t t=0;t<UDS_RECORD_SLOTS;++t){uint8_t *p=wire+t*(UD_GROUP_WIRE+UDS_META)+UD_GROUP_WIRE+27;
         for(uint32_t k=0;k<5;++k){if(write)p[k]=b[pos];else b[pos]=p[k];++pos;}}
     uint8_t *p=wire+UDS_BASE_BYTES-3;
     for(uint32_t k=0;k<3;++k){if(write)p[k]=b[pos];else b[pos]=p[k];++pos;}
@@ -195,11 +196,11 @@ static void uds_pack(void)
     uint32_t old=ud_store_debug(DBG_UD_CAPTURE),f=ud_store_audio_guard();
     memset(ud_store_wire,0,UDS_BYTES);
     for(uint32_t t=0;t<UD_TRACKS;++t){
-        uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
+        uint8_t *p=ud_store_wire+t*(UD_GROUP_WIRE+UDS_META);
         uds_snapshot_kits[t]=*ud_track_kit(&ud_device,t);
         ud_random_original(&ud_device,t,&uds_snapshot_kits[t]);
-        uds_meta_pack(&ud_device.tracks[t],p+UD_KIT_WIRE);
-        p[UD_KIT_WIRE+26]=ud_device.kit_ref[t];
+        uds_meta_pack(&ud_device.tracks[t],p+UD_GROUP_WIRE);
+        p[UD_GROUP_WIRE+26]=ud_device.kit_ref[t];
     }
     ud_store_wire[UDS_LIVE_OFF]=uds_live_pack();
     uint8_t *p=ud_store_wire+UDS_BASE_BYTES-8;
@@ -208,19 +209,20 @@ static void uds_pack(void)
     uint8_t fx[UDS_FX_BYTES];uds_fx_encode(fx);uds_fx_current(ud_store_wire,fx,1);uds_cm_pack(ud_store_wire+UDS_BASE_BYTES);
     irq_restore(f);
     for(uint32_t t=0;t<UD_TRACKS;++t){
-        uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
-        ud_kit_pack(&uds_snapshot_kits[t],p);ud_kit_finish(p);
+        uint8_t *p=ud_store_wire+t*(UD_GROUP_WIRE+UDS_META);
+        ud_group_pack(&uds_snapshot_kits[t],p);
     }
     ud_store_debug(old);
 }
 static int uds_validate(void)
 {
     for(uint32_t t=0;t<UD_TRACKS;++t){
-        const uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
-        if(ud_kit_decode(&ud_store_stage,p,UD_KIT_WIRE)||p[UD_KIT_WIRE+26]>UD_KIT_COUNT)return 0;
-        uint8_t meta[UDS_META];memcpy(meta,p+UD_KIT_WIRE,UDS_META);memset(meta+26,0,6);
+        const uint8_t *p=ud_store_wire+t*(UD_GROUP_WIRE+UDS_META);
+        if(ud_group_decode(&ud_store_stage[t],p,UD_GROUP_WIRE)||p[UD_GROUP_WIRE+26]>UD_KIT_COUNT)return 0;
+        uint8_t meta[UDS_META];memcpy(meta,p+UD_GROUP_WIRE,UDS_META);memset(meta+26,0,6);
         if(!uds_meta_valid(meta))return 0;
     }
+    if(ud_store_wire[UD_GROUP_WIRE+26]!=ud_store_wire[UD_GROUP_WIRE+UDS_META+UD_GROUP_WIRE+26])return 0;
     const uint8_t *p=ud_store_wire+UDS_BASE_BYTES-8;
     if(p[0]>LOAD_ECO||p[1]>1||!uds_live_valid(ud_store_wire[UDS_LIVE_OFF]))return 0;
     for(uint32_t i=2;i<5;++i)if((int8_t)p[i]<-15||(int8_t)p[i]>15)return 0;
@@ -232,17 +234,17 @@ static int uds_apply(void)
     /* Validate/decode before touching live state. The same snapshot buffer
      * is main-loop owned; no codec or flash work while the worker is parked. */
     for(uint32_t t=0;t<UD_TRACKS;++t){
-        const uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
-        if(ud_kit_decode(&uds_snapshot_kits[t],p,UD_KIT_WIRE)){ud_store_debug(old);return 0;}
+        const uint8_t *p=ud_store_wire+t*(UD_GROUP_WIRE+UDS_META);
+        if(ud_group_decode(&uds_snapshot_kits[t],p,UD_GROUP_WIRE)){ud_store_debug(old);return 0;}
     }
     uint32_t f=ud_store_audio_guard();ud_panic(&ud_device);
     uds_live_apply(ud_store_wire[UDS_LIVE_OFF]);
     for(uint32_t t=0;t<UD_TRACKS;++t){
-        const uint8_t *p=ud_store_wire+t*(UD_KIT_WIRE+UDS_META);
+        const uint8_t *p=ud_store_wire+t*(UD_GROUP_WIRE+UDS_META);
         ud_random_forget(&ud_device,t);
         *ud_track_kit(&ud_device,t)=uds_snapshot_kits[t];ud_device.alt_phase[t]=0;
-        uds_meta_load(&ud_device.tracks[t],p+UD_KIT_WIRE);
-        ud_device.kit_ref[t]=p[UD_KIT_WIRE+26];
+        uds_meta_load(&ud_device.tracks[t],p+UD_GROUP_WIRE);
+        ud_device.kit_ref[t]=p[UD_GROUP_WIRE+26];
     }
     const uint8_t *p=ud_store_wire+UDS_BASE_BYTES-8;
     sys_load=p[0];global_eq_on=p[1];
@@ -303,8 +305,8 @@ static int ud_smp_boot_read(void *ctx,uint32_t off,void *p,uint32_t n){
 #endif
     return rc;
 }
-/* Valid empty SMP3 header; no embedded audio, no first-boot sample erase. */
-static const uint8_t ud_smp_empty_header[SMP_HEADER]={[0]=83,[1]=77,[2]=80,[3]=51,[4]=3,[508]=245,[509]=132,[510]=147,[511]=112};
+/* Valid empty SMP4 header. */
+static const uint8_t ud_smp_empty_header[SMP_HEADER]={[0]=83,[1]=77,[2]=80,[3]=52,[4]=4,[1020]=26,[1021]=61,[1022]=102,[1023]=164};
 /* Call only at boot or with sample panic held. No active sample voices.
  * Refresh raw XIP mapping/cache before publishing pointers under IRQ/core park. */
 static void ud_smp_bind(const uint8_t *h){

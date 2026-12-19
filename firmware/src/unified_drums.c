@@ -42,8 +42,8 @@ static int ud_write_allowed(uint32_t off,uint32_t n)
 static smp_play_bank_t ud_smp_bank;
 static uint8_t ud_smp_write_target=255u;
 static const char *ud_smp_name(uint32_t k){
-    static const char empty[SMP_SLOTS][10]={"SAMPLE 01","SAMPLE 02","SAMPLE 03","SAMPLE 04","SAMPLE 05","SAMPLE 06","SAMPLE 07","SAMPLE 08","SAMPLE 09","SAMPLE 10","SAMPLE 11","SAMPLE 12","SAMPLE 13","SAMPLE 14","SAMPLE 15","SAMPLE 16"};
-    return k<SMP_SLOTS&&ud_smp_bank.slot[k].len?ud_smp_bank.slot[k].name:empty[k&15u];
+    static const char empty[SMP_SLOTS][10]={"SAMPLE 01","SAMPLE 02","SAMPLE 03","SAMPLE 04","SAMPLE 05","SAMPLE 06","SAMPLE 07","SAMPLE 08","SAMPLE 09","SAMPLE 10","SAMPLE 11","SAMPLE 12","SAMPLE 13","SAMPLE 14","SAMPLE 15","SAMPLE 16","SAMPLE 17","SAMPLE 18","SAMPLE 19","SAMPLE 20","SAMPLE 21","SAMPLE 22","SAMPLE 23","SAMPLE 24","SAMPLE 25","SAMPLE 26","SAMPLE 27","SAMPLE 28","SAMPLE 29","SAMPLE 30","SAMPLE 31","SAMPLE 32"};
+    return k<SMP_SLOTS&&ud_smp_bank.slot[k].len?ud_smp_bank.slot[k].name:empty[k&31u];
 }
 #endif
 /* Storage permission is limited to a single sample bank,
@@ -74,11 +74,11 @@ static uint32_t ud_sound_kind(uint32_t model,uint32_t kind)
     (void)model;return kind;
 }
 static uint32_t ud_kind_count(uint32_t model){
-    return ud_is_smp(model)?16u:0u;
+    return ud_is_smp(model)?32u:0u;
 }
 #define UD_PADS 16u
 #define UD_LAYERS 2u
-#define UD_TRACKS 1u
+#define UD_TRACKS 2u
 #define UD_FADE_VOICES 4u
 _Static_assert(UD_VOICES>=12u&&UD_VOICES+UD_FADE_VOICES<=32u,"voice partition mask capacity");
 #define UD_ALL_MASK (0xffffffffu >> (32u-UD_VOICES-UD_FADE_VOICES))
@@ -89,25 +89,7 @@ typedef union {
     uint8_t classic[8];
     struct { uint8_t patch[8],origin[8]; } noise;
 } ud_patch_t;
-typedef struct {
-    uint8_t enabled,model,kind,level;
-    int8_t pan,pitch; /* -64..64, -24..24 semitones */
-    uint8_t delay,curve,vmin,vmax; /* ms, velocity curve, velocity range */
-    ud_patch_t patch;
-    uint8_t fx[4]; /* CHORUS, DELAY, REVERB, DISTORTION; each 0..100 */
-    uint8_t vsound; /* velocity-to-timbre depth, 0..127 */
-    uint8_t lfo_dest,lfo_shape,lfo_rate,lfo_depth;
-    uint8_t banks; /* bit 0 MODE; bit 1 BANK A; bit 2 BANK B */
-    uint8_t human_mode,human_depth,alt[2]; /* on bit, target bits; depth and hit gains */
-} ud_layer_t;
-typedef struct {
-    uint8_t note,enabled,channel,choke; /* channel 0=omni, 1..16; choke 0=off, 1..7 */
-    ud_layer_t layer[UD_LAYERS];
-    uint8_t retrigger; /* 0 overlap, 1 restart both layers */
-} ud_pad_t;
-typedef struct {
-    ud_pad_t pad[UD_PADS];
-} ud_kit_t;
+#include "sampler_kit_types.h"
 /* Shared distortion controls, but independent nonlinear/filter histories. */
 static int16_t ud_fx_dist[3]; /* amount, type, tone */
 static uint8_t ud_reso_note[UD_TRACKS];
@@ -126,7 +108,7 @@ typedef struct {
 } ud_voice_t;
 typedef struct {uint8_t rx,level,delay,fx[4],pad[16];int8_t pan,trn,fine;} udg_track_t;
 typedef struct {
-    ud_kit_t kit;
+    ud_kit_t kit[UD_TRACKS];
     udg_track_t tracks[UD_TRACKS];
     uint8_t multi,selected,kit_ref[UD_TRACKS]; /* 0 unassigned; 1..32 = slot */
     ud_voice_t voice[UD_VOICES];
@@ -136,13 +118,13 @@ typedef struct {
     uint8_t limit, tight; /* physical voice ceiling and fade policy */
     uint16_t cost_limit; /* zero = count-only standalone test mode */
     uint8_t bank_on,bank_pick; /* global live state: 0 neutral, 1 A, 2 B */
-    uint8_t live_rx[1]; /* CC88: 0=saved RX, 1/2=temporary channel */
+    uint8_t live_rx[UD_TRACKS]; /* CC88/89: 0=saved RX, 1/2=temporary channel */
     uint16_t alt_phase[UD_TRACKS];
 } ud_machine_t;
 
 /* Preserve the configured receive channel for projects and snapshots. */
 static uint32_t ud_effective_rx(const ud_machine_t *d,uint32_t t)
-{return t==0u?(d->live_rx[0]?d->live_rx[0]:d->tracks[0].rx):0u;}
+{return t<UD_TRACKS?(d->live_rx[t]?d->live_rx[t]:d->tracks[t].rx):0u;}
 
 #if FELUCCA_UNIFIED_DRUMS
 #include "unified_randomization.h"
@@ -151,16 +133,16 @@ static uint32_t ud_effective_rx(const ud_machine_t *d,uint32_t t)
 static void ud_layer_init(ud_layer_t *l,uint32_t model,uint32_t kind)
 {
     memset(l,0,sizeof *l);
-    l->enabled=ud_is_smp(model);l->model=UD_SMP_MODEL;l->kind=kind%16u;
+    l->enabled=ud_is_smp(model);l->model=UD_SMP_MODEL;l->kind=kind%32u;
     l->level=100;l->vmin=1;l->vmax=127;l->human_depth=25;l->alt[0]=l->alt[1]=100;
 }
-static ud_kit_t *ud_track_kit(ud_machine_t *d,uint32_t t){(void)t;return &d->kit;}
-static void ud_init_kit(ud_kit_t *kit,uint32_t model)
+static ud_kit_t *ud_track_kit(ud_machine_t *d,uint32_t t){return &d->kit[t];}
+static void ud_init_group(ud_kit_t *kit,uint32_t group)
 {
     for(uint32_t p=0;p<UD_PADS;++p){
         kit->pad[p].enabled=1;kit->pad[p].note=(uint8_t)(36+p);
-        ud_layer_init(&kit->pad[p].layer[0],UD_SMP_MODEL,p);
-        ud_layer_init(&kit->pad[p].layer[1],UD_SMP_MODEL,p);
+        ud_layer_init(&kit->pad[p].layer[0],UD_SMP_MODEL,p+group*UD_PADS);
+        ud_layer_init(&kit->pad[p].layer[1],UD_SMP_MODEL,p+group*UD_PADS);
         kit->pad[p].layer[1].enabled=0;
     }
 }
@@ -171,14 +153,14 @@ static void ud_init(ud_machine_t *d)
     #endif
     memset(d,0,sizeof *d);d->limit=UD_VOICES;
     memset(ud_fx_dist,0,sizeof ud_fx_dist);memset(ud_reso_note,0,sizeof ud_reso_note);
-    ud_init_kit(&d->kit,UD_SMP_MODEL);
+    for(uint32_t t=0;t<UD_TRACKS;++t)ud_init_group(&d->kit[t],t);
 }
 static void ud_enable_tracks(ud_machine_t *d)
 {
     d->multi=1;
     for(uint32_t t=0;t<UD_TRACKS;++t){
         udg_track_t *r=&d->tracks[t];
-        memset(r,0,sizeof *r);r->rx=0; /* ANY by default; selectable CH1–16 */r->level=100;
+        memset(r,0,sizeof *r);r->rx=(uint8_t)(t+1u); /* default CH1/CH2, independently assignable */r->level=100;
         r->fx[1]=r->fx[2]=r->fx[3]=100;
         memset(r->pad,100,sizeof r->pad);
     }
@@ -351,7 +333,7 @@ static void ud_bank_refresh(ud_machine_t *d)
 }
 static int ud_layer_accepts(const ud_machine_t *d,const ud_layer_t *l,uint32_t velocity)
 {
-    return ud_is_smp(l->model)&&ud_bank_allows(d,l)&&l->enabled&&velocity>=l->vmin&&velocity<=l->vmax&&l->level&&l->kind<16u&&ud_smp_bank.slot[l->kind].len;
+    return ud_is_smp(l->model)&&ud_bank_allows(d,l)&&l->enabled&&velocity>=l->vmin&&velocity<=l->vmax&&l->level&&l->kind<SMP_SLOTS&&ud_smp_bank.slot[l->kind].len;
 }
 static int ud_pad_accepts(const ud_machine_t *d,const ud_pad_t *p,uint32_t velocity)
 {return p->enabled&&(ud_layer_accepts(d,&p->layer[0],velocity)||ud_layer_accepts(d,&p->layer[1],velocity));}
@@ -850,7 +832,7 @@ static uint32_t ud_set(ud_machine_t *d,uint32_t pad,uint32_t layer,uint32_t fiel
 static int32_t ud_get_track(const ud_machine_t *d,uint32_t track,uint32_t pad,uint32_t layer,uint32_t field)
 {
     if(track>=UD_TRACKS||pad>=UD_PADS||layer>=UD_LAYERS)return -1;
-    const ud_pad_t *p=&d->kit.pad[pad];const ud_layer_t *l=&p->layer[layer];
+    const ud_pad_t *p=&d->kit[track].pad[pad];const ud_layer_t *l=&p->layer[layer];
     switch(field){case 0:return p->note;case 1:return l->enabled;case 2:return l->model;case 3:return ud_sound_kind(l->model,l->kind);case 4:return l->level;case 5:return l->pan;case 6:return l->pitch;case 7:return l->delay;case 8:return l->curve;case 9:return l->vmin;case 10:return l->vmax;case 11:return p->enabled;default:break;}
     if(field==45)return p->channel;
     if(field==46)return p->choke;
@@ -873,191 +855,23 @@ static int32_t ud_get_track(const ud_machine_t *d,uint32_t track,uint32_t pad,ui
 static int32_t ud_get(const ud_machine_t *d,uint32_t pad,uint32_t layer,uint32_t field)
 {return ud_get_track(d,0,pad,layer,field);}
 
-/* Stable portable UDK2 kit payload: 16 records, each exactly 72 bytes.
- * Every field is an explicit byte, never a host pointer or runtime state.
- * Header: magic[4], little-endian payload length[4], CRC32[4].
- * Format is independent of the inherited performance/preset architecture. */
-#define UD_KIT_V1_PAYLOAD 1024u
-#define UD_KIT_PAYLOAD 1152u
-#define UD_KIT_WIRE (12u+UD_KIT_PAYLOAD)
-_Static_assert(sizeof(dx_lane_t)==11u,"DX patch wire size");
-_Static_assert(sizeof(dlab_patch_t)==11u,"LAB patch wire size");
-_Static_assert(sizeof(ud_patch_t)==21u,"layer patch wire size");
-_Static_assert(sizeof(ud_layer_t)==45u,"layer RAM size");
-_Static_assert(sizeof(ud_pad_t)==95u,"pad RAM size");
-#define UD_LAYER_WIRE 35u
-static uint32_t ud_crc(const uint8_t *p,uint32_t n)
-{
-    uint32_t crc=~0u;
-    for(uint32_t i=0;i<n;++i){crc^=p[i];for(uint32_t j=0;j<8;++j)crc=(crc>>1)^(0xedb88320u&(0u-(crc&1u)));}
-    return ~crc;
-}
-static uint32_t ud_le32(const uint8_t *p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
-static void ud_put32(uint8_t *p,uint32_t n){for(uint32_t i=0;i<4;++i)p[i]=(uint8_t)(n>>(8*i));}
-static int ud_layer_valid(const ud_layer_t *l)
-{
-    if(l->enabled>1||l->level>127||l->pan<-64||l->pan>64||l->pitch<-24||l->pitch>24||
-       l->delay>100||l->curve>3||l->vsound>127||l->lfo_dest>7||l->lfo_shape>9||l->lfo_rate>63||l->lfo_depth>127||l->banks>7||l->human_mode>9||l->human_depth<1||l->human_depth>100||l->alt[0]>100||l->alt[1]>100||l->vmin<1||l->vmax>127||l->vmin>l->vmax)return 0;
-    for(uint32_t i=0;i<4;++i)if(l->fx[i]>100)return 0;
-    if(ud_is_smp(l->model)){
-        if(l->kind>=16u||l->vsound||l->lfo_dest||l->lfo_shape||l->lfo_rate||l->lfo_depth)return 0;
-        for(uint32_t i=0;i<sizeof l->patch;i++)if(((const uint8_t *)&l->patch)[i])return 0;
-    }else return 0;
-    return 1;
-}
-/* UDK3 retains the 72-byte wire stride. Spare bits in the two pad
- * header bytes hold 5 channel bits and 3 choke bits. Old portable UDK1/2
- * decode as OMNI and OFF. Keep canonical UDK2 for kits with no metadata,
- * so exact readback of earlier portable backups remains possible. */
-/* UDK5 uses 20 previously unused bits in each 35-byte layer.
- * No increase in flash record stride; UDK1-4 stay readable and canonical.
- * Preserve the retrigger bit (curve bit 2) and the V>S enable high bits. */
-static uint32_t ud_lfo_pack(const ud_layer_t *l,uint8_t *w)
-{
-    uint32_t b=l->lfo_dest|((uint32_t)l->lfo_shape<<3)|((uint32_t)l->lfo_rate<<7)|((uint32_t)l->lfo_depth<<13);
-    w[1]|=(b&7u)<<5;w[2]|=((b>>3)&15u)<<4;
-    w[7]|=((b>>7)&31u)<<3;
-    static const uint8_t pos[]={3,6,8,9,31,32,33,34};
-    for(uint32_t i=0;i<8;++i)w[pos[i]]|=((b>>(12+i))&1u)<<7;
-    return b;
-}
-static void ud_lfo_unpack(ud_layer_t *l,const uint8_t *w)
-{
-    uint32_t b=(w[1]>>5)|((uint32_t)(w[2]>>4)<<3)|((uint32_t)(w[7]>>3)<<7);
-    static const uint8_t pos[]={3,6,8,9,31,32,33,34};
-    for(uint32_t i=0;i<8;++i)b|=(uint32_t)(w[pos[i]]>>7)<<(12+i);
-    l->model&=31u;l->kind&=15u;l->curve&=7u;l->level&=127u;l->delay&=127u;l->vmin&=127u;l->vmax&=127u;
-    for(uint32_t i=0;i<4;++i)l->fx[i]&=127u;
-    l->lfo_dest=b&7u;l->lfo_shape=(b>>3)&15u;l->lfo_rate=(b>>7)&63u;l->lfo_depth=b>>13;
-}
-/* UDK7: exact 280 bits per layer, no larger records. Joint ranges
- * compress pan/pitch and velocity zones; all synthesis data is retained.
- * Only kits using new controls use this encoding. Earlier canonical bytes
- * remain unchanged for backwards-readable kits with default new settings. */
-static const uint8_t ud7_models[]={255u,255u,255u,255u,255u,255u,UD_SMP_MODEL};
-static int ud7_needed(const ud_layer_t *l)
-{return ud_is_smp(l->model)||l->human_mode||l->human_depth!=25||l->alt[0]!=100||l->alt[1]!=100;}
-static void ud7_put(uint8_t *w,uint32_t *pos,uint32_t value,uint32_t bits)
-{
-    for(uint32_t j=0;j<bits;++j,++*pos)w[*pos>>3]|=((value>>j)&1u)<<(*pos&7u);
-}
-static uint32_t ud7_get(const uint8_t *w,uint32_t *pos,uint32_t bits)
-{
-    uint32_t v=0;for(uint32_t j=0;j<bits;++j,++*pos)v|=((w[*pos>>3]>>(*pos&7u))&1u)<<j;return v;
-}
-static void ud7_pack_layer(const ud_layer_t *l,uint8_t *w,uint32_t retrigger)
-{
-    uint32_t pos=0,m=0;memset(w,0,35);
-    while(m+1<sizeof ud7_models&&ud7_models[m]!=l->model)++m;
-#define P(v,b) ud7_put(w,&pos,(uint32_t)(v),b)
-    P(l->enabled,1);P(m,3);P(l->kind,4);P(l->level,7);
-    P((l->pan+64)*49+l->pitch+24,13);P(l->delay,7);P(l->curve,2);
-    P(l->vmax*(l->vmax-1)/2+l->vmin-1,13);
-    const uint8_t *p=(const uint8_t *)&l->patch;
-    P(p[0],8);for(uint32_t k=1;k<=17;++k)P(p[k],7);P(p[18],8);P(p[19],8);P(p[20],4);
-    for(uint32_t k=0;k<4;++k)P(l->fx[k],7);
-    P(l->vsound,7);P(l->lfo_dest,3);P(l->lfo_shape,4);P(l->lfo_rate,6);P(l->lfo_depth,7);
-    P(l->banks,3);P(l->human_mode*100u+l->human_depth-1u,10);
-    P(l->alt[0],7);P(l->alt[1],7);P(retrigger,1);
-#undef P
-}
-static int ud7_unpack_layer(ud_layer_t *l,const uint8_t *w,uint32_t *retrigger)
-{
-    uint32_t pos=0,m,x;
-#define G(b) ud7_get(w,&pos,b)
-    l->enabled=G(1);m=G(3);if(m!=6u)return 1;l->model=ud7_models[m];l->kind=G(4);l->level=G(7);
-    x=G(13);if(x>=129u*49u)return 1;l->pan=(int8_t)((int32_t)(x/49u)-64);l->pitch=(int8_t)((int32_t)(x%49u)-24);
-    l->delay=G(7);l->curve=G(2);x=G(13);if(x>=8128)return 1;
-    uint32_t vmax=1;while(x>=vmax){x-=vmax;++vmax;}l->vmax=vmax;l->vmin=x+1;
-    uint8_t *p=(uint8_t *)&l->patch;
-    p[0]=G(8);for(uint32_t k=1;k<=17;++k)p[k]=G(7);p[18]=G(8);p[19]=G(8);p[20]=G(4);
-    for(uint32_t k=0;k<4;++k)l->fx[k]=G(7);
-    l->vsound=G(7);l->lfo_dest=G(3);l->lfo_shape=G(4);l->lfo_rate=G(6);l->lfo_depth=G(7);
-    l->banks=G(3);x=G(10);if(x>=1000)return 1;l->human_mode=x/100;l->human_depth=x%100+1;
-    l->alt[0]=G(7);l->alt[1]=G(7);*retrigger=G(1);
-#undef G
-    return 0;
-}
-static void ud_kit_pack(const ud_kit_t *kit,uint8_t *out)
-{
-    uint32_t extended=0,performance=0,modulation=0,banks=0,newer=0;
-    for(uint32_t i=0;i<UD_PADS;++i)for(uint32_t j=0;j<UD_LAYERS;++j){banks|=kit->pad[i].layer[j].banks;newer|=ud7_needed(&kit->pad[i].layer[j]);}
-    for(uint32_t i=0;i<UD_PADS;++i){
-        const ud_pad_t *p=&kit->pad[i];uint8_t *q=out+12+i*72u;
-        uint32_t meta=p->channel|((uint32_t)p->choke<<5);
-        extended|=meta;
-        q[0]=p->note|((meta&1u)<<7);q[1]=p->enabled|(meta&254u);
-        if(newer){ud7_pack_layer(&p->layer[0],q+2,p->retrigger);ud7_pack_layer(&p->layer[1],q+37,0);continue;}
-        for(uint32_t j=0;j<UD_LAYERS;++j){
-            uint8_t *w=q+2+j*UD_LAYER_WIRE;const ud_layer_t *l=&p->layer[j];
-            memcpy(w,l,UD_LAYER_WIRE);
-            w[0]|=l->vsound<<1; /* seven spare enable bits */
-            performance|=l->vsound;
-            modulation|=ud_lfo_pack(l,w);
-            /* UDK6: biased pitch in six bits; two bank bits in its high bits.
-             * Third bit uses the high bit of patch byte 1 (always 0..127). */
-            if(banks){w[5]=(uint8_t)((l->pitch+24)|((l->banks&3u)<<6));w[11]|=(l->banks&4u)<<5;}
-        }
-        q[2+7]|=p->retrigger<<2; /* spare bit in layer A curve byte */
-        performance|=p->retrigger;
-    }
-    memcpy(out,newer?"UDK7":banks?"UDK6":modulation?"UDK5":performance?"UDK4":extended?"UDK3":"UDK2",4);ud_put32(out+4,UD_KIT_PAYLOAD);
-}
-static void ud_kit_finish(uint8_t *out){ud_put32(out+8,ud_crc(out+12,UD_KIT_PAYLOAD));}
+/* Versioned sampler-only codec: one USER kit holds both pad groups. */
+#include "sampler_kit_codec.h"
 static void ud_kit_save(const ud_machine_t *d,uint8_t *out)
-{ud_kit_pack(&d->kit,out);ud_kit_finish(out);}
-static int ud_decode_pad(ud_pad_t *p,const uint8_t *in,uint32_t version)
-{
-    memset(p,0,sizeof *p);
-    p->note=in[0];p->enabled=in[1];
-    if(version>=3){
-        uint32_t meta=(in[0]>>7)|(in[1]&254u);
-        p->note&=127u;p->enabled&=1u;p->channel=meta&31u;p->choke=meta>>5;
-    }
-    if(version==7){uint32_t a,b;if(ud7_unpack_layer(&p->layer[0],in+2,&a)||ud7_unpack_layer(&p->layer[1],in+37,&b)||b)return 1;p->retrigger=a;return 0;}
-    uint32_t layer=version==1?31u:35u;
-    memcpy(&p->layer[0],in+2,layer);memcpy(&p->layer[1],in+2+layer,layer);
-    for(uint32_t j=0;j<2;++j){p->layer[j].human_depth=25;p->layer[j].alt[0]=p->layer[j].alt[1]=100;}
-    if(version>=4){
-        for(uint32_t j=0;j<UD_LAYERS;++j){ud_layer_t *l=&p->layer[j];l->vsound=l->enabled>>1;l->enabled&=1u;
-            if(version>=5)ud_lfo_unpack(l,in+2+j*UD_LAYER_WIRE);
-            if(version==6){const uint8_t *w=in+2+j*UD_LAYER_WIRE;
-                l->banks=(w[5]>>6)|((w[11]>>5)&4u);l->pitch=(int8_t)((int32_t)(w[5]&63u)-24);
-                ((uint8_t *)&l->patch)[1]&=127u;}}
-        p->retrigger=(p->layer[0].curve>>2)&1u;p->layer[0].curve&=(uint8_t)~4u;
-    }
-    return 0;
-}
-static int ud_kit_decode(ud_kit_t *out,const uint8_t *in,uint32_t n)
-{
-    if(n<12u)return 1;
-    uint32_t version=!memcmp(in,"UDK1",4)?1u:!memcmp(in,"UDK2",4)?2u:!memcmp(in,"UDK3",4)?3u:!memcmp(in,"UDK4",4)?4u:!memcmp(in,"UDK5",4)?5u:!memcmp(in,"UDK6",4)?6u:!memcmp(in,"UDK7",4)?7u:0u;
-    uint32_t size=version==1?UD_KIT_V1_PAYLOAD:UD_KIT_PAYLOAD,stride=version==1?64u:72u,extended=0,performance=0,modulation=0,banks=0,newer=0;
-    if(!version||n!=12u+size||ud_le32(in+4)!=size||ud_le32(in+8)!=ud_crc(in+12,size))return 1;
-    for(uint32_t i=0;i<UD_PADS;++i){
-        ud_pad_t p;if(ud_decode_pad(&p,in+12+i*stride,version))return 2;
-        if(p.note>127||p.enabled>1||p.channel>16||p.choke>7||!ud_layer_valid(&p.layer[0])||!ud_layer_valid(&p.layer[1]))return 2;
-        extended|=p.channel|p.choke;
-        performance|=p.retrigger|p.layer[0].vsound|p.layer[1].vsound;
-        for(uint32_t j=0;j<2;++j){const ud_layer_t *l=&p.layer[j];modulation|=l->lfo_dest|l->lfo_shape|l->lfo_rate|l->lfo_depth;banks|=l->banks;newer|=ud7_needed(l);}
-    }
-    if(version==7&&!newer)return 2;
-    if(version==6&&!banks)return 2;
-    if(version==5&&!modulation)return 2;
-    if(version==4&&!performance)return 2;
-    if(version==3&&!extended)return 2; /* canonical representation */
-    for(uint32_t i=0;i<UD_PADS;++i)ud_decode_pad(&out->pad[i],in+12+i*stride,version);
-    return 0;
-}
+{ud_kit_pack(d->kit,out);ud_kit_finish(out);}
 static int ud_kit_load(ud_machine_t *d,const uint8_t *in,uint32_t n)
 {
-    int rc=ud_kit_decode(&d->kit,in,n);
+    int rc=ud_kit_decode(d->kit,in,n);
     if(!rc){
+        for(uint32_t t=0;t<UD_TRACKS;++t){
 #if FELUCCA_UNIFIED_DRUMS
-        ud_random_forget(d,0);
+            ud_random_forget(d,t);
 #endif
-        ud_panic(d);d->alt_phase[0]=0;}
+            d->alt_phase[t]=0;
+        }
+        ud_panic(d);
+    }
     return rc;
 }
-
+#endif
 #endif

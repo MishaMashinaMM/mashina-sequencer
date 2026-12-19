@@ -957,7 +957,7 @@ _Static_assert(sizeof rev_comb / 2u >= 4u * RS_LEN, "RESO in ROOM's buffers");
  * PITCH (G_RPRE 0..14) the chord that many steps of the scale up; FOLW (G_RDAMP 0..6) OFF / T1..T6: the chord built on
  * the lowest note that track sounds (held after it stops), so it moves with the sequence. The strings glide there */
 static uint32_t reso_pitch(void) { return song.g[G_RTYPE] == 3 ? (uint32_t)clamp(song.g[G_RPRE], 0, 14) : 0u; }
-static uint32_t reso_folw(void) { return GFX(GF_RDAMP) >= 1 && GFX(GF_RDAMP) <= (FELUCCA_UNIFIED_DRUMS?4:6) ? (uint32_t)GFX(GF_RDAMP) : 0u; }
+static uint32_t reso_folw(void) { return GFX(GF_RDAMP) >= 1 && GFX(GF_RDAMP) <= (FELUCCA_UNIFIED_DRUMS?2:6) ? (uint32_t)GFX(GF_RDAMP) : 0u; }
 static __attribute__((noinline)) void rev_reso(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
     const track_t *t = &trk[0];
@@ -972,7 +972,7 @@ static __attribute__((noinline)) void rev_reso(const int32_t *rev_in, int32_t *o
     nn = 48 + t->p[P_ROOT];
     if (fol) {                                           /* FOLW: the lowest note the track sounds */
  #if FELUCCA_UNIFIED_DRUMS
-        if(ud_reso_note[fol-1])fx.rs_root=ud_reso_note[fol-1];
+        if(fol<=UD_TRACKS&&ud_reso_note[fol-1])fx.rs_root=ud_reso_note[fol-1];
  #else
         const track_t *ft = &trk[fol - 1u];
         uint32_t lo = 0xFFu;

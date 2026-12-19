@@ -17,3 +17,7 @@ The former 24 pattern/song sectors at 0x59000..0x70FFF join the sample bank afte
 - Route two controllers simultaneously by independent MIDI channel/note mappings; map both 16-pad banks, make the local keyboard bank selectable. Retain choke groups and source-scoped panic; simultaneous voices are a separate measured limit.
 - Extend macro addressing to all 32 pads/layers; 64 configurable macros total. Add sample selection, remote kit recall, pad selection, mute/solo and a fixed common CC map without collisions.
 - Update Web Library, USB .SMP handling, starter kit, emulator, manuals and installer after layout/protocol tests pass. Test both cores at 320 MHz, two BLE controllers, external CCs and repeated storage transactions. Only then package a separate firmware/repo.
+
+## Stage 2: two groups and 32-slot bank
+
+SMP4: 1024-byte header and 490496 PCM bytes, 32 descriptors. UDK8 kit: two UDG1 groups, each containing 16 independently mapped A/B pads, in the existing 1164-byte USER record; eight USER kits remain. Firmware defaults to separate group receive channels 1 and 2; group MIX/tuning/sends and macro addresses are separate. Both groups are validated before recalling a kit. Current performance format and layout compatibility bumped; old banks and kits cannot be loaded directly. SEL switches groups, REC opens macros. Web bank codec updated; full web UI, emulator, sample browser and pad overview still pending. No installable package yet.

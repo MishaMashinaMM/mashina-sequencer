@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Included by unified_wire.c. Stream a complete SMP3 bank via the existing
+ * Included by unified_wire.c. Stream a complete SMP4 bank via the existing
  * bounded USB session. No full-bank RAM allocation or raw flash commands.
  * Header and page buffers reuse the existing kit transfer buffers.
  * Single-bank writes mute and detach playback before the first erase;
@@ -96,7 +96,7 @@ static __attribute__((noinline)) uint32_t udw_sample_reply(const uint8_t *a,uint
         if(off<SMP_HEADER){
             memcpy(udw_data+off,chunk,count);udw.pos+=count;
             if(udw.pos==SMP_HEADER){
-                if(memcmp(udw_data,"SMP3",4)||smp_get32(udw_data+4)!=3u||
+                if(memcmp(udw_data,SMP_MAGIC,4)||smp_get32(udw_data+4)!=SMP_VERSION||
                    smp_get32(udw_data+8)!=0u||!smp_metadata_valid(udw_data)||
                    smp_get32(udw_data+SMP_HEADER_CRC)!=~smp_crc_add(~0u,udw_data,SMP_HEADER_CRC)){
                     udw_close();return 2;
@@ -139,7 +139,8 @@ static __attribute__((noinline)) uint32_t udw_sample_reply(const uint8_t *a,uint
         if(~crc!=smp_get32(udw_data+16)){udw_close();out[1]=UDW_CRC;return 2;}
         smp_put32(udw_data+8,udw_smp_seq);
         smp_put32(udw_data+SMP_HEADER_CRC,~smp_crc_add(~0u,udw_data,SMP_HEADER_CRC));
-        int rc=udw_smp_flash(SMP_PAGE,udw_data+SMP_PAGE,SMP_PAGE);
+        int rc=0;
+        for(uint32_t at=SMP_PAGE;at<SMP_HEADER&&!rc;at+=SMP_PAGE)rc=udw_smp_flash(at,udw_data+at,SMP_PAGE);
         if(!rc)rc=udw_smp_flash(0,udw_data,SMP_PAGE);
         if(!rc&&(!smp_valid(&io,0,udw_verify)||memcmp(udw_verify,udw_data,SMP_HEADER)))rc=UDL_IO;
         if(!rc)ud_smp_bind(udw_data);

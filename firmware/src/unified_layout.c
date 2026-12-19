@@ -10,7 +10,7 @@
 /* Bump on ANY incompatible persistent kit, project, current-kit or settings
  * ABI change, even if the sector addresses and sizes remain unchanged.
  * Do not bump for code-only or backward-compatible changes. */
-#define UDLM_COMPAT 13u /* sampler-only, 120 sectors, 64 macros; incompatible */
+#define UDLM_COMPAT 14u /* SMP4 and paired UDK8 groups; incompatible */
 typedef struct {uint32_t magic,version,kits,record,banks,project_base,crc;} udlm_t;
 static int udlm_valid(uint32_t copy)
 {
@@ -52,11 +52,10 @@ static int udlm_starter_kit(void)
 #if UD_SMP
     uint8_t h[SMP_HEADER];
     const smp_io_t io={ud_smp_boot_read,0,0,0};
-    if(smp_read(&io,0,0,h,SMP_HEADER)||memcmp(h,"SMP3",4)||smp_get32(h+8)!=0||!smp_get32(h+12)||!smp_valid(&io,0,h))return 0;
-    memset(&ud_store_stage,0,sizeof ud_store_stage);ud_init_kit(&ud_store_stage,UD_SMP_MODEL);
-    ud_store_stage.pad[6].choke=ud_store_stage.pad[7].choke=1;
+    if(smp_read(&io,0,0,h,SMP_HEADER)||memcmp(h,SMP_MAGIC,4)||smp_get32(h+8)!=0||!smp_get32(h+12)||!smp_valid(&io,0,h))return 0;
+    memset(ud_store_stage,0,sizeof ud_store_stage);for(uint32_t t=0;t<UD_TRACKS;++t){ud_init_group(&ud_store_stage[t],t);ud_store_stage[t].pad[6].choke=ud_store_stage[t].pad[7].choke=1;}
     memset(st_buf,0,UDL_BANK_BYTES);st_buf[0]=1;memcpy(st_buf+4,"STARTER KIT",11);
-    ud_kit_pack(&ud_store_stage,st_buf+20);ud_kit_finish(st_buf+20);
+    ud_kit_pack(ud_store_stage,st_buf+20);ud_kit_finish(st_buf+20);
     if(!udl_record_valid(st_buf))return 1;
     udl_head_t kh={UDL_MAGIC,UDL_VERSION,0,1,UDL_BANK_BYTES,st_crc32(st_buf,UDL_BANK_BYTES),0};
     kh.header_crc=st_crc32(&kh,sizeof kh-4u);
